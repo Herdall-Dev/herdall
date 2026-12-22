@@ -72,7 +72,7 @@
             "name": "How do I monitor coding agents on a headless Linux or VPS server?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Run the SHA-256-verified Linux installer (install-linux.sh) for x86_64 or aarch64, then run herdall setup --profile vps --pair and loginctl enable-linger \"$USER\". The systemd --user service connects outbound over zero-knowledge E2EE Relay with zero open inbound ports, and your iPhone or Android app can monitor multiple Macs and VPS hosts."
+              "text": "Run the SHA-256-verified Linux installer (install-linux.sh) for x86_64 or aarch64, add ~/.herdall/bin to PATH in ~/.bashrc, then run loginctl enable-linger \"$USER\" and herdall setup --profile vps --pair. The systemd --user service connects outbound over the E2EE Relay with zero open inbound ports. Pairing a server needs Herdall 0.5 or later on your phone, and your iPhone or Android app can monitor multiple Macs and VPS hosts."
             }
           },
           {
@@ -282,9 +282,9 @@ herdall pair</code></pre>
           <div class="faq-body">
             <p>
               Install the SHA-256-verified binary with <code>install-linux.sh</code> (supports
-              <code>x86_64</code> and <code>aarch64</code>), then run
-              <code>herdall setup --profile vps --pair</code> and
-              <code>loginctl enable-linger "$USER"</code>. Your VPS connects outbound over E2EE Relay
+              <code>x86_64</code> and <code>aarch64</code>), add <code>~/.herdall/bin</code> to PATH in
+              <code>~/.bashrc</code>, then run <code>loginctl enable-linger "$USER"</code> and
+              <code>herdall setup --profile vps --pair</code>. Pairing a server needs Herdall 0.5 or later on your phone. Your VPS connects outbound over E2EE Relay
               with zero open inbound firewall ports. <a href="/docs/linux-vps">Read the full Linux / VPS guide &rarr;</a>
             </p>
           </div>

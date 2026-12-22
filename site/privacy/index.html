@@ -13,14 +13,14 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Herdall">
   <meta property="og:title" content="Privacy Policy | Herdall">
-  <meta property="og:description" content="Zero accounts, zero analytics, strictly local hooks, and zero-knowledge AES-256-GCM E2EE relay for macOS, Linux, iOS, and Android.">
+  <meta property="og:description" content="Zero accounts, zero analytics, strictly local hooks, and an AES-256-GCM end-to-end encrypted relay for macOS, Linux, iOS, and Android.">
   <meta property="og:url" content="https://herdall.dev/privacy">
   <meta property="og:image" content="https://herdall.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Privacy Policy | Herdall">
-  <meta name="twitter:description" content="Zero accounts, zero analytics, local-first hooks, and zero-knowledge E2EE relay across macOS, Linux, iOS, and Android.">
+  <meta name="twitter:description" content="Zero accounts, zero analytics, local-first hooks, and an end-to-end encrypted relay across macOS, Linux, iOS, and Android.">
   <meta name="twitter:image" content="https://herdall.dev/og-image.png">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
@@ -127,7 +127,7 @@
         Herdall to your own self-hosted relay URL. See the <a href="/security">Security Architecture</a> page for cryptographic details.
       </p>
       <ul>
-        <li><strong>Live Session Streams (Zero-Knowledge):</strong> Your host and paired phone perform a 1-RTT ephemeral P-256 ECDH handshake authenticated by a per-device 256-bit key minted during pairing. All A2UI status updates, actions, opt-in permission approval decisions (disabled by default and individually authorized per device on your host), and push-token sync frames are encrypted with <strong>AES-256-GCM</strong>. The relay forwards opaque ciphertext in memory only and cannot decrypt, inspect, or log your session contents.</li>
+        <li><strong>Live Session Streams (End-to-End Encrypted):</strong> Your host and paired phone perform a 1-RTT ephemeral P-256 ECDH handshake authenticated by a per-device 256-bit key minted during pairing. All A2UI status updates, actions, opt-in permission approval decisions (disabled by default and individually authorized per device on your host), and push-token sync frames are encrypted with <strong>AES-256-GCM</strong>. The relay forwards opaque ciphertext in memory only and cannot decrypt, inspect, or log your session contents.</li>
         <li><strong>Minimal Routing Metadata Stored:</strong> Each host derives an unlinkable cryptographic <code>room_id</code> hash. A room's Durable Object stores only its derived room verification gate key, monotonic connection counters, and cryptographic revocation proofs for devices you have revoked so revoked phones are blocked even while your Mac is asleep. Idle rooms are automatically purged after 30 days. No user names, emails, session titles, or plaintext telemetry are stored or logged.</li>
         <li><strong>Rate Limiting:</strong> Temporary coarse network prefixes (IPv4 /24, IPv6 /48) and opaque token hashes are used strictly in-memory for abuse rate limiting and are not written to persistent analytics logs.</li>
       </ul>

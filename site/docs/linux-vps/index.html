@@ -158,8 +158,8 @@
 
       <p class="eyebrow">Headless Linux &amp; VPS Daemon · Multi-Host Fleet</p>
       <h1 id="main-content" tabindex="-1">Monitor Headless Linux &amp; VPS Coding Agents (Zero Open Ports)</h1>
-      <p class="meta-note">Updated December 22, 2026 · Supports Linux x86_64 & aarch64 with systemd --user and zero-knowledge E2EE Relay</p>
-      <p class="hero-lead"><strong>Direct answer:</strong> Install Herdall on any headless Linux or cloud VPS (Ubuntu, Debian, Fedora, Arch on <code>x86_64</code> or <code>aarch64</code>) in three commands. The daemon runs under <code>systemd --user</code>, establishes an outbound zero-knowledge E2EE WebSocket connection, requires <strong>zero open inbound firewall ports</strong>, and pairs with your iPhone or Android app alongside your MacBook.</p>
+      <p class="meta-note">Updated December 22, 2026 · Supports Linux x86_64 & aarch64 with systemd --user and E2EE Relay</p>
+      <p class="hero-lead"><strong>Direct answer:</strong> Install Herdall on any headless Linux or cloud VPS (Ubuntu, Debian, Fedora, Arch on <code>x86_64</code> or <code>aarch64</code>) in a few commands. The daemon runs under <code>systemd --user</code>, establishes an outbound end-to-end encrypted WebSocket connection, requires <strong>zero open inbound firewall ports</strong>, and pairs with your iPhone or Android app alongside your MacBook.</p>
 
       
       <h2>60-Second Headless VPS Setup</h2>
@@ -185,14 +185,19 @@
         </div>
         <pre role="region" aria-labelledby="vps-install-caption" tabindex="0"><code id="vps-install-code"># 1. Download, verify SHA-256 checksum, and install to ~/.herdall/bin/herdall (0700)
 curl -fsSL https://raw.githubusercontent.com/Herdall-Dev/herdall-releases/main/scripts/install-linux.sh | sh
-export PATH=&quot;$HOME/.herdall/bin:$PATH&quot;
 
-# 2. Guided headless setup: installs agent hooks, systemd --user service, E2EE Relay, and prints QR
-herdall setup --profile vps --pair
+# 2. Add herdall to PATH for this and future shells (zsh: use ~/.zshrc)
+echo 'export PATH=&quot;$HOME/.herdall/bin:$PATH&quot;' &gt;&gt; ~/.bashrc
+. ~/.bashrc
 
 # 3. Keep your user daemon alive after you disconnect from SSH
-loginctl enable-linger &quot;$USER&quot;</code></pre>
+loginctl enable-linger &quot;$USER&quot;
+
+# 4. Guided headless setup: installs agent hooks, systemd --user service, E2EE Relay, and prints QR
+herdall setup --profile vps --pair</code></pre>
       </figure>
+
+      <p>Restart any agent session that is already open so it picks up the hooks. For Codex CLI, type <code>/hooks</code> once and trust Herdall. Pairing a server needs Herdall 0.5 or later on your phone; earlier versions reject the relay-only QR code. If no QR code appears, run <code>herdall doctor</code>, fix what it reports, then run <code>herdall pair</code>.</p>
 
       <h2>Why Herdall Is Built for Remote Dev Boxes &amp; VPS Servers</h2>
       <ul>
@@ -254,7 +259,7 @@ herdall devices list</code></pre>
       <section aria-labelledby="related-heading" class="mt-md">
         <h2 id="related-heading">Related guides</h2>
         <ul class="related-links">
-          <li><a href="/security">Zero-Knowledge E2EE &amp; Self-Hosting</a></li>
+          <li><a href="/security">E2EE &amp; Self-Hosting</a></li>
           <li><a href="/agents/claude-code">Claude Code Guide</a></li>
           <li><a href="/agents/codex-cli">Codex CLI Guide</a></li>
           <li><a href="/support">Troubleshooting &amp; FAQ</a></li>

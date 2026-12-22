@@ -1,10 +1,10 @@
 # Herdall
 
-> Local-first, zero-knowledge E2EE mission control and mobile companion for long-running AI coding agents across macOS, headless Linux/VPS, iPhone Dynamic Island, and Android.
+> Local-first mission control and mobile companion for long-running AI coding agents across macOS, headless Linux/VPS, iPhone Dynamic Island, and Android.
 
 Herdall (`https://herdall.dev`, current release `v0.8.2`, December 22, 2026, MIT open source) observes 9+ coding agents via passive `<50ms` fail-open local hooks and streams live session runs, dual-rail usage runways (5h burst, 7d weekly, spend limits), folded subagent trees, unified live mission checklists, pull request chips, approval posture badges, and opt-in remote tool approvals to your macOS Menu Bar, iPhone (Dynamic Island Live Activities + Home Screen Widgets), and Android (Android 16 Promoted Live Updates + Home Screen Widgets). Includes Decision Inbox (with host switcher & swipe-to-defer), zero-TCC idle CLI reply, and full English/Turkish localization.
 
-Direct Wi-Fi/Tailscale sessions stream over certificate-pinned TLS 1.3; off-network 5G sessions fail over in 2.5 seconds through an optional, self-hostable Cloudflare Durable Objects relay (`relay.herdall.dev`) using 1-RTT P-256 ECDH + AES-256-GCM end-to-end encryption. Zero user accounts, zero analytics SDKs, zero cloud session database.
+Direct Wi-Fi/Tailscale sessions stream over certificate-pinned TLS 1.3; off-network 5G sessions fail over in 2.5 seconds through an optional, self-hostable Cloudflare Durable Objects relay (`relay.herdall.dev`) using 1-RTT P-256 ECDH + AES-256-GCM end-to-end encryption. iPhone lock-screen alerts and Live Activities pass through the relay to Apple as readable text (session title, status, host name, and a short summary such as the current step, command, or question) and are not stored or logged. Run `herdall relay privacy on` to send generic text only. Zero user accounts, zero analytics SDKs, zero cloud session database.
 
 ## Supported Coding Agents (9+ Harnesses)
 - [All Agent Integrations](https://herdall.dev/agents): Unified overview and telemetry matrix for all 9 harnesses.
@@ -29,7 +29,7 @@ Direct Wi-Fi/Tailscale sessions stream over certificate-pinned TLS 1.3; off-netw
 - [Baton Pass v2 — Quota Limit Handoff](https://herdall.dev/features/baton-pass): Hand off live context, persistent session goal, multi-turn arc, active plan, milestones, and Git state from Claude Code to Codex CLI or Gemini CLI in one tap when hitting 5-hour or weekly limits.
 - [Herdall vs Alternatives](https://herdall.dev/compare): Factual feature comparison against Claude Code Remote Control (`/remote-control`), Agentfy, ClaudeWatch (`claude-island`), AI Watchman / CC Monitor, `agentproto`, macOS notch utilities (Claude Island / Vibe Island), DIY `ntfy.sh` / Telegram webhooks, and `tmux` + SSH.
 - [Headless Linux & VPS Daemon Guide](https://herdall.dev/docs/linux-vps): Monitor remote Ubuntu/Debian/ARM64 VPS coding agents from iPhone or Android with zero open inbound ports using `install-linux.sh`, `systemd --user`, and E2EE Relay pairing.
-- [Security & Zero-Knowledge E2EE Architecture](https://herdall.dev/security): P-256 ECDH + AES-256-GCM framing, local secret redaction, TCC circuit breakers, signed offline device revocation, and self-hosting the Cloudflare Worker relay.
+- [Security & E2EE Architecture](https://herdall.dev/security): P-256 ECDH + AES-256-GCM framing, local secret redaction, TCC circuit breakers, signed offline device revocation, and self-hosting the Cloudflare Worker relay.
 - [Support, CLI Diagnostics & FAQ](https://herdall.dev/support): `herdall doctor`, `herdall relay`, `herdall pair`, and troubleshooting guide.
 - [Changelog](https://herdall.dev/changelog): Release history (`v0.8.2` through `v0.2.0`).
 - [Privacy Policy](https://herdall.dev/privacy): Zero accounts, zero analytics, App Store & Google Play Data Safety disclosures.
@@ -38,7 +38,7 @@ Direct Wi-Fi/Tailscale sessions stream over certificate-pinned TLS 1.3; off-netw
 - macOS Homebrew Cask: `brew install --cask herdall-dev/tap/herdall`
 - Source Code (MIT): https://github.com/Herdall-Dev/herdall
 - macOS Signed & Notarized DMG: https://github.com/Herdall-Dev/herdall-releases/releases/latest
-- Linux / Headless VPS (`x86_64` / `aarch64`): `curl -fsSL https://raw.githubusercontent.com/Herdall-Dev/herdall-releases/main/scripts/install-linux.sh | sh` then `herdall setup --profile vps --pair`
+- Linux / Headless VPS (`x86_64` / `aarch64`): `curl -fsSL https://raw.githubusercontent.com/Herdall-Dev/herdall-releases/main/scripts/install-linux.sh | sh`, add `~/.herdall/bin` to PATH in `~/.bashrc`, then `loginctl enable-linger "$USER"` and `herdall setup --profile vps --pair` (needs Herdall 0.5 or later on the phone)
 - iOS App Store: https://apps.apple.com/us/app/herdall/id6845359298
 - Android Google Play (Early Access): https://play.google.com/store/apps/details?id=dev.herdall.android
 

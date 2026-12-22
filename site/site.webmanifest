@@ -1,7 +1,7 @@
 {
   "name": "Herdall",
   "short_name": "Herdall",
-  "description": "Local-first, zero-knowledge E2EE mission control and mobile companion for coding agents.",
+  "description": "Local-first mission control and mobile companion for coding agents.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#07090e",

@@ -8,12 +8,12 @@
   <meta name="theme-color" content="#f6f8fb" media="(prefers-color-scheme: light)">
   <meta name="apple-itunes-app" content="app-id=6845359298">
   <title>Herdall — Mission Control &amp; Mobile Companion for Coding Agents</title>
-  <meta name="description" content="Monitor Claude Code, Codex CLI, Antigravity, Gemini CLI &amp; 9+ coding agents on macOS, Linux VPS, iPhone Dynamic Island &amp; Android. 1-tap Baton Pass handoffs &amp; zero-knowledge E2EE.">
+  <meta name="description" content="Monitor Claude Code, Codex CLI, Antigravity, Gemini CLI &amp; 9+ coding agents on macOS, Linux VPS, iPhone Dynamic Island &amp; Android. 1-tap Baton Pass handoffs &amp; end-to-end encrypted sync.">
   <link rel="canonical" href="https://herdall.dev/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Herdall">
   <meta property="og:title" content="Herdall — Mission Control &amp; Mobile Companion for Coding Agents">
-  <meta property="og:description" content="Live runs, 5h/7d usage runways, 1-tap Baton Pass handoffs, and opt-in approvals across macOS, Linux VPS, iPhone Dynamic Island &amp; Android — zero accounts, zero-knowledge E2EE.">
+  <meta property="og:description" content="Live runs, 5h/7d usage runways, 1-tap Baton Pass handoffs, and opt-in approvals across macOS, Linux VPS, iPhone Dynamic Island &amp; Android — zero accounts, end-to-end encrypted sync.">
   <meta property="og:url" content="https://herdall.dev/">
   <meta property="og:image" content="https://herdall.dev/og-image.png">
   <meta property="og:image:width" content="1200">
@@ -21,7 +21,7 @@
   <meta property="og:image:alt" content="Herdall Mission Control HUD showing live Claude Code run timer, 5h burst runway, and Baton Pass handoff to Codex CLI">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Herdall — Mission Control for Coding Agents">
-  <meta name="twitter:description" content="Monitor 9+ coding agents on macOS, Linux VPS, iPhone Dynamic Island &amp; Android. 1-tap Baton Pass when hitting 5h limits. Zero-knowledge E2EE, MIT open source.">
+  <meta name="twitter:description" content="Monitor 9+ coding agents on macOS, Linux VPS, iPhone Dynamic Island &amp; Android. 1-tap Baton Pass when hitting 5h limits. End-to-end encrypted sync, MIT open source.">
   <meta name="twitter:image" content="https://herdall.dev/og-image.png">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
@@ -57,7 +57,7 @@
         "@id": "https://herdall.dev/#website",
         "name": "Herdall",
         "url": "https://herdall.dev/",
-        "description": "Local-first, zero-knowledge E2EE mission control and mobile companion for long-running coding agents.",
+        "description": "Local-first mission control and mobile companion for long-running coding agents.",
         "publisher": {
           "@id": "https://herdall.dev/#organization"
         }
@@ -87,7 +87,7 @@
           "Monitors 9+ coding agents: Antigravity, Claude Code, Codex CLI, Gemini CLI, Cursor / Grok Build, OpenCode, Windsurf, Cline, and ACP harnesses",
           "Baton Pass v2 1-tap quota handoff packaging session goal, multi-turn arc, active plan, milestones, and Git state",
           "Dual-rail 5-hour burst, 7-day weekly, and spend usage runways with 7-day flight logs",
-          "Direct certificate-pinned TLS 1.3 LAN streaming with 2.5s failover to zero-knowledge P-256 ECDH + AES-256-GCM 5G E2EE Relay",
+          "Direct certificate-pinned TLS 1.3 LAN streaming with 2.5s failover to end-to-end encrypted P-256 ECDH + AES-256-GCM 5G E2EE Relay",
           "iPhone Dynamic Island Live Activities, Home Screen Widgets, and Android 16 Promoted Ongoing Live Updates",
           "Decision Inbox with host switcher, swipe-to-defer, zero-TCC idle CLI reply, and English/Turkish localization",
           "Opt-in Risk-Tiered Permission Approval Gate with renewable leases on Claude Code & Codex CLI and 2-step High-Risk guard",
@@ -116,7 +116,7 @@
             "@type": "HowToStep",
             "position": 3,
             "name": "Pair iPhone or Android by QR",
-            "text": "Run herdall pair and scan the single-use QR code in the Herdall iOS or Android app to stream live status over pinned LAN TLS 1.3 and zero-knowledge 5G E2EE Relay."
+            "text": "Run herdall pair and scan the single-use QR code in the Herdall iOS or Android app to stream live status over pinned LAN TLS 1.3 and 5G E2EE Relay."
           }
         ]
       },
@@ -136,7 +136,7 @@
             "name": "How is Herdall different from Claude Code Remote Control?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Claude Code Remote Control is limited to Claude Code and relies on Anthropic cloud sessions. Herdall monitors 9+ coding agents in one unified HUD, requires zero accounts, streams over direct LAN TLS 1.3 or self-hostable zero-knowledge E2EE Relay, displays iPhone Dynamic Island and Android 16 Live Updates, and hands off sessions across competing agents via Baton Pass v2 when quota limits hit."
+              "text": "Claude Code Remote Control is limited to Claude Code and relies on Anthropic cloud sessions. Herdall monitors 9+ coding agents in one unified HUD, requires zero accounts, streams over direct LAN TLS 1.3 or self-hostable E2EE Relay, displays iPhone Dynamic Island and Android 16 Live Updates, and hands off sessions across competing agents via Baton Pass v2 when quota limits hit."
             }
           },
           {
@@ -152,7 +152,7 @@
             "name": "Can Herdall monitor coding agents running on a remote Linux VPS?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. Herdall ships SHA-256-verified Linux x86_64 and aarch64 binaries with an automated systemd --user installer (herdall setup --profile vps --pair). Your VPS connects outbound over zero-knowledge E2EE Relay with zero open inbound firewall ports, and one phone can monitor multiple Macs and VPS hosts."
+              "text": "Yes. Herdall ships SHA-256-verified Linux x86_64 and aarch64 binaries with an automated systemd --user installer (herdall setup --profile vps --pair). Your VPS connects outbound over E2EE Relay with zero open inbound firewall ports, and one phone can monitor multiple Macs and VPS hosts."
             }
           },
           {
@@ -160,7 +160,7 @@
             "name": "Does Herdall upload source code, prompts, or secrets to the cloud?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "No. Passive hooks redact API keys and tokens locally on your host and store bounded telemetry in ~/.herdall with 0600 permissions. On Wi-Fi or Tailscale, traffic stays strictly on LAN TLS 1.3; off-network 5G streams use 1-RTT P-256 ECDH + AES-256-GCM end-to-end encryption so the relay only forwards opaque ciphertext in memory."
+              "text": "Herdall keeps no cloud copy of any of them. Passive hooks redact API keys and tokens locally on your host and store bounded telemetry in ~/.herdall with 0600 permissions. On Wi-Fi or Tailscale, traffic stays strictly on LAN TLS 1.3; off-network 5G streams use 1-RTT P-256 ECDH + AES-256-GCM end-to-end encryption, so the relay cannot read them. iPhone lock-screen alerts and Live Activities pass through the relay to Apple as readable text (session title, status, host name, and a short summary such as the current step, command, or question) and are not stored or logged. Run herdall relay privacy on to send generic text only."
             }
           },
           {
@@ -234,7 +234,7 @@
         <div>
           <p class="eyebrow hero-stagger-1">
             <span class="status-dot live" aria-hidden="true"></span>
-            Local-First · Zero-Knowledge E2EE · v0.8.2
+            Local-First · End-to-End Encrypted · v0.8.2
           </p>
           <h1 id="main-content" class="hero-title hero-stagger-1" tabindex="-1">
             Mission control for coding agents.
@@ -666,7 +666,7 @@
         <div class="geo-summary">
           <h2 id="what-is-herdall-heading">What is Herdall?</h2>
           <p>
-            <strong>Herdall</strong> is an MIT open-source, local-first mission control and mobile companion for long-running AI coding agents. Its lightweight Rust daemon runs on <strong>macOS</strong> and headless <strong>Linux / VPS</strong> servers, passively observes <strong>Antigravity, Claude Code, Codex CLI, Gemini CLI, Cursor / Grok Build, OpenCode, Windsurf, Cline, and ACP</strong> over local <code>&lt;50ms</code> fail-open hooks, and streams live progress, usage runways, and opt-in tool approvals to your macOS Menu Bar, iPhone Dynamic Island, and Android phone over certificate-pinned LAN TLS 1.3 or zero-knowledge 5G E2EE Relay.
+            <strong>Herdall</strong> is an MIT open-source, local-first mission control and mobile companion for long-running AI coding agents. Its lightweight Rust daemon runs on <strong>macOS</strong> and headless <strong>Linux / VPS</strong> servers, passively observes <strong>Antigravity, Claude Code, Codex CLI, Gemini CLI, Cursor / Grok Build, OpenCode, Windsurf, Cline, and ACP</strong> over local <code>&lt;50ms</code> fail-open hooks, and streams live progress, usage runways, and opt-in tool approvals to your macOS Menu Bar, iPhone Dynamic Island, and Android phone over certificate-pinned LAN TLS 1.3 or 5G E2EE Relay.
           </p>
         </div>
       </div>
@@ -791,7 +791,7 @@
               <tr>
                 <td><strong>Transport &amp; Failover</strong></td>
                 <td>Pinned TLS 1.3 &rarr; <code>2.5s</code> 5G E2EE</td>
-                <td>Direct Bonjour/Tailscale LAN first; automatic zero-knowledge failover via Cloudflare Durable Objects.</td>
+                <td>Direct Bonjour/Tailscale LAN first; automatic end-to-end encrypted failover via Cloudflare Durable Objects.</td>
               </tr>
               <tr>
                 <td><strong>End-to-End Encryption</strong></td>
@@ -801,7 +801,7 @@
               <tr>
                 <td><strong>Push Privacy</strong></td>
                 <td>E2EE Android FCM &amp; iOS Privacy Mode</td>
-                <td>Android push text is unreadable by FCM/relay; optional iOS Lock-Screen Privacy Mode strips project names.</td>
+                <td>Android push text is end-to-end encrypted. iPhone alerts reach Apple as readable text; Privacy Mode replaces them with generic copy.</td>
               </tr>
               <tr>
                 <td><strong>Hosts &amp; Platforms</strong></td>
@@ -821,11 +821,11 @@
 
     <section class="section cv-auto" id="security" aria-labelledby="security-heading">
       <div class="container">
-        <h2 id="security-heading" class="section-heading">Zero-knowledge by design.</h2>
+        <h2 id="security-heading" class="section-heading">Private by design.</h2>
         <div class="trust-strip">
           <div class="trust-item reveal-item">
             <div class="trust-metric">AES-256-GCM</div>
-            <p class="trust-desc">1-RTT P-256 ECDH. Relay forwards opaque ciphertext only.</p>
+            <p class="trust-desc">Live streams, approvals, and previews are end-to-end encrypted.</p>
           </div>
           <div class="trust-item reveal-item">
             <div class="trust-metric">0 Accounts</div>
@@ -837,7 +837,10 @@
           </div>
         </div>
         <p class="strip-foot">
-          Read the full <a href="/security">Zero-Knowledge Security &amp; E2EE Architecture</a> or <a href="/privacy">Privacy Policy</a>.
+          One exception: iPhone lock-screen alerts and Live Activities pass through the relay to Apple as readable text (session title, status, host name, and a short summary such as the current step, command, or question) and are not stored or logged. Run <code>herdall relay privacy on</code> to send generic text only. Android notifications are always encrypted.
+        </p>
+        <p class="strip-foot">
+          Read the full <a href="/security">Security &amp; E2EE Architecture</a> or <a href="/privacy">Privacy Policy</a>.
         </p>
       </div>
     </section>
@@ -967,9 +970,14 @@ herdall setup --pair</code></pre>
                 </span>
               </div>
               <pre role="region" aria-labelledby="linux-install-caption" tabindex="0"><code id="install-linux-code">curl -fsSL https://raw.githubusercontent.com/Herdall-Dev/herdall-releases/main/scripts/install-linux.sh | sh
-export PATH="$HOME/.herdall/bin:$PATH"
+echo 'export PATH="$HOME/.herdall/bin:$PATH"' >> ~/.bashrc
+. ~/.bashrc
+loginctl enable-linger "$USER"
 herdall setup --profile vps --pair</code></pre>
             </figure>
+            <p class="section-sub mt-md">
+              Using zsh? Write the PATH line to <code>~/.zshrc</code> instead. Restart any agent session that is already open. For Codex CLI, type <code>/hooks</code> once and trust Herdall. Pairing a server needs Herdall 0.5 or later on your phone.
+            </p>
           </div>
         </div>
       </div>
@@ -988,7 +996,7 @@ herdall setup --profile vps --pair</code></pre>
           <details>
             <summary>How is Herdall different from Claude Code Remote Control?</summary>
             <div class="faq-body">
-              <p>Anthropic's <code>/remote-control</code> works only with Claude Code and routes through Anthropic cloud sessions. Herdall monitors 9+ coding agents in one unified Instrument HUD, requires zero accounts, streams over direct LAN TLS 1.3 or self-hostable zero-knowledge E2EE Relay, renders native iPhone Dynamic Island &amp; Android 16 Live Updates, and hands off sessions across competing agents via Baton Pass v2. <a href="/compare">See the full comparison &rarr;</a></p>
+              <p>Anthropic's <code>/remote-control</code> works only with Claude Code and routes through Anthropic cloud sessions. Herdall monitors 9+ coding agents in one unified Instrument HUD, requires zero accounts, streams over direct LAN TLS 1.3 or self-hostable E2EE Relay, renders native iPhone Dynamic Island &amp; Android 16 Live Updates, and hands off sessions across competing agents via Baton Pass v2. <a href="/compare">See the full comparison &rarr;</a></p>
             </div>
           </details>
           <details>
@@ -1000,13 +1008,13 @@ herdall setup --profile vps --pair</code></pre>
           <details>
             <summary>Can Herdall monitor coding agents running on a remote Linux VPS?</summary>
             <div class="faq-body">
-              <p>Yes. Herdall ships SHA-256-verified Linux <code>x86_64</code> and <code>aarch64</code> binaries with an automated <code>systemd --user</code> setup (<code>herdall setup --profile vps --pair</code>). Your VPS streams outbound over zero-knowledge E2EE Relay with zero open inbound firewall ports, and one phone can monitor multiple Macs and VPS hosts. <a href="/docs/linux-vps">Read the Linux/VPS guide &rarr;</a></p>
+              <p>Yes. Herdall ships SHA-256-verified Linux <code>x86_64</code> and <code>aarch64</code> binaries with an automated <code>systemd --user</code> setup (<code>herdall setup --profile vps --pair</code>). Your VPS streams outbound over E2EE Relay with zero open inbound firewall ports, and one phone can monitor multiple Macs and VPS hosts. <a href="/docs/linux-vps">Read the Linux/VPS guide &rarr;</a></p>
             </div>
           </details>
           <details>
             <summary>Does Herdall upload source code, prompts, or secrets to the cloud?</summary>
             <div class="faq-body">
-              <p>No. Passive hooks redact API keys and tokens locally on your machine and write bounded telemetry to <code>~/.herdall</code> with <code>0600</code> permissions. On Wi-Fi or Tailscale, updates stay on local TLS 1.3; off-network 5G streams are end-to-end encrypted with P-256 ECDH + AES-256-GCM before leaving your host. <a href="/security">Inspect the security model &rarr;</a></p>
+              <p>Herdall keeps no cloud copy of any of them. Passive hooks redact API keys and tokens locally on your machine and write bounded telemetry to <code>~/.herdall</code> with <code>0600</code> permissions. On Wi-Fi or Tailscale, updates stay on local TLS 1.3; off-network 5G streams are end-to-end encrypted with P-256 ECDH + AES-256-GCM before leaving your host. iPhone lock-screen alerts and Live Activities pass through the relay to Apple as readable text (session title, status, host name, and a short summary such as the current step, command, or question) and are not stored or logged. Run <code>herdall relay privacy on</code> to send generic text only. <a href="/security">Inspect the security model &rarr;</a></p>
             </div>
           </details>
           <details>

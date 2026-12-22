@@ -87,7 +87,7 @@
             "@type": "HowToStep",
             "position": 1,
             "name": "Install the SHA-256-verified Herdall Linux binary",
-            "text": "Run install-linux.sh on your x86_64 or aarch64 VPS to verify checksums and install the binary to ~/.herdall/bin/herdall with 0700 permissions."
+            "text": "Run install-linux.sh on your x86_64 or aarch64 VPS to verify checksums and install the binary to ~/.herdall/bin/herdall with 0700 permissions, then add ~/.herdall/bin to PATH in ~/.bashrc (or ~/.zshrc)."
           },
           {
             "@type": "HowToStep",
@@ -127,7 +127,7 @@
             "name": "Does herdall-relay store any code or logs from my VPS?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "No. The Cloudflare Durable Objects relay forwards opaque encrypted ciphertext in memory only, stores no session titles or logs, and deletes idle rooms after 30 days."
+              "text": "No. The relay stores no code, session titles, or logs, and deletes idle rooms after 30 days. Live sessions and file previews are end-to-end encrypted. iPhone lock-screen alerts and Live Activities pass through it as readable text (session title, status, host name, and a short summary such as the current step, command, or question) on the way to Apple; run herdall relay privacy on to send generic text only."
             }
           }
         ]
@@ -184,7 +184,7 @@
       <p class="eyebrow">Guide · Headless Linux &amp; VPS</p>
       <h1 id="main-content" tabindex="-1">How to Monitor Remote Linux VPS Coding Agents Without Opening Ports</h1>
       <p class="meta-note">Published December 22, 2026 · Ubuntu, Debian, Fedora, Arch (x86_64 & aarch64) · Multi-host Decision Inbox</p>
-      <p class="hero-lead"><strong>Direct answer:</strong> Instead of exposing a dashboard port behind Nginx or squinting at <code>tmux</code> over mobile SSH, install Herdall’s SHA-256-verified Linux daemon (<code>install-linux.sh</code>), run <code>herdall setup --profile vps --pair</code>, and enable <code>loginctl enable-linger "$USER"</code>. Your VPS initiates an outbound zero-knowledge E2EE connection with <strong>zero open inbound ports</strong> and shows up inside your iPhone or Android Decision Inbox right next to your MacBook.</p>
+      <p class="hero-lead"><strong>Direct answer:</strong> Instead of exposing a dashboard port behind Nginx or squinting at <code>tmux</code> over mobile SSH, install Herdall’s SHA-256-verified Linux daemon (<code>install-linux.sh</code>), run <code>herdall setup --profile vps --pair</code>, and enable <code>loginctl enable-linger "$USER"</code>. Your VPS initiates an outbound end-to-end encrypted connection with <strong>zero open inbound ports</strong> and shows up inside your iPhone or Android Decision Inbox right next to your MacBook.</p>
 
       
       <h2>Why SSH + <code>tmux</code> Falls Short on Mobile</h2>
@@ -213,18 +213,23 @@
         </div>
         <pre role="region" aria-labelledby="guide-vps-setup-caption" tabindex="0"><code id="guide-vps-setup-code"># 1. Install SHA-256-verified binary into ~/.herdall/bin/herdall (0700)
 curl -fsSL https://raw.githubusercontent.com/Herdall-Dev/herdall-releases/main/scripts/install-linux.sh | sh
-export PATH=&quot;$HOME/.herdall/bin:$PATH&quot;
 
-# 2. Configure hooks, systemd --user, outbound E2EE Relay, and print QR
-herdall setup --profile vps --pair
+# 2. Add herdall to PATH for this and future shells (zsh: use ~/.zshrc)
+echo 'export PATH=&quot;$HOME/.herdall/bin:$PATH&quot;' &gt;&gt; ~/.bashrc
+. ~/.bashrc
 
 # 3. Keep your daemon alive after closing SSH
 loginctl enable-linger &quot;$USER&quot;
 
-# 4. Verify health
+# 4. Configure hooks, systemd --user, outbound E2EE Relay, and print QR
+herdall setup --profile vps --pair
+
+# 5. Verify health
 herdall doctor
 systemctl --user status herdall</code></pre>
       </figure>
+
+      <p>Restart any agent session that is already open so it picks up the hooks. For Codex CLI, type <code>/hooks</code> once and trust Herdall. Pairing a server needs Herdall 0.5 or later on your phone; earlier versions reject the relay-only QR code. If no QR code appears, run <code>herdall doctor</code>, fix what it reports, then run <code>herdall pair</code>.</p>
 
       <h2>Hardening Details Built for Cloud Servers</h2>
       <ul>
@@ -255,7 +260,7 @@ systemctl --user status herdall</code></pre>
         <details>
           <summary>Does herdall-relay store any code or logs from my VPS?</summary>
           <div class="faq-body">
-            <p>No. The Cloudflare Durable Objects relay forwards opaque encrypted ciphertext in memory only, stores no session titles or logs, and deletes idle rooms after 30 days.</p>
+            <p>No. The relay stores no code, session titles, or logs, and deletes idle rooms after 30 days. Live sessions and file previews are end-to-end encrypted. iPhone lock-screen alerts and Live Activities pass through it as readable text (session title, status, host name, and a short summary such as the current step, command, or question) on the way to Apple; run herdall relay privacy on to send generic text only.</p>
           </div>
         </details>
       </section>

@@ -306,7 +306,7 @@ drawText("Herdall", x: 138, yFromTop: 77, size: 34, weight: 0.5, hex: 0xF1F5F9)
 fillRoundedRect(CGRect(x: 68, y: 156, width: 326, height: 34), radius: 17, fillHex: 0x34D399, fillAlpha: 0.14, strokeHex: 0x34D399, strokeAlpha: 0.35)
 og.setFillColor(color(0x34D399))
 og.fillEllipse(in: CGRect(x: 84, y: CGFloat(H) - 177, width: 8, height: 8))
-drawText("LOCAL-FIRST · ZERO-KNOWLEDGE E2EE", x: 102, yFromTop: 165, size: 13, weight: 0.4, hex: 0x34D399, mono: true)
+drawText("LOCAL-FIRST · END-TO-END ENCRYPTED", x: 102, yFromTop: 165, size: 13, weight: 0.4, hex: 0x34D399, mono: true)
 
 // Headline
 drawText("Mission control for", x: 68, yFromTop: 218, size: 54, weight: 0.5, hex: 0xF1F5F9)

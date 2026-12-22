@@ -354,7 +354,7 @@ herdall channel`,
     description:
       'Monitor OpenAI Codex CLI sessions on macOS, Linux VPS, iPhone Dynamic Island, and Android. Track live phases, context windows, and receive 1-tap Baton Pass handoffs from Claude Code.',
     h1: 'Codex CLI Mission Control & Mobile Alerts',
-    lead: 'Herdall passively observes local and remote Linux VPS Codex CLI sessions, streams live Read/Edit/Build/Done phases to your macOS Menu Bar and phone over zero-knowledge E2EE, and makes Codex CLI a first-class 1-tap Baton Pass handoff target when Claude Code approaches its 5-hour cap.',
+    lead: 'Herdall passively observes local and remote Linux VPS Codex CLI sessions, streams live Read/Edit/Build/Done phases to your macOS Menu Bar and phone over end-to-end encryption, and makes Codex CLI a first-class 1-tap Baton Pass handoff target when Claude Code approaches its 5-hour cap.',
     hookSummary: 'Local fail-open (<50ms) Codex CLI lifecycle observer with persistent goal locking, file preview, Safety Radar diagnostics, and Read-Only Plan Mode handoff launcher.',
     highlights: [
       ['Primary Baton Pass v2 Destination', 'When Claude Code approaches its 5-hour burst limit, Herdall packages your goal, multi-turn arc, active plan, milestones, and Git state into a secret-redacted brief and opens Codex CLI in Read-Only Plan Mode or copies the handoff brief locally.'],
@@ -374,7 +374,7 @@ herdall handoff --copy`,
       },
       {
         q: 'Does Herdall modify Codex CLI prompts or upload my code?',
-        a: 'No. Herdall hooks fail open under 50ms, strip API keys and tokens locally, and stream encrypted status metadata directly over LAN TLS 1.3 or zero-knowledge P-256 ECDH + AES-256-GCM 5G relay.',
+        a: 'No. Herdall hooks fail open under 50ms, strip API keys and tokens locally, and stream encrypted status metadata directly over LAN TLS 1.3 or an end-to-end encrypted (P-256 ECDH + AES-256-GCM) 5G relay.',
       },
     ],
   },
@@ -429,7 +429,7 @@ herdall setup --pair`,
     faqs: [
       {
         q: 'Can I monitor Gemini CLI running on both my MacBook and a Linux VPS?',
-        a: 'Yes. Herdall supports multi-host mobile fleets, letting one iPhone or Android device switch cleanly between your Mac and headless Linux servers over zero-knowledge E2EE Relay.',
+        a: 'Yes. Herdall supports multi-host mobile fleets, letting one iPhone or Android device switch cleanly between your Mac and headless Linux servers over E2EE Relay.',
       },
     ],
   },
@@ -465,9 +465,9 @@ herdall setup --pair`,
     kicker: 'Open-Source Terminal Agent Companion',
     title: 'OpenCode Mission Control & Mobile Companion | Herdall',
     description:
-      'Pair open-source OpenCode terminal runs with Herdall for macOS Menu Bar status, iPhone Dynamic Island Live Activities, Android 16 Live Updates, and zero-knowledge 5G E2EE.',
+      'Pair open-source OpenCode terminal runs with Herdall for macOS Menu Bar status, iPhone Dynamic Island Live Activities, Android 16 Live Updates, and end-to-end encrypted 5G sync.',
     h1: 'OpenCode Mission Control & Mobile Companion',
-    lead: 'Bring native macOS Menu Bar visibility, iPhone Dynamic Island Live Activities, and zero-knowledge E2EE Android push notifications to OpenCode — completely local-first and MIT open source.',
+    lead: 'Bring native macOS Menu Bar visibility, iPhone Dynamic Island Live Activities, and end-to-end encrypted Android push notifications to OpenCode — completely local-first and MIT open source.',
     hookSummary: 'Passive local event collector (<50ms fail-open) with repository grouping, file previews, and multi-host macOS + Linux VPS streaming.',
     highlights: [
       ['End-to-End Open-Source Stack', 'Pair OpenCode with Herdall’s MIT-licensed Rust daemon and self-hostable Cloudflare Workers E2EE relay for zero vendor lock-in.'],
@@ -490,13 +490,13 @@ herdall setup --pair`,
     kicker: 'Passive IDE Agent Telemetry',
     title: 'Windsurf Coding Agent Monitor & Mobile Alerts | Herdall',
     description:
-      'Monitor Windsurf Cascade agent runs from macOS Menu Bar, iPhone Dynamic Island, and Android with zero-knowledge E2EE, file collision alerts, and offline diff previews.',
+      'Monitor Windsurf Cascade agent runs from macOS Menu Bar, iPhone Dynamic Island, and Android with end-to-end encrypted sync, file collision alerts, and offline diff previews.',
     h1: 'Windsurf Mission Control & Mobile Alerts',
     lead: 'Keep an eye on long-running Windsurf coding sessions while away from your desk — with glanceable Read/Edit/Build/Done phases, file & plan previews, and encrypted push notifications.',
     hookSummary: 'Local-first passive telemetry hooks with secret redaction, automatic config backups, and unified multi-agent timeline.',
     highlights: [
       ['Unified Multi-Agent Dashboard', 'Monitor Windsurf right alongside Claude Code, Codex CLI, Antigravity, or Cline in one repository-grouped view.'],
-      ['Zero-Knowledge Mobile Streaming', 'Direct certificate-pinned TLS 1.3 on Wi-Fi/Tailscale with automatic 2.5s failover to AES-256-GCM E2EE on 5G.'],
+      ['End-to-End Encrypted Mobile Streaming', 'Direct certificate-pinned TLS 1.3 on Wi-Fi/Tailscale with automatic 2.5s failover to AES-256-GCM E2EE on 5G.'],
       ['Instant Diff & Plan Inspection', 'Tap touched files or Markdown plans on iPhone or Android to verify agent progress before returning to your IDE.'],
     ],
     setupCode: `brew install --cask herdall-dev/tap/herdall
@@ -517,7 +517,7 @@ herdall setup --pair`,
     description:
       'Track Cline autonomous coding tasks on macOS, iPhone Dynamic Island, and Android. Get encrypted attention alerts, fix-loop warnings, and file previews with zero accounts.',
     h1: 'Cline Mission Control & Mobile Companion',
-    lead: 'Follow multi-step Cline tasks from anywhere with real-time progress timers, phase strips, Fix-Loop & Context-Rot Safety Radar alerts, and zero-knowledge E2EE push notifications.',
+    lead: 'Follow multi-step Cline tasks from anywhere with real-time progress timers, phase strips, Fix-Loop & Context-Rot Safety Radar alerts, and push notifications.',
     hookSummary: 'Passive local hook collector capturing task milestones, touched files, and completion summaries without mutating prompts.',
     highlights: [
       ['Proactive Fix-Loop & Stall Alerts', 'Get notified immediately when an autonomous Cline loop stalls or repeats failing edits so you can intervene before burning tokens.'],
@@ -545,7 +545,7 @@ const PAGES = [
     eyebrow: 'Honest Technical Comparison · 2026',
     h1: 'Herdall vs Coding Agent Monitoring Alternatives',
     metaNote: 'Updated December 22, 2026 · Comparing Herdall v0.8.2 across multi-agent support, mobile E2EE, Baton Pass handoffs, and Linux VPS coverage',
-    lead: '<strong>Direct answer:</strong> Use Anthropic’s <code>/remote-control</code> if you only ever run Claude Code and are comfortable routing sessions through Anthropic’s cloud. Use <strong>Herdall</strong> if you run multiple coding agents (Claude Code, Codex CLI, Antigravity, Gemini CLI, Cursor, OpenCode, Windsurf, Cline), want zero-knowledge E2EE with zero accounts, need native iPhone Dynamic Island, Home Widgets &amp; Android 16 Live Updates, monitor headless Linux VPS hosts, or want 1-tap Baton Pass quota handoffs.',
+    lead: '<strong>Direct answer:</strong> Use Anthropic’s <code>/remote-control</code> if you only ever run Claude Code and are comfortable routing sessions through Anthropic’s cloud. Use <strong>Herdall</strong> if you run multiple coding agents (Claude Code, Codex CLI, Antigravity, Gemini CLI, Cursor, OpenCode, Windsurf, Cline), want end-to-end encryption with zero accounts, need native iPhone Dynamic Island, Home Widgets &amp; Android 16 Live Updates, monitor headless Linux VPS hosts, or want 1-tap Baton Pass quota handoffs.',
     navActive: 'compare',
     breadcrumbs: [{ name: 'Compare', route: '/compare' }],
     wide: true,
@@ -582,7 +582,7 @@ const PAGES = [
               <td><span class="badge-no">None</span></td>
             </tr>
             <tr>
-              <td><strong>Zero-Knowledge E2EE &amp; 0 Accounts</strong></td>
+              <td><strong>E2EE &amp; 0 Accounts</strong></td>
               <td><span class="badge-yes">P-256 ECDH + AES-256-GCM</span><br>0 accounts, LAN TLS 1.3 first</td>
               <td><span class="badge-no">Anthropic account &amp; cloud</span></td>
               <td><span class="badge-yes">Local Mac only</span></td>
@@ -711,7 +711,7 @@ const PAGES = [
         <article class="card">
           <span class="card-kicker sky">Best for Single-Vendor Simplicity</span>
           <h3>Choose Claude <code>/remote-control</code> when…</h3>
-          <p>You exclusively use Claude Code inside Anthropic’s ecosystem, already live inside the official Claude mobile app, and don’t need cross-agent quota handoffs, Dynamic Island Live Activities, or zero-knowledge LAN/self-hosted transport.</p>
+          <p>You exclusively use Claude Code inside Anthropic’s ecosystem, already live inside the official Claude mobile app, and don’t need cross-agent quota handoffs, Dynamic Island Live Activities, or LAN/self-hosted transport.</p>
         </article>
         <article class="card">
           <span class="card-kicker amber">Desktop-Only Companion</span>
@@ -732,11 +732,11 @@ const PAGES = [
       },
       {
         q: 'Why does Herdall use direct LAN TLS 1.3 first instead of always going through a relay?',
-        a: 'When your phone and Mac share Wi-Fi or a Tailscale tailnet, direct certificate-pinned TLS 1.3 delivers instant sub-second updates with zero external server hops. Herdall only fails over to the zero-knowledge 5G E2EE relay if LAN probes do not respond within 2.5 seconds.',
+        a: 'When your phone and Mac share Wi-Fi or a Tailscale tailnet, direct certificate-pinned TLS 1.3 delivers instant sub-second updates with zero external server hops. Herdall only fails over to the 5G E2EE relay if LAN probes do not respond within 2.5 seconds.',
       },
       {
         q: 'How does Herdall compare to Agentfy, ClaudeWatch, and AI Watchman?',
-        a: 'ClaudeWatch (claude-island) is a lightweight open-source GitHub Gist poller for Claude Code on iOS Dynamic Island; Agentfy focuses on mobile alerts and Live Activities for CLI agents; AI Watchman and CC Monitor focus on macOS-to-iOS session status. Herdall unifies 9+ harnesses (including Antigravity, Gemini CLI, Cursor, OpenCode, Windsurf, and Cline), ships both iOS (Dynamic Island + Home Widgets) and Android (Android 16 Promoted Live Updates), adds zero-knowledge 1-RTT P-256 ECDH + AES-256-GCM E2EE with zero accounts, supports headless Linux/VPS hosts with zero open ports, and includes opt-in renewable approvals and 1-tap Baton Pass v2 handoffs.',
+        a: 'ClaudeWatch (claude-island) is a lightweight open-source GitHub Gist poller for Claude Code on iOS Dynamic Island; Agentfy focuses on mobile alerts and Live Activities for CLI agents; AI Watchman and CC Monitor focus on macOS-to-iOS session status. Herdall unifies 9+ harnesses (including Antigravity, Gemini CLI, Cursor, OpenCode, Windsurf, and Cline), ships both iOS (Dynamic Island + Home Widgets) and Android (Android 16 Promoted Live Updates), adds 1-RTT P-256 ECDH + AES-256-GCM E2EE with zero accounts, supports headless Linux/VPS hosts with zero open ports, and includes opt-in renewable approvals and 1-tap Baton Pass v2 handoffs.',
       },
       {
         q: 'How does Herdall Baton Pass v2 compare to manual HANDOFF.md files or agentproto?',
@@ -749,7 +749,7 @@ const PAGES = [
       { href: '/guides/monitor-claude-code-iphone-dynamic-island', label: 'iPhone Dynamic Island Guide' },
       { href: '/features/baton-pass', label: 'Baton Pass v2 Quota Handoff' },
       { href: '/agents/claude-code', label: 'Claude Code Guide' },
-      { href: '/security', label: 'Zero-Knowledge E2EE Architecture' },
+      { href: '/security', label: 'E2EE Architecture' },
     ],
   },
 
@@ -866,8 +866,8 @@ herdall status`,
       'Run Claude Code, Codex CLI, Gemini CLI, or OpenCode on remote Ubuntu/Debian x86_64 or ARM64 VPS servers and monitor them on iPhone Dynamic Island & Android with zero open inbound ports.',
     eyebrow: 'Headless Linux & VPS Daemon · Multi-Host Fleet',
     h1: 'Monitor Headless Linux & VPS Coding Agents (Zero Open Ports)',
-    metaNote: 'Updated December 22, 2026 · Supports Linux x86_64 & aarch64 with systemd --user and zero-knowledge E2EE Relay',
-    lead: '<strong>Direct answer:</strong> Install Herdall on any headless Linux or cloud VPS (Ubuntu, Debian, Fedora, Arch on <code>x86_64</code> or <code>aarch64</code>) in three commands. The daemon runs under <code>systemd --user</code>, establishes an outbound zero-knowledge E2EE WebSocket connection, requires <strong>zero open inbound firewall ports</strong>, and pairs with your iPhone or Android app alongside your MacBook.',
+    metaNote: 'Updated December 22, 2026 · Supports Linux x86_64 & aarch64 with systemd --user and E2EE Relay',
+    lead: '<strong>Direct answer:</strong> Install Herdall on any headless Linux or cloud VPS (Ubuntu, Debian, Fedora, Arch on <code>x86_64</code> or <code>aarch64</code>) in a few commands. The daemon runs under <code>systemd --user</code>, establishes an outbound end-to-end encrypted WebSocket connection, requires <strong>zero open inbound firewall ports</strong>, and pairs with your iPhone or Android app alongside your MacBook.',
     navActive: 'guides',
     breadcrumbs: [
       { name: 'Docs', route: '/docs/linux-vps' },
@@ -880,14 +880,19 @@ herdall status`,
         'SHA-256 Verified Linux / VPS Installer (x86_64 & aarch64)',
         `# 1. Download, verify SHA-256 checksum, and install to ~/.herdall/bin/herdall (0700)
 curl -fsSL https://raw.githubusercontent.com/Herdall-Dev/herdall-releases/main/scripts/install-linux.sh | sh
-export PATH="$HOME/.herdall/bin:$PATH"
 
-# 2. Guided headless setup: installs agent hooks, systemd --user service, E2EE Relay, and prints QR
-herdall setup --profile vps --pair
+# 2. Add herdall to PATH for this and future shells (zsh: use ~/.zshrc)
+echo 'export PATH="$HOME/.herdall/bin:$PATH"' >> ~/.bashrc
+. ~/.bashrc
 
 # 3. Keep your user daemon alive after you disconnect from SSH
-loginctl enable-linger "$USER"`,
+loginctl enable-linger "$USER"
+
+# 4. Guided headless setup: installs agent hooks, systemd --user service, E2EE Relay, and prints QR
+herdall setup --profile vps --pair`,
       )}
+
+      <p>Restart any agent session that is already open so it picks up the hooks. For Codex CLI, type <code>/hooks</code> once and trust Herdall. Pairing a server needs Herdall 0.5 or later on your phone; earlier versions reject the relay-only QR code. If no QR code appears, run <code>herdall doctor</code>, fix what it reports, then run <code>herdall pair</code>.</p>
 
       <h2>Why Herdall Is Built for Remote Dev Boxes &amp; VPS Servers</h2>
       <ul>
@@ -923,7 +928,7 @@ herdall devices list`,
       },
     ],
     related: [
-      { href: '/security', label: 'Zero-Knowledge E2EE & Self-Hosting' },
+      { href: '/security', label: 'E2EE & Self-Hosting' },
       { href: '/agents/claude-code', label: 'Claude Code Guide' },
       { href: '/agents/codex-cli', label: 'Codex CLI Guide' },
       { href: '/support', label: 'Troubleshooting & FAQ' },
@@ -935,11 +940,11 @@ herdall devices list`,
     route: '/agents',
     title: 'Supported Coding Agents (9+ Harnesses) | Herdall',
     description:
-      'Herdall natively monitors 9+ AI coding agents — Antigravity, Claude Code, Codex CLI, Gemini CLI, Cursor / Grok Build, OpenCode, Windsurf, Cline, and ACP harnesses — in one zero-knowledge HUD.',
+      'Herdall natively monitors 9+ AI coding agents — Antigravity, Claude Code, Codex CLI, Gemini CLI, Cursor / Grok Build, OpenCode, Windsurf, Cline, and ACP harnesses — in one HUD.',
     eyebrow: '9+ Coding Harnesses · One Unified HUD',
     h1: 'Supported Coding Agents & Telemetry Matrix',
     metaNote: 'Updated December 18, 2026 · Uniform Instrument UI across macOS, Linux VPS, iPhone Dynamic Island & Android',
-    lead: '<strong>Direct answer:</strong> Herdall normalizes <strong>9+ coding agents</strong> into a single canonical event engine — giving every harness consistent timers, 4-step phase strips (<code>Read · Edit · Build · Done</code>), live mission checklists, touched-file previews, Safety Radar diagnostics, and zero-knowledge mobile notifications.',
+    lead: '<strong>Direct answer:</strong> Herdall normalizes <strong>9+ coding agents</strong> into a single canonical event engine — giving every harness consistent timers, 4-step phase strips (<code>Read · Edit · Build · Done</code>), live mission checklists, touched-file previews, Safety Radar diagnostics, and mobile notifications.',
     navActive: 'agents',
     breadcrumbs: [{ name: 'Agents', route: '/agents' }],
     wide: true,
@@ -1061,13 +1066,13 @@ herdall devices list`,
   // 5. /security (Tier 2 Authority Page)
   {
     route: '/security',
-    title: 'Zero-Knowledge E2EE Security Architecture & Self-Hosting | Herdall',
+    title: 'E2EE Security Architecture & Self-Hosting | Herdall',
     description:
       'Deep dive into Herdall’s security model: 1-RTT P-256 ECDH + AES-256-GCM E2EE relay, certificate-pinned LAN TLS 1.3, local secret redaction, signed offline revocation, hardened file preview, and self-hosting.',
     eyebrow: 'Security & Cryptography Architecture',
-    h1: 'Zero-Knowledge Security by Design',
+    h1: 'Security & Privacy by Design',
     metaNote: 'Updated December 18, 2026 · MIT Open Source · Verified bit-for-bit across Rust, Swift CryptoKit, Android javax.crypto & TypeScript',
-    lead: '<strong>Direct answer:</strong> Herdall is architected so neither our relay server nor any third-party push network needs to trust or read your engineering sessions. Hooks strip secrets locally, Wi-Fi streams directly over certificate-pinned TLS 1.3, and 5G remote traffic uses forward-secret 1-RTT P-256 ECDH + AES-256-GCM end-to-end encryption.',
+    lead: '<strong>Direct answer:</strong> Herdall is architected so our relay cannot read your live sessions, approval decisions, or file previews. Hooks strip secrets locally, Wi-Fi streams directly over certificate-pinned TLS 1.3, and 5G remote traffic uses forward-secret 1-RTT P-256 ECDH + AES-256-GCM end-to-end encryption. The exception is iPhone lock-screen alerts and Live Activities: Apple requires readable text, so the session title, status, host name, and a short summary such as the current step, command, or question pass through the relay to Apple without being stored or logged. You can <a href="#push-privacy">turn that off</a>.',
     navActive: 'guides',
     breadcrumbs: [{ name: 'Security Architecture', route: '/security' }],
     bodyHtml: `
@@ -1075,7 +1080,7 @@ herdall devices list`,
       <ul>
         <li><strong>Local Unix Domain Socket:</strong> Agent hooks emit redacted metadata to <code>~/.herdall/herdall.sock</code> with owner-only permissions (<code>0600</code>/<code>0700</code>) and a <code>&lt;50ms</code> fail-open budget. Loopback admin routes (<code>/v1/admin/*</code>) bind exclusively to <code>127.0.0.1</code> and are never exposed to LAN or relay clients.</li>
         <li><strong>Direct LAN / Tailscale (Pinned TLS 1.3):</strong> Your host mints a local ECDSA P-256 certificate whose SHA-256 fingerprint is embedded directly in the single-use pairing QR code. Mobile clients verify that pin before streaming.</li>
-        <li><strong>5G Zero-Knowledge E2EE Relay (<code>relay.herdall.dev</code>):</strong> When off-LAN for 2.5 seconds, host and phone establish an ephemeral 1-RTT P-256 ECDH handshake authenticated by the per-device 256-bit pairing key, encrypting every frame with AES-256-GCM and monotonic counter-nonce replay protection. Pull request URLs are stripped at the relay egress choke point so links never leave your local network.</li>
+        <li><strong>5G E2EE Relay (<code>relay.herdall.dev</code>):</strong> When off-LAN for 2.5 seconds, host and phone establish an ephemeral 1-RTT P-256 ECDH handshake authenticated by the per-device 256-bit pairing key, encrypting every frame with AES-256-GCM and monotonic counter-nonce replay protection. Pull request URLs are stripped at the relay egress choke point so links never leave your local network.</li>
       </ul>
 
       <h2>2. Signed Offline Device Revocation</h2>
@@ -1089,15 +1094,16 @@ herdall devices list`,
         <li>Renders HTML prototypes inside an offline sandboxed WebView with <strong>JavaScript OFF by default</strong> and a strict CSP blocking all external network requests.</li>
       </ul>
 
-      <h2>4. Push Privacy &amp; Strictly On-Device Voice</h2>
+      <h2 id="push-privacy">4. Push Privacy &amp; Strictly On-Device Voice</h2>
       <ul>
         <li><strong>Android E2EE FCM:</strong> Notification titles and bodies are encrypted with AES-256-GCM on your host before reaching Firebase Cloud Messaging; only your Android device can decrypt them.</li>
+        <li><strong>iPhone Alerts &amp; Live Activities (Not End-to-End Encrypted):</strong> Apple needs readable fields to draw the Lock Screen and Dynamic Island. With the relay, the session title, status, host name, and a short summary such as the current step, command, or question pass through <code>relay.herdall.dev</code> in memory to Apple. The relay does not store or log them.</li>
         <li><strong>iOS Lock-Screen Privacy Mode:</strong> Run <code>herdall relay privacy on</code> to replace remote APNs alert copy with generic text (<em>“An agent needs your attention”</em>) and pause Relay Live Activities, or configure your own direct Apple <code>.p8</code> key via <code>herdall apns configure</code>.</li>
         <li><strong>Fail-Closed On-Device Voice:</strong> Deny &amp; Steer and screenshot markup voice dictation enforces <code>requiresOnDeviceRecognition = true</code> on iOS and API 31+ <code>createOnDeviceSpeechRecognizer</code> on Android — zero cloud audio uploads.</li>
       </ul>
 
       <h2>5. Self-Hosting the Cloudflare Workers Relay</h2>
-      <p>The entire zero-knowledge relay lives in <a href="https://github.com/Herdall-Dev/herdall/tree/main/relay"><code>relay/</code></a> with zero runtime npm dependencies. Deploy to your own Cloudflare account in minutes and point your hosts at it:</p>
+      <p>The entire relay lives in <a href="https://github.com/Herdall-Dev/herdall/tree/main/relay"><code>relay/</code></a> with zero runtime npm dependencies. Deploy to your own Cloudflare account in minutes and point your hosts at it:</p>
       ${renderCodeBlock(
         'self-host-relay',
         'Self-host the E2EE Relay',
@@ -1109,7 +1115,7 @@ herdall relay url https://your-relay.example.com`,
     faqs: [
       {
         q: 'Can relay.herdall.dev read my prompts, file previews, or approval decisions?',
-        a: 'No. Live streams, file previews, Post-It steering notes, screenshot markups, and approval decisions are encrypted end-to-end with AES-256-GCM using keys derived exclusively on your host and paired phone. The relay forwards opaque ciphertext in memory only.',
+        a: 'Not in your live sessions. Live streams, file previews, Post-It steering notes, screenshot markups, and approval decisions are encrypted end-to-end with AES-256-GCM using keys derived exclusively on your host and paired phone. The exception is iPhone lock-screen alerts and Live Activities: their text (session title, status, host name, and a short summary such as the current step, command, or question) passes through the relay in memory so Apple can display it, and is not stored or logged. Run herdall relay privacy on to replace alert text with generic copy and pause relay Live Activities.',
       },
       {
         q: 'How do I report a security vulnerability?',
@@ -1237,7 +1243,7 @@ herdall relay url https://your-relay.example.com`,
 
       <section class="changelog-entry">
         <div class="changelog-head">
-          <h2>v0.2.0 &ndash; v0.3.0 &mdash; Zero-Knowledge E2EE Relay &amp; Mobile Companions</h2>
+          <h2>v0.2.0 &ndash; v0.3.0 &mdash; E2EE Relay &amp; Mobile Companions</h2>
           <span class="pill">Dec 12, 2026</span>
         </div>
         <ul>
@@ -1347,7 +1353,7 @@ herdall relay url https://your-relay.example.com`,
         </article>
         <article class="card">
           <span class="card-kicker">Architecture</span>
-          <h3><a href="/security">Zero-Knowledge E2EE &amp; Self-Hosting</a></h3>
+          <h3><a href="/security">E2EE &amp; Self-Hosting</a></h3>
           <p>Deep dive into 1-RTT P-256 ECDH + AES-256-GCM framing, local secret redaction, signed offline revocation, and Cloudflare Worker relay self-hosting.</p>
         </article>
       </div>
@@ -1519,11 +1525,11 @@ herdall handoff --copy  # Copy secret-redacted Baton Pass v2 brief locally`,
     route: '/guides/monitor-claude-code-iphone-dynamic-island',
     title: 'How to Monitor Claude Code & Codex on iPhone Dynamic Island (Wi-Fi + 5G E2EE) | Herdall',
     description:
-      'Step-by-step guide to tracking Claude Code, Codex CLI, Antigravity & 9+ coding agents on iPhone Dynamic Island Live Activities, Home Widgets, and Android 16 Live Updates with zero-knowledge E2EE.',
+      'Step-by-step guide to tracking Claude Code, Codex CLI, Antigravity & 9+ coding agents on iPhone Dynamic Island Live Activities, Home Widgets, and Android 16 Live Updates, with end-to-end encrypted sync.',
     eyebrow: 'Guide · Mobile Live Activities',
     h1: 'How to Monitor Claude Code & Codex on iPhone Dynamic Island',
     metaNote: 'Published December 22, 2026 · Native iOS Live Activities, Home Screen Widgets & Android 16 Promoted Live Updates',
-    lead: '<strong>Direct answer:</strong> To track live Claude Code, Codex CLI, and Antigravity runs on your iPhone’s <strong>Dynamic Island</strong> and Lock Screen without routing source metadata through a cloud account or GitHub Gist, install the MIT open-source <strong>Herdall</strong> daemon on macOS or Linux, run <code>herdall pair</code>, and scan the single-use QR code in the Herdall iOS app (<a href="https://apps.apple.com/us/app/herdall/id6845359298" target="_blank" rel="noopener noreferrer">App Store</a>). Updates stream over pinned TLS 1.3 on Wi-Fi and fail over to zero-knowledge 5G E2EE in 2.5 seconds.',
+    lead: '<strong>Direct answer:</strong> To track live Claude Code, Codex CLI, and Antigravity runs on your iPhone’s <strong>Dynamic Island</strong> and Lock Screen without routing source metadata through a cloud account or GitHub Gist, install the MIT open-source <strong>Herdall</strong> daemon on macOS or Linux, run <code>herdall pair</code>, and scan the single-use QR code in the Herdall iOS app (<a href="https://apps.apple.com/us/app/herdall/id6845359298" target="_blank" rel="noopener noreferrer">App Store</a>). Updates stream over pinned TLS 1.3 on Wi-Fi and fail over to end-to-end encrypted 5G in 2.5 seconds.',
     navActive: 'guides',
     datePublished: '2026-12-22',
     breadcrumbs: [
@@ -1612,12 +1618,12 @@ herdall relay privacy on`,
       <p>Once paired, Herdall automatically starts a <strong>Live Activity</strong> in your Dynamic Island whenever an agent enters an active run — showing elapsed tabular time, active repository/branch, phase progress (<code>Read · Edit · Build · Done</code>), folded subagent counts, and 5h/7d quota status. Tap the Dynamic Island to jump straight into the <strong>Decision Inbox</strong>, live mission checklist, touched-file preview, or waiting approval gate.</p>
 
       <h2>What About Privacy on Apple’s Push Network (APNs)?</h2>
-      <p>Apple requires structured alert/Live Activity fields to render on the Lock Screen. Herdall gives you two strict privacy escapes: run <code>herdall relay privacy on</code> (<strong>Hide Details on Lock Screen</strong>) so remote iOS alerts show only generic copy (<em>“An agent needs your attention”</em>) and pause Relay Live Activities, or configure your own Apple Developer <code>.p8</code> key directly with <code>herdall apns configure</code>. On Android, notifications are always AES-256-GCM end-to-end encrypted before reaching FCM.</p>
+      <p>Apple requires readable alert and Live Activity fields to render on the Lock Screen, so the session title, status, host name, and a short summary such as the current step, command, or question pass through the relay to Apple. The relay does not store or log them. Herdall gives you two strict privacy escapes: run <code>herdall relay privacy on</code> (<strong>Hide Details on Lock Screen</strong>) so remote iOS alerts show only generic copy (<em>“An agent needs your attention”</em>) and pause Relay Live Activities, or configure your own Apple Developer <code>.p8</code> key directly with <code>herdall apns configure</code>. On Android, notifications are always AES-256-GCM end-to-end encrypted before reaching FCM.</p>
     `,
     faqs: [
       {
         q: 'Does Dynamic Island keep updating when I leave Wi-Fi and switch to 5G?',
-        a: 'Yes. Herdall probes direct LAN/Tailscale addresses for up to 2.5 seconds and automatically fails over to the zero-knowledge P-256 ECDH + AES-256-GCM E2EE relay (relay.herdall.dev) on 5G, then upgrades back to direct LAN when you return home.',
+        a: 'Yes. Herdall probes direct LAN/Tailscale addresses for up to 2.5 seconds and automatically fails over to the P-256 ECDH + AES-256-GCM E2EE relay (relay.herdall.dev) on 5G, then upgrades back to direct LAN when you return home.',
       },
       {
         q: 'Can I monitor multiple Macs and a Linux VPS in the same Dynamic Island workflow?',
@@ -1745,7 +1751,7 @@ herdall relay privacy on`,
       },
     ],
     related: [
-      { href: '/security', label: 'Zero-Knowledge Security Model' },
+      { href: '/security', label: 'Security Model' },
       { href: '/agents/claude-code', label: 'Claude Code Integration' },
       { href: '/compare', label: 'Herdall vs DIY ntfy / Telegram' },
       { href: '/guides/monitor-claude-code-iphone-dynamic-island', label: 'Dynamic Island Guide' },
@@ -1761,7 +1767,7 @@ herdall relay privacy on`,
     eyebrow: 'Guide · Headless Linux & VPS',
     h1: 'How to Monitor Remote Linux VPS Coding Agents Without Opening Ports',
     metaNote: 'Published December 22, 2026 · Ubuntu, Debian, Fedora, Arch (x86_64 & aarch64) · Multi-host Decision Inbox',
-    lead: '<strong>Direct answer:</strong> Instead of exposing a dashboard port behind Nginx or squinting at <code>tmux</code> over mobile SSH, install Herdall’s SHA-256-verified Linux daemon (<code>install-linux.sh</code>), run <code>herdall setup --profile vps --pair</code>, and enable <code>loginctl enable-linger "$USER"</code>. Your VPS initiates an outbound zero-knowledge E2EE connection with <strong>zero open inbound ports</strong> and shows up inside your iPhone or Android Decision Inbox right next to your MacBook.',
+    lead: '<strong>Direct answer:</strong> Instead of exposing a dashboard port behind Nginx or squinting at <code>tmux</code> over mobile SSH, install Herdall’s SHA-256-verified Linux daemon (<code>install-linux.sh</code>), run <code>herdall setup --profile vps --pair</code>, and enable <code>loginctl enable-linger "$USER"</code>. Your VPS initiates an outbound end-to-end encrypted connection with <strong>zero open inbound ports</strong> and shows up inside your iPhone or Android Decision Inbox right next to your MacBook.',
     navActive: 'guides',
     datePublished: '2026-12-22',
     breadcrumbs: [
@@ -1774,7 +1780,7 @@ herdall relay privacy on`,
       steps: [
         {
           name: 'Install the SHA-256-verified Herdall Linux binary',
-          text: 'Run install-linux.sh on your x86_64 or aarch64 VPS to verify checksums and install the binary to ~/.herdall/bin/herdall with 0700 permissions.',
+          text: 'Run install-linux.sh on your x86_64 or aarch64 VPS to verify checksums and install the binary to ~/.herdall/bin/herdall with 0700 permissions, then add ~/.herdall/bin to PATH in ~/.bashrc (or ~/.zshrc).',
         },
         {
           name: 'Run guided VPS setup and scan the relay-only QR',
@@ -1796,18 +1802,23 @@ herdall relay privacy on`,
         'Run on your Ubuntu, Debian, Fedora, or Arch VPS (x86_64 / aarch64)',
         `# 1. Install SHA-256-verified binary into ~/.herdall/bin/herdall (0700)
 curl -fsSL https://raw.githubusercontent.com/Herdall-Dev/herdall-releases/main/scripts/install-linux.sh | sh
-export PATH="$HOME/.herdall/bin:$PATH"
 
-# 2. Configure hooks, systemd --user, outbound E2EE Relay, and print QR
-herdall setup --profile vps --pair
+# 2. Add herdall to PATH for this and future shells (zsh: use ~/.zshrc)
+echo 'export PATH="$HOME/.herdall/bin:$PATH"' >> ~/.bashrc
+. ~/.bashrc
 
 # 3. Keep your daemon alive after closing SSH
 loginctl enable-linger "$USER"
 
-# 4. Verify health
+# 4. Configure hooks, systemd --user, outbound E2EE Relay, and print QR
+herdall setup --profile vps --pair
+
+# 5. Verify health
 herdall doctor
 systemctl --user status herdall`,
       )}
+
+      <p>Restart any agent session that is already open so it picks up the hooks. For Codex CLI, type <code>/hooks</code> once and trust Herdall. Pairing a server needs Herdall 0.5 or later on your phone; earlier versions reject the relay-only QR code. If no QR code appears, run <code>herdall doctor</code>, fix what it reports, then run <code>herdall pair</code>.</p>
 
       <h2>Hardening Details Built for Cloud Servers</h2>
       <ul>
@@ -1832,7 +1843,7 @@ systemctl --user status herdall`,
       },
       {
         q: 'Does herdall-relay store any code or logs from my VPS?',
-        a: 'No. The Cloudflare Durable Objects relay forwards opaque encrypted ciphertext in memory only, stores no session titles or logs, and deletes idle rooms after 30 days.',
+        a: 'No. The relay stores no code, session titles, or logs, and deletes idle rooms after 30 days. Live sessions and file previews are end-to-end encrypted. iPhone lock-screen alerts and Live Activities pass through it as readable text (session title, status, host name, and a short summary such as the current step, command, or question) on the way to Apple; run herdall relay privacy on to send generic text only.',
       },
     ],
     related: [
