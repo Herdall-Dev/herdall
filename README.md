@@ -56,7 +56,7 @@ herdall handoff --copy       # Generate secret-redacted Baton Pass v2 brief for 
 herdall mcp                  # Expose Herdall MCP tools (notes, fleet status, review pings)
 herdall channel              # Claude Code Channels bridge for live Agent Post-It steering
 herdall service status       # Inspect or manage the background LaunchAgent service
-herdall hooks status         # Inspect or sync passive coding-agent hooks
+herdall install-hooks        # Install or refresh passive coding-agent hooks
 herdall relay status         # Inspect Remote E2EE Relay connection, room ID, and privacy mode
 herdall relay enable         # Enable off-network E2EE Relay
 herdall relay privacy on     # Enable iOS Lock-Screen Privacy Mode (generic alert text)
