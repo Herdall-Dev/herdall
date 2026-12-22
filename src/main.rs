@@ -171,7 +171,7 @@ enum Commands {
         #[command(subcommand)]
         action: ApnsAction,
     },
-    /// Manage the zero-knowledge E2EE remote relay (`relay.herdall.dev`)
+    /// Manage the E2EE remote relay (`relay.herdall.dev`)
     Relay {
         #[command(subcommand)]
         action: RelayAction,
@@ -693,7 +693,7 @@ fn run_non_emit(command: Commands) -> Result<i32> {
 
             // 5. Network readiness summary + doctor check + optional QR pairing
             if !enable_bridge {
-                println!("[OK]   network     : Remote E2EE Relay ready (zero-knowledge 5G/VPS mode)");
+                println!("[OK]   network     : Remote E2EE Relay ready (5G/VPS mode)");
             } else if endpoints.tailscale_ips.is_empty() {
                 println!(
                     "[INFO] network     : LAN Wi-Fi ready ({}) — install Tailscale or enable Relay for away-from-home access",

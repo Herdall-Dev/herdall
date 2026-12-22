@@ -7,7 +7,7 @@ Canonical architecture memory, cross-platform parity rules, verification command
 | Surface | Path | Notes |
 | --- | --- | --- |
 | Rust Daemon & CLI | `src/`, `tests/` | Passive collector, canonical event engine, SQLite store, local TLS/SSE bridge, E2EE Relay client, Baton Pass handoff, file previewer |
-| Zero-Knowledge Relay | `relay/` | Cloudflare Workers + SQLite Durable Objects (`relay.herdall.dev`), E2EE frame forwarding + APNs/FCM push |
+| E2EE & Push Relay | `relay/` | Cloudflare Workers + SQLite Durable Objects (`relay.herdall.dev`), E2EE frame forwarding + APNs/FCM push |
 | macOS Menu Bar App | `mac/HerdallMac/` | SwiftPM (`HerdallMac` + `HerdallMacCore` + `HerdallMacCoreTests`) |
 | Mobile Shared Core (KMP) | `mobile/shared/` | Shared models, A2UI store, E2EE relay/LAN clients, file preview RPC client, demo fixtures |
 | iOS App & Extensions | `mobile/iosApp/` | `Herdall` app, `HerdallWidgetExtension` (Live Activities), `HerdallNotificationService` (remote push agent badges) |

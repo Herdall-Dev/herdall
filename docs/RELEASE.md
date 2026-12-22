@@ -4,7 +4,7 @@ Step-by-step checklist for deploying Herdall's production infrastructure (`relay
 
 ---
 
-## 1. Deploy Zero-Knowledge Relay (`relay.herdall.dev`)
+## 1. Deploy E2EE & Push Relay (`relay.herdall.dev`)
 
 Prerequisites: Cloudflare Workers Paid plan (for SQLite Durable Objects + Rate Limit bindings) and `herdall.dev` zone on Cloudflare DNS.
 

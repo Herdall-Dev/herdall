@@ -1901,7 +1901,7 @@
     gap: 0.35rem;
   }
 
-  /* Zero-Knowledge Trust Strip */
+  /* Trust Strip */
   .trust-item {
     padding: 1.25rem 1.35rem;
     border-radius: var(--radius-lg);
