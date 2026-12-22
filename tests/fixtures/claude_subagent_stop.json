@@ -1,0 +1,10 @@
+{
+  "agent_id": "aeb041703dfe45979",
+  "agent_transcript_path": "/Users/dev/.claude/projects/herdall/subagent.jsonl",
+  "agent_type": "",
+  "background_tasks": [],
+  "cwd": "/Users/dev/herdall",
+  "hook_event_name": "SubagentStop",
+  "last_assistant_message": "Finished scanning files",
+  "session_id": "78819cbf-58cf-4acb-abde-abd46212ec63"
+}

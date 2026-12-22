@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_close">Close</string>
+    <string name="common_dismiss">Dismiss</string>
+    <string name="common_done">Done</string>
+    <string name="common_retry">Retry</string>
+
+    <string name="detail_action_required_computer">Action required on your computer</string>
+
+    <string name="empty_unpaired_phase">READY TO PAIR</string>
+    <string name="empty_unpaired_title">Pair your computer</string>
+    <string name="empty_unpaired_subtitle">Connect your Mac or Linux computer to monitor live coding agents and respond from your phone.</string>
+    <string name="empty_unpaired_step1">Install Herdall on your Mac or Linux computer (herdall.dev).</string>
+    <string name="empty_unpaired_step2">Open the Herdall app or run herdall pair in a terminal.</string>
+    <string name="empty_unpaired_step3">Scan the QR code below to connect.</string>
+    <string name="empty_unpaired_found_wifi">Found %1$s on Wi-Fi · Tap to pair</string>
+    <string name="empty_unpaired_scan_qr">Scan QR Code</string>
+    <string name="empty_unpaired_preview_demo">Preview Demo</string>
+
+    <string name="empty_revoked_phase">REVOKED</string>
+    <string name="empty_revoked_title">Access revoked</string>
+    <string name="empty_revoked_subtitle">This device was revoked on your computer. Scan a fresh QR code to reconnect.</string>
+    <string name="empty_revoked_pair_again">Pair Again</string>
+    <string name="empty_revoked_forget">Forget Computer</string>
+
+    <string name="empty_offline_phase">OFFLINE</string>
+    <string name="empty_offline_title">%1$s is asleep or offline</string>
+    <string name="empty_offline_subtitle">Herdall will reconnect automatically over encrypted Relay or Wi-Fi as soon as your computer wakes up.</string>
+    <string name="empty_offline_retry">Retry Now</string>
+
+    <string name="empty_connected_phase">CONNECTED</string>
+    <string name="empty_connected_title">All quiet on your computer</string>
+    <string name="empty_connected_subtitle">Start a session in Claude Code, Codex, Gemini, Cursor, OpenCode, or another supported agent and it will appear here.</string>
+    <string name="empty_connected_code_hint_title">OPTIONAL · TRACK A SCRIPT OR LOOP</string>
+
+    <string name="empty_syncing_phase">SYNCING</string>
+    <string name="empty_syncing_title">Connecting to computer</string>
+    <string name="empty_syncing_subtitle">Syncing live sessions from %1$s…</string>
+
+    <string name="gate_remote_off_notice">Remote approvals are off — approve on your computer or enable this device in Herdall settings.</string>
+    <string name="steering_off_notice">Remote steering is off. Enable steering and authorize this device in Herdall settings on your computer.</string>
+
+    <string name="send_screenshot_to_computer">Send screenshot to computer</string>
+    <string name="sending_screenshot_to_computer">Sending screenshot to computer…</string>
+    <string name="send_screenshot_to_agent">Send screenshot to agent</string>
+
+    <string name="pair_title_paired">Computer &amp; Settings</string>
+    <string name="pair_title_unpaired">Pair Computer</string>
+    <string name="pair_use_copied_link">Use copied pairing link</string>
+    <string name="pair_scanner_hint">Open Herdall on your Mac or run `herdall pair` on Mac or Linux, then point your camera at the QR code.</string>
+    <string name="pair_camera_permission_hint">Grant camera access to scan the QR code from your Mac or Linux computer (`herdall pair`).</string>
+    <string name="pair_approval_demo">Demo active</string>
+    <string name="pair_approval_authorized">Authorized on computer</string>
+    <string name="pair_approval_enable_on_computer">Enable “Can approve” in Herdall settings on your computer</string>
+    <string name="pair_approval_off">Off on computer</string>
+
+    <string name="lock_decide_on_computer">Decide on computer</string>
+    <string name="lock_mute">Mute</string>
+    <string name="lock_dismiss">Dismiss</string>
+    <string name="notif_verb_error">Error</string>
+    <string name="notif_verb_question">Question</string>
+    <string name="notif_verb_approve">Approve</string>
+    <string name="notif_verb_attention">Needs attention</string>
+    <string name="notif_completed_suffix">Completed</string>
+
+    <string name="tab_inbox">Inbox</string>
+    <string name="tab_sessions">Sessions</string>
+    <string name="tab_activity">Activity</string>
+
+    <string name="inbox_tier_waiting">Needs your decision</string>
+    <string name="inbox_tier_errors">Errors &amp; handoff alerts</string>
+    <string name="inbox_tier_outcomes">New completed outcomes</string>
+    <string name="inbox_tier_running">Running now</string>
+    <string name="inbox_tier_recent">Recent completed</string>
+    <string name="inbox_clear_title">No pending decisions</string>
+    <string name="inbox_clear_subtitle">Active agents are running normally.</string>
+    <string name="inbox_clear_cta">View running sessions</string>
+    <string name="inbox_low_risk_in_app_note">In-app only · Lock Screen never shows 1-tap Allow</string>
+
+    <string name="decision_next_request">Next request (%1$d left)</string>
+
+    <string name="action_allow">Allow</string>
+    <string name="action_deny">Deny</string>
+    <string name="action_steer">Steer</string>
+    <string name="action_reply">Reply</string>
+    <string name="action_handoff">Hand off</string>
+    <string name="action_log">Log</string>
+    <string name="action_more">More actions</string>
+    <string name="action_pin">Pin session</string>
+    <string name="action_unpin">Unpin session</string>
+    <string name="action_mute">Mute alerts</string>
+    <string name="action_unmute">Unmute alerts</string>
+    <string name="action_watch">Watch this turn</string>
+    <string name="action_unwatch">Stop watching turn</string>
+    <string name="action_clear">Clear session</string>
+    <string name="action_clear_all_errors">Clear finished errors</string>
+
+    <string name="sessions_filter_all">All</string>
+    <string name="sessions_filter_waiting">Waiting</string>
+    <string name="sessions_filter_running">Running</string>
+    <string name="sessions_filter_completed">Completed</string>
+    <string name="sessions_empty_filter_title">No sessions match this filter</string>
+    <string name="sessions_empty_filter_cta">Clear filter</string>
+
+    <string name="detail_tab_now">Now</string>
+    <string name="detail_tab_outcome">Outcome</string>
+    <string name="detail_tab_log">Log</string>
+
+    <string name="settings_section_title">FEATURES &amp; CONTROLS</string>
+    <string name="settings_usage_limits_title">Usage limits</string>
+    <string name="settings_usage_limits_subtitle">Show context window and 5h / 7d account quota bars.</string>
+    <string name="settings_daily_activity_title">Daily activity log</string>
+    <string name="settings_daily_activity_subtitle">Show daily mission time, 7-day cadence, and quotas when agents are quiet.</string>
+    <string name="settings_handoff_title">Hand off to another agent</string>
+    <string name="settings_handoff_subtitle">Show handoff button and low-quota nudges to copy a redacted handoff brief.</string>
+    <string name="settings_remote_approvals_title">Remote approvals</string>
+    <string name="settings_remote_approvals_subtitle">Show Allow, Deny and Decide on computer cards when an agent asks for permission.</string>
+    <string name="settings_view_activity">View activity</string>
+
+    <string name="steer_title">Steer session</string>
+    <string name="steer_mode_now">Now</string>
+    <string name="steer_mode_after_step">After step</string>
+    <string name="steer_mode_pause">Pause</string>
+    <string name="steer_mode_handoff">Hand off</string>
+    <string name="steer_placeholder_now">Send a redirect for the next tool step…</string>
+    <string name="steer_placeholder_after_step">Queue a follow-up for after this turn…</string>
+    <string name="steer_placeholder_pause_reason">Optional reason for pausing…</string>
+    <string name="steer_send_now">Send note now</string>
+    <string name="steer_queue_after_step">Queue for next step</string>
+    <string name="steer_pause_turn">Pause turn safely</string>
+    <string name="steer_pause_explain">Requests a clean pause before the agent\'s next tool step so you can inspect or hand off safely.</string>
+    <string name="steer_pause_pending_banner">Clean pause pending at next tool step</string>
+    <string name="steer_queued_notes_count">%1$d note(s) queued</string>
+    <string name="steer_clear_queued">Clear</string>
+    <string name="steer_idle_note_hint">Notes are delivered when this agent starts its next step on your computer. To continue immediately with another agent, switch to Hand off.</string>
+    <string name="steer_chip_minimal_diff">Keep diff minimal</string>
+    <string name="steer_chip_run_tests">Run tests next</string>
+    <string name="steer_chip_no_unrelated">Don\'t touch unrelated files</string>
+    <string name="steer_chip_summarize">Summarize progress</string>
+    <string name="steer_voice_start">Dictate note</string>
+    <string name="steer_voice_stop">Stop dictating</string>
+    <string name="steer_deny_placeholder">Optional reason to guide the agent…</string>
+    <string name="steer_deny_now">Deny now</string>
+    <string name="steer_deny_and_steer">Deny &amp; steer</string>
+
+    <string name="handoff_title">Hand off to another agent</string>
+    <string name="handoff_preparing">Preparing redacted handoff brief…</string>
+    <string name="handoff_step1_title">1. Pause current agent</string>
+    <string name="handoff_step1_warning">Pause %1$s before letting a backup agent edit the same files.</string>
+    <string name="handoff_step1_pause_cta">Pause %1$s now</string>
+    <string name="handoff_step1_paused_pending">Pause requested — will stop cleanly before the next tool step.</string>
+    <string name="handoff_step1_readonly_note">Copying the brief is read-only and always safe.</string>
+    <string name="handoff_step2_title">2. Choose backup agent</string>
+    <string name="handoff_step2_ready">Ready</string>
+    <string name="handoff_step2_exhausted">0% · Exhausted</string>
+    <string name="handoff_step3_title">3. Review handoff brief</string>
+    <string name="handoff_copy_brief">Copy brief</string>
+    <string name="handoff_copied_brief">Copied — paste on your computer</string>
+    <string name="handoff_share_brief">Share handoff brief</string>
+    <string name="handoff_step4_title">4. Start on your computer</string>
+    <string name="handoff_launch_plan_cta">Start %1$s in read-only Plan Mode</string>
+    <string name="handoff_launch_plan_hint">Starts on your computer in read-only Plan Mode. No files are modified until you approve.</string>
+
+    <string name="detail_loading_activity">Loading activity…</string>
+    <string name="detail_subtab_steps">Steps</string>
+    <string name="detail_subtab_events">Events</string>
+    <string name="detail_subtab_files">Files</string>
+    <string name="detail_errors_only">Errors only</string>
+
+    <string name="lock_open_to_approve">Open Herdall to approve</string>
+    <string name="lock_agents_running_count">%1$d running</string>
+    <string name="lock_requests_waiting_count">%1$d waiting</string>
+    <string name="decision_already_handled">This approval request was already answered or moved back to your computer.</string>
+    <string name="rules_section_title">Active session rules</string>
+    <string name="rules_section_subtitle">Auto-allows matching low-risk calls for this session only (RAM-only).</string>
+    <string name="rules_revoke">Revoke</string>
+    <string name="rules_revoke_all">Revoke all</string>
+    <string name="rules_expires_min">%1$dm left</string>
+    <string name="rules_gate_scope_hint">Auto-allows matching calls in this session for 30 min · Revoke anytime</string>
+
+    <string name="steer_mode_reply_idle">Reply</string>
+    <string name="steer_reply_idle_explain">Resumes this %1$s CLI session on your computer (zero-TCC). Remote approvals stay active for write actions.</string>
+    <string name="steer_reply_idle_off_notice">Idle CLI replies are off on your Mac. Enable them in Herdall Settings → Baton Pass 2.0 &amp; Protocol Bridges, or use Hand off.</string>
+    <string name="steer_placeholder_reply_idle">Reply to continue this session…</string>
+    <string name="steer_send_reply">Send reply</string>
+
+    <string name="widget_home_title">Herdall Mission</string>
+    <string name="widget_home_description">See sessions waiting on you and jump straight into any decision.</string>
+    <string name="widget_home_all_quiet">All quiet</string>
+    <string name="widget_home_open_app">Open Herdall</string>
+    <string name="widget_home_summary_waiting">%1$d waiting</string>
+    <string name="widget_home_summary_running">%1$d running</string>
+    <string name="widget_home_summary_error">%1$d error</string>
+
+    <string name="quota_limit_reached">Usage limit reached</string>
+    <string name="advisory_inspect_other">Inspect other</string>
+    <string name="advisory_pause_turn">Pause turn</string>
+    <string name="activity_active_badge">ACTIVITY · %1$d ACTIVE</string>
+    <string name="activity_all_quiet">CONNECTED · ALL QUIET</string>
+    <string name="activity_last_7_days">LAST 7 DAYS</string>
+    <string name="activity_usage_per_agent">USAGE PER AGENT</string>
+    <string name="workspace_session_goal">SESSION GOAL</string>
+    <string name="workspace_latest">LATEST</string>
+    <string name="workspace_recent_activity">RECENT ACTIVITY</string>
+    <string name="workspace_stat_edits">%1$d edits</string>
+    <string name="workspace_stat_reads">%1$d reads</string>
+    <string name="workspace_stat_cmds">%1$d cmds</string>
+    <string name="screenshot_send_title">SEND SCREENSHOT</string>
+    <string name="inbox_switch_host_a11y">Switch to %1$s</string>
+</resources>

@@ -1,0 +1,57 @@
+package dev.herdall.android.service
+
+import com.google.firebase.messaging.FirebaseMessagingService
+import com.google.firebase.messaging.RemoteMessage
+import dev.herdall.android.HerdallApplication
+import dev.herdall.shared.crypto.AndroidPlatformCrypto
+import dev.herdall.shared.relay.RelayEnvelopeCodec
+import dev.herdall.shared.storage.AndroidSecureHostStore
+
+/**
+ * Receives end-to-end encrypted data-only FCM pushes from `relay.herdall.dev`.
+ * Decrypts locally using the paired Mac's `e2eeKeyB64Url` without waking the Relay WebSocket
+ * (preserving Android FCM Standby battery & Cloudflare DO hibernation).
+ */
+class HerdallMessagingService : FirebaseMessagingService() {
+    override fun onNewToken(token: String) {
+        super.onNewToken(token)
+        (application as? HerdallApplication)?.runtime?.onFcmTokenUpdated(token)
+    }
+
+    override fun onMessageReceived(message: RemoteMessage) {
+        super.onMessageReceived(message)
+        val encB64 = message.data["e"]?.trim()
+        if (encB64.isNullOrEmpty()) return
+
+        val fleet = AndroidSecureHostStore(applicationContext).loadFleet()
+        if (fleet.hosts.isEmpty()) return
+
+        val rid = message.data["rid"]?.trim()?.takeIf { it.isNotEmpty() }
+        val candidates = if (rid != null) {
+            fleet.hosts.sortedByDescending { it.roomId == rid || it.hostId == rid }
+        } else {
+            fleet.hosts
+        }
+
+        val crypto = AndroidPlatformCrypto()
+        for (config in candidates) {
+            val e2eeKey = config.e2eeKeyB64Url?.takeIf { it.isNotBlank() } ?: continue
+            val payload = RelayEnvelopeCodec.decryptAndroidFcmPayload(
+                crypto = crypto,
+                e2eeKeyB64Url = e2eeKey,
+                deviceId = config.deviceId,
+                envelopeB64 = encB64,
+            ) ?: continue
+
+            val notifier = (application as? HerdallApplication)?.runtime?.notifier
+                ?: HerdallNotifier(applicationContext)
+            notifier.notifyFromFcm(
+                payload = payload,
+                hostId = config.hostId,
+                fallbackHostName = config.hostName,
+                showHostBadge = fleet.hosts.size > 1,
+            )
+            return
+        }
+    }
+}

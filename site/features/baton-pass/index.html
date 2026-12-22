@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#07090e" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6f8fb" media="(prefers-color-scheme: light)">
+  <meta name="apple-itunes-app" content="app-id=6845359298">
+  <title>Baton Pass v2 — Hand Off Claude Code 5-Hour Limits to Codex CLI or Gemini CLI | Herdall</title>
+  <meta name="description" content="Hitting Claude Code’s 5-hour burst or 7-day weekly limit mid-refactor? Herdall Baton Pass v2 packages persistent session goal, multi-turn arc, active plan, milestones &amp; Git state locally in one tap.">
+  <link rel="canonical" href="https://herdall.dev/features/baton-pass">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Herdall">
+  <meta property="og:title" content="Baton Pass v2 — Hand Off Claude Code 5-Hour Limits to Codex CLI or Gemini CLI | Herdall">
+  <meta property="og:description" content="Hitting Claude Code’s 5-hour burst or 7-day weekly limit mid-refactor? Herdall Baton Pass v2 packages persistent session goal, multi-turn arc, active plan, milestones &amp; Git state locally in one tap.">
+  <meta property="og:url" content="https://herdall.dev/features/baton-pass">
+  <meta property="og:image" content="https://herdall.dev/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Baton Pass v2 — Hand Off Claude Code 5-Hour Limits to Codex CLI or Gemini CLI | Herdall">
+  <meta name="twitter:description" content="Hitting Claude Code’s 5-hour burst or 7-day weekly limit mid-refactor? Herdall Baton Pass v2 packages persistent session goal, multi-turn arc, active plan, milestones &amp; Git state locally in one tap.">
+  <meta name="twitter:image" content="https://herdall.dev/og-image.png">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" as="style" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Home",
+            "item": "https://herdall.dev/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Features",
+            "item": "https://herdall.dev/#capabilities"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "Baton Pass v2",
+            "item": "https://herdall.dev/features/baton-pass"
+          }
+        ]
+      },
+      {
+        "@type": "TechArticle",
+        "@id": "https://herdall.dev/features/baton-pass#article",
+        "headline": "Hit a 5-hour limit at 92%? Pass the baton in one tap.",
+        "name": "Baton Pass v2 — Hand Off Claude Code 5-Hour Limits to Codex CLI or Gemini CLI | Herdall",
+        "description": "Hitting Claude Code’s 5-hour burst or 7-day weekly limit mid-refactor? Herdall Baton Pass v2 packages persistent session goal, multi-turn arc, active plan, milestones & Git state locally in one tap.",
+        "url": "https://herdall.dev/features/baton-pass",
+        "datePublished": "2026-12-18",
+        "dateModified": "2026-12-22",
+        "author": {
+          "@id": "https://herdall.dev/#organization"
+        },
+        "publisher": {
+          "@id": "https://herdall.dev/#organization"
+        },
+        "about": {
+          "@id": "https://herdall.dev/#software"
+        },
+        "isPartOf": {
+          "@id": "https://herdall.dev/#website"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Does Baton Pass v2 send my repository or handoff brief to Herdall servers?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Never. Baton Pass collects Git state and session metadata strictly locally on your Mac or Linux host, redacts API keys and tokens, and copies to your local clipboard or spawns your local backup CLI directly."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What if Turn N fails with HTTP 429 before Claude Code can summarize its work?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Herdall preserves Turn N-1’s last_outcome_detail and locked initial_goal across turn starts, so even an immediate HTTP 429 rate-limit lockout still produces a complete, accurate Baton Pass brief."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which backup agents work with Baton Pass v2?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Herdall detects installed coding CLIs on your machine — including Codex CLI, Gemini CLI, Claude Code, and OpenCode — and works with any coding agent via the redacted Markdown clipboard brief."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <svg class="svg-defs" aria-hidden="true" focusable="false">
+    <symbol id="icon-copy" viewBox="0 0 24 24">
+      <rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24">
+      <path d="M20 6L9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-arrow" viewBox="0 0 24 24">
+      <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand">
+        <img src="/favicon.svg" alt="" width="28" height="28">
+        <span>Herdall</span>
+      </a>
+      <nav class="primary-nav" aria-label="Primary">
+        <ul>
+          <li><a href="/#capabilities" aria-current="page">Features</a></li>
+          <li><a href="/agents">Agents</a></li>
+          <li><a href="/compare">Compare</a></li>
+          <li><a href="/guides">Guides</a></li>
+          <li><a href="/support">Support</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="scroll-progress" aria-hidden="true"></div>
+  </header>
+
+  <main class="section">
+    <article class="container-prose prose">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <ol>
+          <li><a href="/">Home</a></li>
+          <li><a href="/#capabilities">Features</a></li>
+          <li aria-current="page">Baton Pass v2</li>
+        </ol>
+      </nav>
+
+      <p class="eyebrow">Baton Pass v2 · Multi-Agent Continuity</p>
+      <h1 id="main-content" tabindex="-1">Hit a 5-hour limit at 92%? Pass the baton in one tap.</h1>
+      <p class="meta-note">Updated December 18, 2026 · Local-only, secret-redacted session handoffs across Claude Code, Codex CLI, Gemini CLI & 9+ harnesses</p>
+      <p class="hero-lead"><strong>Direct answer:</strong> Instead of manually summarizing your session into <code>AGENTS.md</code> when Claude Code hits its rolling 5-hour cap, Herdall’s <strong>Baton Pass v2</strong> automatically tracks your persistent goal, multi-turn prompt history, active plan file, completed milestones, last turn outcome, Safety Radar diagnostics, and Git state — and hands off a secret-redacted brief to Codex CLI or Gemini CLI in one tap.</p>
+
+      
+      <h2>Why Manual Coding-Agent Handoffs Break Mid-Task</h2>
+      <p>Rolling 5-hour burst limits and weekly quota caps almost always trigger right in the middle of a multi-file refactor or test stabilization loop. Manually prompting a rate-limited agent to summarize itself often fails once the lockout hits, and copying raw terminal scrollback risks leaking <code>.env</code> secrets or drowning the backup agent in noise.</p>
+
+      <h2>What Baton Pass v2 Packages Automatically (100% Local)</h2>
+      <div class="table-wrap mb-lg">
+        <table>
+          <caption>Structured context captured locally by Herdall Baton Pass v2</caption>
+          <thead>
+            <tr>
+              <th scope="col">Handoff Section</th>
+              <th scope="col">How Herdall Builds It</th>
+              <th scope="col">Safety &amp; Accuracy Guard</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Persistent Session Goal</strong></td>
+              <td>Priority chain: <code>run.title</code> &rarr; <code>agent_title</code> &rarr; locked <code>initial_goal</code> &rarr; active plan title.</td>
+              <td>Meta/pause prompts (e.g. “looks good”, “proceed”, “wait”) never overwrite your real mission goal.</td>
+            </tr>
+            <tr>
+              <td><strong>Multi-Turn Request Arc</strong></td>
+              <td>Chronological summary of up to 4 substantive user prompts across the session.</td>
+              <td>Secrets redacted and untrusted telemetry delimiters defanged before embedding.</td>
+            </tr>
+            <tr>
+              <td><strong>Active Plan &amp; Checklist</strong></td>
+              <td>Links the active Markdown plan path plus live <code>plan_steps</code> completion state.</td>
+              <td>Rejects ephemeral <code>/scratch/</code> paths so only real implementation plans carry over.</td>
+            </tr>
+            <tr>
+              <td><strong>Milestones &amp; Last Outcome</strong></td>
+              <td>Deduplicated milestone log plus Turn N-1 outcome detail preserved even if Turn N hits HTTP 429.</td>
+              <td>Never wiped on <code>TurnStarted</code>, so sudden rate-limit errors still retain full prior progress.</td>
+            </tr>
+            <tr>
+              <td><strong>Active Diagnostics</strong></td>
+              <td>Includes active <code>FixLoop</code>, <code>ToolStall</code>, or <code>ContextRot</code> Safety Radar warnings.</td>
+              <td>Tells the incoming agent what already failed so it avoids repeating the same loop.</td>
+            </tr>
+            <tr>
+              <td><strong>Read-Only Git State</strong></td>
+              <td>Branch name, clean/dirty summary, and touched files collected with a strict 1.5s timeout.</td>
+              <td>Sensitive filenames (<code>.env</code>, keys, credentials) are filtered out automatically.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Two Ways to Pass the Baton</h2>
+      <ol>
+        <li><strong>Clipboard Brief (Passive):</strong> Click <strong>Copy Brief</strong> in the macOS Menu Bar or run <code>herdall handoff --copy</code> to place the redacted Markdown handoff directly on your clipboard and focus your backup CLI.</li>
+        <li><strong>Read-Only Plan Mode Launch (Opt-In):</strong> Launch Codex CLI or Gemini CLI directly into a non-destructive Read-Only Plan Mode so the backup agent verifies the repository and proposes the next steps before editing a single file (capped at 2 concurrent launches with a 10-minute watchdog).</li>
+      </ol>
+
+      <figure class="code-figure mb-lg">
+        <div class="code-figure-head">
+          <figcaption id="baton-cli-caption">Trigger Baton Pass from CLI</figcaption>
+          <span class="copy-wrap">
+            <button
+              type="button"
+              class="copy-button"
+              command="--copy"
+              commandfor="baton-cli-code"
+              aria-label="Copy Trigger Baton Pass from CLI"
+            >
+              <span class="icon-swap" aria-hidden="true">
+                <svg class="icon-copy" width="14" height="14" focusable="false"><use href="#icon-copy"></use></svg>
+                <svg class="icon-check" width="14" height="14" focusable="false"><use href="#icon-check"></use></svg>
+              </span>
+              <span>Copy</span>
+            </button>
+            <span class="copy-tip" role="status"></span>
+          </span>
+        </div>
+        <pre role="region" aria-labelledby="baton-cli-caption" tabindex="0"><code id="baton-cli-code"># Copy secret-redacted Baton Pass v2 handoff brief for the active session
+herdall handoff --copy
+
+# Check live 5h burst, 7d weekly, and spend runways across all active runs
+herdall status</code></pre>
+      </figure>
+
+      <h2>Proactive Handoff Signals</h2>
+      <p>Herdall doesn't wait until you notice a stalled terminal. Its cross-agent engine raises proactive handoff banners across macOS, iOS, and Android for five concrete triggers: <code>QUOTA_EXHAUSTED</code>, <code>LOW_RUNWAY</code>, <code>FIX_LOOP</code>, <code>TOOL_STALL</code>, and <code>CONTEXT_ROT</code>.</p>
+    
+      <section class="accordion" aria-labelledby="page-faq-heading">
+        <h2 id="page-faq-heading">Frequently Asked Questions</h2>
+        <details>
+          <summary>Does Baton Pass v2 send my repository or handoff brief to Herdall servers?</summary>
+          <div class="faq-body">
+            <p>Never. Baton Pass collects Git state and session metadata strictly locally on your Mac or Linux host, redacts API keys and tokens, and copies to your local clipboard or spawns your local backup CLI directly.</p>
+          </div>
+        </details>
+        <details>
+          <summary>What if Turn N fails with HTTP 429 before Claude Code can summarize its work?</summary>
+          <div class="faq-body">
+            <p>Herdall preserves Turn N-1’s last_outcome_detail and locked initial_goal across turn starts, so even an immediate HTTP 429 rate-limit lockout still produces a complete, accurate Baton Pass brief.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Which backup agents work with Baton Pass v2?</summary>
+          <div class="faq-body">
+            <p>Herdall detects installed coding CLIs on your machine — including Codex CLI, Gemini CLI, Claude Code, and OpenCode — and works with any coding agent via the redacted Markdown clipboard brief.</p>
+          </div>
+        </details>
+      </section>
+      <section aria-labelledby="related-heading" class="mt-md">
+        <h2 id="related-heading">Related guides</h2>
+        <ul class="related-links">
+          <li><a href="/agents/claude-code">Claude Code Integration</a></li>
+          <li><a href="/agents/codex-cli">Codex CLI Integration</a></li>
+          <li><a href="/compare">Herdall vs Alternatives</a></li>
+        </ul>
+      </section>
+      <section class="cta-band" aria-labelledby="cta-band-heading">
+        <h2 id="cta-band-heading">Start monitoring in 60 seconds</h2>
+        <p>Install on Apple Silicon macOS 14+ or headless Linux / VPS, enable passive fail-open hooks, and pair iPhone or Android by QR &mdash; zero accounts, zero cloud database.</p>
+        <div class="actions">
+          <a href="https://github.com/Herdall-Dev/herdall-releases/releases/latest" class="btn primary btn-icon-end">
+            <span>Download for macOS</span>
+            <svg width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-arrow"></use></svg>
+          </a>
+          <a href="https://apps.apple.com/us/app/herdall/id6845359298" target="_blank" rel="noopener noreferrer" class="btn">iOS App Store</a>
+          <a href="/docs/linux-vps" class="btn">Linux / VPS Guide</a>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Herdall &mdash; Mission control for coding agents.</span>
+      <nav aria-label="Footer">
+        <ul class="footer-links">
+          <li><a href="/">Overview</a></li>
+          <li><a href="/agents">Agents</a></li>
+          <li><a href="/compare">Compare</a></li>
+          <li><a href="/guides">Guides</a></li>
+          <li><a href="/security">Security</a></li>
+          <li><a href="/changelog">Changelog</a></li>
+          <li><a href="/privacy">Privacy</a></li>
+          <li><a href="/support">Support</a></li>
+          <li><a href="https://github.com/Herdall-Dev/herdall-releases">GitHub</a></li>
+          <li><a href="/llms.txt">llms.txt</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

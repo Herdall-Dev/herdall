@@ -1,0 +1,19 @@
+{
+  "clineVersion": "3.42.0",
+  "hookName": "TaskCancel",
+  "timestamp": "1766232000123",
+  "taskId": "1766232000123",
+  "workspaceRoots": [
+    "/Users/dev/herdall"
+  ],
+  "userId": "CANARY_USER_ID",
+  "model": {
+    "provider": "unknown",
+    "slug": "unknown"
+  },
+  "taskCancel": {
+    "taskMetadata": {
+      "taskId": "1766232000123"
+    }
+  }
+}

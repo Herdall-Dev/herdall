@@ -1,0 +1,40 @@
+{
+  "_comment": "What herdall.js (OpenCode 1.19.6, V1 server()) sends to `herdall emit --agent opencode --event <event>` when a prompt is answered in OpenCode and when the turn ends (spike 0.6 samples 08 and 11, and the E0 live run). The requestID equals the asked prompt's properties.id.",
+  "permission.replied": {
+    "event_type": "permission.replied",
+    "properties": {
+      "sessionID": "ses_d6cc1830cffe1H72iarMAAwb2e",
+      "requestID": "per_2933e7eb2001lp4mHzznY4vuQO",
+      "reply": "once"
+    },
+    "cwd": "/Users/me/work/demo",
+    "worktree": "/"
+  },
+  "question.replied": {
+    "event_type": "question.replied",
+    "properties": {
+      "sessionID": "ses_d6cc00930ffeFGxMhmXkpKX1PN",
+      "requestID": "que_2933ff8700017SL75M7eDBdjoA",
+      "answers": [["Yes"]]
+    },
+    "cwd": "/Users/me/work/demo",
+    "worktree": "/"
+  },
+  "question.rejected": {
+    "event_type": "question.rejected",
+    "properties": {
+      "sessionID": "ses_d6cbf8fe1ffep04Vw0jXFtVZrQ",
+      "requestID": "que_293407043001S4g9n1LTafl1vF"
+    },
+    "cwd": "/Users/me/work/demo",
+    "worktree": "/"
+  },
+  "session.idle": {
+    "event_type": "session.idle",
+    "properties": {
+      "sessionID": "ses_d6cc1830cffe1H72iarMAAwb2e"
+    },
+    "cwd": "/Users/me/work/demo",
+    "worktree": "/"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "cwd": "/Users/dev/herdall",
+  "hook_event_name": "PermissionRequest",
+  "session_id": "78819cbf-58cf-4acb-abde-abd46212ec63",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "rm -rf build"
+  },
+  "message": "Allow Bash to run rm -rf build?"
+}

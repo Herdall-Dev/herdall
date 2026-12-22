@@ -1,0 +1,52 @@
+name = "herdall-relay"
+main = "src/index.ts"
+compatibility_date = "2025-11-01"
+workers_dev = true
+
+[vars]
+APNS_BUNDLE_ID = "dev.herdall.ios"
+ALLOW_UNATTESTED_CAPABILITY = "true"
+
+[[durable_objects.bindings]]
+name = "RELAY_ROOMS"
+class_name = "RelayRoom"
+
+[[durable_objects.bindings]]
+name = "PUSH_AUTH_CACHE"
+class_name = "PushAuthCache"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RelayRoom", "PushAuthCache"]
+
+[[ratelimits]]
+name = "PUSH_SEND_LIMITER"
+namespace_id = "1001"
+
+[ratelimits.simple]
+limit = 15
+period = 60
+
+[[ratelimits]]
+name = "PUSH_CAP_LIMITER"
+namespace_id = "1002"
+
+[ratelimits.simple]
+limit = 10
+period = 60
+
+[[ratelimits]]
+name = "ROOM_CONN_LIMITER"
+namespace_id = "1003"
+
+[ratelimits.simple]
+limit = 60
+period = 60
+
+[[ratelimits]]
+name = "PUSH_ALERT_LIMITER"
+namespace_id = "1004"
+
+[ratelimits.simple]
+limit = 20
+period = 60

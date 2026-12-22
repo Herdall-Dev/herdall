@@ -1,0 +1,22 @@
+{
+  "clineVersion": "3.42.0",
+  "hookName": "TaskComplete",
+  "timestamp": "1766232000123",
+  "taskId": "1766232000123",
+  "workspaceRoots": [
+    "/Users/dev/herdall"
+  ],
+  "userId": "CANARY_USER_ID",
+  "model": {
+    "provider": "unknown",
+    "slug": "unknown"
+  },
+  "taskComplete": {
+    "taskMetadata": {
+      "taskId": "1766232000123",
+      "ulid": "",
+      "initialTask": "",
+      "result": "Added exponential backoff retries to the webhook client."
+    }
+  }
+}

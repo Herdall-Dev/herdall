@@ -1,0 +1,39 @@
+{
+  "_comment": "OpenCode 1.19.6 tool hook calls as they reach herdall.js's V1 `server()` hooks: `tool.execute.before(input {tool, sessionID, callID}, output {args})` and `tool.execute.after(input {tool, sessionID, callID, args}, output {title, output, metadata})` (packages/plugin/src/index.ts:266-280, packages/opencode/src/session/tools.ts:105-125). The edit tool's title is the path relative to the worktree and its metadata carries the diff (packages/opencode/src/tool/edit.ts:202-210). Used by tests/opencode_plugin_harness.mjs in the v1-tools mode.",
+  "location": {
+    "directory": "/Users/me/work/demo"
+  },
+  "tool_calls": [
+    {
+      "input": { "tool": "edit", "sessionID": "ses_d6cc1830cffe1H72iarMAAwb2e", "callID": "call_edit_1" },
+      "args": {
+        "filePath": "/Users/me/work/demo/src/app.ts",
+        "oldString": "const a = 1;\nconst b = 2;",
+        "newString": "const a = 1;\nconst b = 3;\nconst c = 4;"
+      },
+      "output": {
+        "title": "src/app.ts",
+        "output": "Edit applied successfully.",
+        "metadata": { "diff": "SECRET_DIFF_BODY", "filediff": { "file": "/Users/me/work/demo/src/app.ts", "additions": 2, "deletions": 1 } }
+      }
+    },
+    {
+      "input": { "tool": "edit", "sessionID": "ses_d6cc1830cffe1H72iarMAAwb2e", "callID": "call_edit_2" },
+      "args": {
+        "filePath": "/Users/me/work/demo/src/app.ts",
+        "oldString": "const c = 4;",
+        "newString": "const c = 5;\nconst d = 6;"
+      },
+      "output": {
+        "title": "src/app.ts",
+        "output": "Edit applied successfully.",
+        "metadata": { "diff": "SECRET_DIFF_BODY", "filediff": { "file": "/Users/me/work/demo/src/app.ts", "additions": 2, "deletions": 1 } }
+      }
+    },
+    {
+      "input": { "tool": "bash", "sessionID": "ses_d6cc1830cffe1H72iarMAAwb2e", "callID": "call_bash_1" },
+      "args": { "command": "npm test", "description": "Run the tests" },
+      "output": { "title": "npm test", "output": "SECRET_COMMAND_OUTPUT", "metadata": { "output": "SECRET_COMMAND_OUTPUT", "exit": 0 } }
+    }
+  ]
+}

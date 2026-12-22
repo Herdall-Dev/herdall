@@ -1,0 +1,18 @@
+{
+  "artifactDirectoryPath": "/Users/dev/.gemini/antigravity-cli/brain/f858eb5e/artifacts",
+  "continuationActive": false,
+  "conversationId": "f858eb5e-17e2-471c-8990-b31c6da0a3dd",
+  "cwd": "/Users/dev/herdall",
+  "error": "",
+  "executionNum": 0,
+  "fullyIdle": true,
+  "hookEventName": "Stop",
+  "lastUserInput": "Run unit tests",
+  "modelName": "gemini-4-neon-xhigh",
+  "rootConversationId": "f858eb5e-17e2-471c-8990-b31c6da0a3dd",
+  "terminationReason": "NO_TOOL_CALL",
+  "transcriptPath": "/Users/dev/.gemini/antigravity-cli/brain/f858eb5e/.system_generated/logs/transcript.jsonl",
+  "workspacePaths": [
+    "/Users/dev/herdall"
+  ]
+}

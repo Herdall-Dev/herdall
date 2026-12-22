@@ -1,0 +1,70 @@
+# Herdall Privacy Policy
+
+**Last updated:** 2026-12-11
+**Published URL:** `https://herdall.dev/privacy`
+
+Herdall is a **local-first, zero-account, zero-telemetry** mission control and companion app for coding agents running on your Mac.
+
+## 1. Zero Accounts, Zero Tracking, Zero Ads
+
+- **No User Accounts:** Herdall requires no sign-up, email address, login, or cloud profile.
+- **Zero Analytics or Advertising:** Herdall contains zero analytics SDKs, crash trackers, session recorders, or advertising identifiers, and never sells or shares user data.
+- **Manual-Only Update Checks (macOS):** Herdall never checks for updates automatically in the background. Only when you explicitly click **Check for Updates** in Settings does the macOS app query public GitHub Releases metadata.
+
+## 2. Local-First Observation on Your Mac
+
+All coding-agent observation happens locally inside the `herdall` daemon on your Mac:
+
+1. Passive hooks for supported coding agents (**Antigravity**, **Claude Code / Desktop**, **Codex CLI**, **Gemini CLI**, **OpenCode**, **Windsurf**, **Cline**, **Cursor**) send redacted status metadata (session phase, tool category, repository and branch name, concise progress summary, context/quota counters) over a local Unix Domain Socket (`~/.herdall/herdall.sock`).
+2. API keys, tokens, file bodies, diffs, and raw conversation transcripts are redacted or stripped before persistence. Bounded short-lived history lives locally in `~/.herdall/` with owner-only file permissions (`0600` / `0700`).
+3. Baton Pass session handoffs package repository, branch, and redacted progress context locally on your Mac to launch another installed agent — handoff context is never stored in a cloud database.
+4. On local Wi-Fi (or your own Tailscale tailnet), updates stream **directly** from your Mac to your paired phone over certificate-pinned **TLS 1.3** authenticated with a revocable **256-bit device token**, without touching any external server.
+
+## 3. Optional Remote E2EE Relay (`relay.herdall.dev`)
+
+To monitor your Mac when off home Wi-Fi (for example on 5G), Herdall offers an optional **Remote E2EE Relay** powered by Cloudflare Workers & Durable Objects. You can disable it anytime in macOS Settings or via `herdall relay disable`, or configure a custom self-hosted relay URL (`herdall relay url <https://...>`).
+
+- **Live Telemetry (Zero-Knowledge E2EE):** Your Mac and paired phone establish a fresh 1-RTT **P-256 ECDH** handshake authenticated with a per-device 256-bit key minted during pairing. All A2UI status updates, detail logs, safe actions, opt-in permission approval decisions (disabled by default and individually authorized per device on your Mac), and push-token sync frames are encrypted with **AES-256-GCM**. `relay.herdall.dev` forwards opaque ciphertext in memory only and cannot decrypt, inspect, or log your session contents.
+- **Minimal Routing State:** Each Mac derives an unlinkable cryptographic `room_id` hash. The room's Durable Object persists only its derived room verification gate key, monotonic connection counter, and cryptographic revocation proofs for revoked devices (so a revoked phone stays locked out even while your Mac is asleep). No session titles, project names, or user identifiers are persisted or logged.
+- **Abuse Rate Limiting:** Coarse network prefixes (IPv4 `/24`, IPv6 `/48`) and opaque token hashes are used transiently in memory for rate limiting only.
+
+## 4. Push Notifications & Live Activities
+
+When you opt in to notifications so alerts arrive while your phone is locked or in the background:
+
+- **Android (End-to-End Encrypted FCM):** Your Mac encrypts notification titles and bodies with your paired device's **AES-256-GCM** key before sending to `relay.herdall.dev` and Firebase Cloud Messaging (FCM). Neither Herdall's relay nor Google/FCM can read notification contents; the Android app decrypts them locally on-device.
+- **iOS (APNs & Dynamic Island Live Activities):** Apple Push Notification service (APNs) requires structured alert and Live Activity fields to render on the Lock Screen and Dynamic Island. When using the Push Relay, `relay.herdall.dev` validates and forwards these fields directly to Apple APNs in memory without storing or logging them.
+- **Hide Details on Lock Screen (iOS Privacy Mode):** Enable **Hide Details on Lock Screen** in macOS Settings (`herdall relay privacy on`) to replace remote iOS alert titles and bodies with generic copy (*"An agent needs your attention"* / *"An agent session finished"*) and pause Relay Live Activities, keeping project names and summaries off APNs entirely.
+- **Direct Self-Hosted APNs:** Power users may supply their own Apple `.p8` key locally so the Mac delivers pushes directly to Apple APNs without using the Push Relay.
+
+## 5. App Store & Google Play Data Safety Summary
+
+| Data Category | Purpose | Encrypted in Transit | Linked to Identity / Sold |
+|---|---|---|---|
+| Device Push Token (APNs / FCM) | Deliver agent alerts & Live Activities (App Functionality) | Yes (TLS 1.3 + E2EE on Android) | No — anonymous random device ID, never sold |
+| Opaque E2EE Session Ciphertext | Forward real-time status off-LAN (App Functionality) | Yes (TLS 1.3 + AES-256-GCM) | No — unreadable by relay, never stored |
+| Camera Frames (QR Scan) | Decode single-use pairing QR on-device | N/A — never leaves device | No — discarded immediately |
+| Analytics, Ads, Contacts, Location | Not collected | N/A | None collected |
+
+## 6. Device Permissions
+
+- **Camera (iOS & Android):** Used strictly on-device to scan the pairing QR code displayed on your Mac. Never saved or transmitted.
+- **Microphone & On-Device Speech Recognition (iOS & Android — Optional):** Requested only if you tap the microphone button to dictate a Deny & Steer reason, Agent Post-It note, or AirDrop screenshot caption. Recognition runs strictly **on-device** (`SFSpeechRecognizer.requiresOnDeviceRecognition = true` on iOS; `SpeechRecognizer.createOnDeviceSpeechRecognizer` on Android 12+); if offline speech models are unavailable, dictation fails closed and audio is never recorded, stored, or sent to any cloud server.
+- **Local Network / Bonjour (`_herdall._tcp`):** Used strictly to discover and upgrade to direct local Wi-Fi streaming with your paired Mac.
+- **Notifications:** Requested only after pairing to show attention, approval, error, and completion alerts.
+- **macOS Agent Configs:** Modified only when explicitly enabled; automatic backups are stored in `~/.herdall/backups`.
+
+## 7. Interactive Demo Mode
+
+The iOS and Android apps include an offline **Preview Demo** backed entirely by static sample sessions bundled inside the app. Using Demo Mode requires zero network access and collects no data.
+
+## 8. Deleting Your Data & Revoking Access
+
+- **Mobile:** Tap **Unpair** inside the iOS or Android app (or uninstall) to erase all pairing tokens and E2EE keys from Apple Keychain / Android Keystore immediately.
+- **Revoke from Mac:** Open **Settings → Devices → Revoke** (or run `herdall devices revoke <id>`) to invalidate the device token, purge push tokens, and permanently block the device at the relay.
+- **Rotate Relay Room:** Open **Settings → Network & Health → Rotate Room…** (or run `herdall relay rotate`) to generate a new room secret and orphan all prior remote credentials immediately.
+- **Full Mac Removal:** Disable hooks via **Settings → Agents** (or `herdall uninstall-hooks`) and delete `~/.herdall`.
+
+## 9. Contact
+
+For privacy questions, deletion requests, or security disclosures, see `https://herdall.dev/support`, email `privacy@herdall.dev`, or open an issue at `https://github.com/Herdall-Dev/herdall-releases/issues`.

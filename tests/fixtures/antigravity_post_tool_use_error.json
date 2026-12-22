@@ -1,0 +1,22 @@
+{
+  "artifactDirectoryPath": "/Users/dev/.gemini/antigravity-ide/brain/f858eb5e/artifacts",
+  "conversationId": "f858eb5e-17e2-471c-8990-b31c6da0a3dd",
+  "cwd": "/Users/dev/herdall",
+  "error": "exit status 1",
+  "hookEventName": "PostToolUse",
+  "modelName": "gemini-4-neon-xhigh",
+  "result": "stderr output",
+  "rootConversationId": "f858eb5e-17e2-471c-8990-b31c6da0a3dd",
+  "stepIdx": 3,
+  "toolCall": {
+    "args": {
+      "CommandLine": "cargo test"
+    },
+    "id": "call_5830051298442131519",
+    "name": "run_command"
+  },
+  "transcriptPath": "/Users/dev/.gemini/antigravity-ide/brain/f858eb5e/.system_generated/logs/transcript.jsonl",
+  "workspacePaths": [
+    "/Users/dev/herdall"
+  ]
+}

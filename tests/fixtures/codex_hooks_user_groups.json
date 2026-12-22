@@ -1,0 +1,93 @@
+{
+  "hooks": {
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "command": "/usr/local/bin/audit-approvals",
+            "timeout": 10,
+            "type": "command"
+          }
+        ],
+        "matcher": "^Bash$"
+      },
+      {
+        "hooks": [
+          {
+            "command": "'/Users/me/.herdall/bin/herdall' emit --agent codex --event PermissionRequest",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": ""
+      },
+      {
+        "hooks": [
+          {
+            "command": "/usr/local/bin/patch-guard",
+            "timeout": 30,
+            "type": "command"
+          }
+        ],
+        "matcher": "^apply_patch$"
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "'/Users/me/.herdall/bin/herdall' emit --agent codex --event PreToolUse",
+            "timeout": 5,
+            "type": "command"
+          },
+          {
+            "command": "~/bin/log-tool-use.sh",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": ""
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "command": "~/bin/session-banner.sh",
+            "type": "command"
+          }
+        ],
+        "matcher": "startup"
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "command": "'/Users/me/.herdall/bin/herdall' emit --agent codex --event Stop",
+            "timeout": 5,
+            "type": "command"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "command": "say done",
+            "timeout": 5,
+            "type": "command"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "command": "'/Users/me/.herdall/bin/herdall' emit --agent codex --event Stop",
+            "timeout": 5,
+            "type": "command"
+          }
+        ]
+      }
+    ]
+  }
+}

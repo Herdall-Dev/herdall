@@ -1,0 +1,16 @@
+{
+  "_source": "Grok Build TUI: xai-org/grok-build 2bdd1d6 (1.0.45) crates/codegen/xai-grok-hooks/src/runner/command.rs tests::parse_decisions (a stdout document with a `decision` key is a gate document; without one the exit code decides, and exit 0 means allow). Cursor: cursor-agent 2026.10.01-e373342 hooks response validator reads only permission/user_message/agent_message/updated_input/additional_context and ignores other keys (spike 0.4').",
+  "grok_tui_gate_documents": [
+    { "stdout": {"decision": "allow"}, "verdict": "allow" },
+    { "stdout": {"decision": "approve"}, "verdict": "allow" },
+    { "stdout": {"decision": "block", "reason": "nope"}, "verdict": "deny" },
+    { "stdout": {"decision": "deny"}, "verdict": "deny" }
+  ],
+  "grok_tui_exit_code_fallback": [
+    { "stdout": {"permission": "allow"}, "verdict": "allow" },
+    { "stdout": {}, "verdict": "allow" },
+    { "stdout": {"permission": "deny", "userMessage": "R"}, "verdict": "allow" },
+    { "stdout": {"permission": "ask"}, "verdict": "allow" }
+  ],
+  "cursor_response_keys": ["permission", "user_message", "agent_message", "updated_input", "additional_context"]
+}

@@ -1,0 +1,45 @@
+# Herdall
+
+> Local-first, zero-knowledge E2EE mission control and mobile companion for long-running AI coding agents across macOS, headless Linux/VPS, iPhone Dynamic Island, and Android.
+
+Herdall (`https://herdall.dev`, current release `v0.8.1`, December 22, 2026, MIT open source) observes 9+ coding agents via passive `<50ms` fail-open local hooks and streams live session runs, dual-rail usage runways (5h burst, 7d weekly, spend limits), folded subagent trees, unified live mission checklists, pull request chips, approval posture badges, and opt-in remote tool approvals to your macOS Menu Bar, iPhone (Dynamic Island Live Activities + Home Screen Widgets), and Android (Android 16 Promoted Live Updates + Home Screen Widgets). Includes Decision Inbox (with host switcher & swipe-to-defer), zero-TCC idle CLI reply, and full English/Turkish localization.
+
+Direct Wi-Fi/Tailscale sessions stream over certificate-pinned TLS 1.3; off-network 5G sessions fail over in 2.5 seconds through an optional, self-hostable Cloudflare Durable Objects relay (`relay.herdall.dev`) using 1-RTT P-256 ECDH + AES-256-GCM end-to-end encryption. Zero user accounts, zero analytics SDKs, zero cloud session database.
+
+## Supported Coding Agents (9+ Harnesses)
+- [All Agent Integrations](https://herdall.dev/agents): Unified overview and telemetry matrix for all 9 harnesses.
+- [Claude Code & Desktop](https://herdall.dev/agents/claude-code): Renewable PermissionRequest approval gates, StopFailure/Interrupt awareness, statusLine session titles, PR chips, spend limits, worktree grouping, and Baton Pass handoffs.
+- [Codex CLI](https://herdall.dev/agents/codex-cli): Renewable PermissionRequest approval gates, spend limit tracking, approval posture, and 1-tap Baton Pass handoff target from Claude Code.
+- [Google Antigravity](https://herdall.dev/agents/antigravity): Passive PreToolUse enrichment, folded subagent hierarchies, Dual-Anchor outcome cards, approval posture, session titles, and live plan checklists.
+- [Gemini CLI](https://herdall.dev/agents/gemini-cli): Multi-turn session tracking, turn-ending accuracy, mobile alerts, and Read-Only Plan Mode handoff target.
+- [Cursor / Grok Build](https://herdall.dev/agents/cursor): IDE and CLI session telemetry, Grok Build TUI Deny fix, file collision safety radar, and mobile companion.
+- [OpenCode](https://herdall.dev/agents/opencode): V1/V2 plugin support, terminal-answer auto-cancel by requestID, session titles, line totals, and quota runway visibility.
+- [Windsurf](https://herdall.dev/agents/windsurf): Legacy Cascade passive session status, file diffs, and mobile notifications.
+- [Cline](https://herdall.dev/agents/cline): Passive autonomous task phase tracking and completion digests.
+- ACP Harnesses & Custom Webhooks: Open integration surface for custom autonomous loops.
+
+## Step-by-Step Guides & Tutorials
+- [All Guides & Tutorials](https://herdall.dev/guides): Practical answer-first guides for developers running long coding-agent loops.
+- [How to Hand Off Claude Code to Codex CLI at the 5-Hour Limit](https://herdall.dev/guides/claude-code-5-hour-limit-handoff): Manual `HANDOFF.md` + Git checkpoint vs automated secret-redacted 1-tap Baton Pass v2.
+- [How to Monitor Claude Code & Codex on iPhone Dynamic Island](https://herdall.dev/guides/monitor-claude-code-iphone-dynamic-island): Wi-Fi TLS 1.3 + 5G E2EE Live Activities, Home Screen Widgets, and Android 16 Promoted Live Updates.
+- [How to Safely Approve Claude Code Tool Calls from Your Phone](https://herdall.dev/guides/remote-approve-claude-code-from-phone): Opt-in renewable leases, diff previews, 2-step High-Risk guard, terminal auto-cancel, and zero cloud accounts.
+- [How to Monitor Remote Linux VPS Coding Agents (Zero Open Ports)](https://herdall.dev/guides/monitor-vps-coding-agents-zero-open-ports): Ubuntu/Debian/ARM64 `systemd --user` setup with zero open inbound firewall ports.
+
+## Core Guides & Comparisons
+- [Baton Pass v2 — Quota Limit Handoff](https://herdall.dev/features/baton-pass): Hand off live context, persistent session goal, multi-turn arc, active plan, milestones, and Git state from Claude Code to Codex CLI or Gemini CLI in one tap when hitting 5-hour or weekly limits.
+- [Herdall vs Alternatives](https://herdall.dev/compare): Factual feature comparison against Claude Code Remote Control (`/remote-control`), Agentfy, ClaudeWatch (`claude-island`), AI Watchman / CC Monitor, `agentproto`, macOS notch utilities (Claude Island / Vibe Island), DIY `ntfy.sh` / Telegram webhooks, and `tmux` + SSH.
+- [Headless Linux & VPS Daemon Guide](https://herdall.dev/docs/linux-vps): Monitor remote Ubuntu/Debian/ARM64 VPS coding agents from iPhone or Android with zero open inbound ports using `install-linux.sh`, `systemd --user`, and E2EE Relay pairing.
+- [Security & Zero-Knowledge E2EE Architecture](https://herdall.dev/security): P-256 ECDH + AES-256-GCM framing, local secret redaction, TCC circuit breakers, signed offline device revocation, and self-hosting the Cloudflare Worker relay.
+- [Support, CLI Diagnostics & FAQ](https://herdall.dev/support): `herdall doctor`, `herdall relay`, `herdall pair`, and troubleshooting guide.
+- [Changelog](https://herdall.dev/changelog): Release history (`v0.8.1` through `v0.2.0`).
+- [Privacy Policy](https://herdall.dev/privacy): Zero accounts, zero analytics, App Store & Google Play Data Safety disclosures.
+
+## Installation
+- macOS Homebrew Cask: `brew install --cask herdall-dev/tap/herdall`
+- macOS Signed & Notarized DMG: https://github.com/Herdall-Dev/herdall-releases/releases/latest
+- Linux / Headless VPS (`x86_64` / `aarch64`): `curl -fsSL https://raw.githubusercontent.com/Herdall-Dev/herdall-releases/main/scripts/install-linux.sh | sh` then `herdall setup --profile vps --pair`
+- iOS App Store: https://apps.apple.com/us/app/herdall/id6845359298
+- Android Google Play (Early Access): https://play.google.com/store/apps/details?id=dev.herdall.android
+
+## Extended Reference
+- [Full Technical Reference (llms-full.txt)](https://herdall.dev/llms-full.txt): Complete architecture, cryptography, CLI commands, comparisons, and FAQ in a single Markdown document.

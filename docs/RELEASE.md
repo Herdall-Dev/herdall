@@ -1,0 +1,128 @@
+# Herdall Public Release Runbook
+
+Step-by-step checklist for deploying Herdall's production infrastructure (`relay.herdall.dev`, `herdall.dev`) and publishing signed builds to macOS (Notarized DMG + Homebrew Cask), iOS App Store, and Google Play Store.
+
+---
+
+## 1. Deploy Zero-Knowledge Relay (`relay.herdall.dev`)
+
+Prerequisites: Cloudflare Workers Paid plan (for SQLite Durable Objects + Rate Limit bindings) and `herdall.dev` zone on Cloudflare DNS.
+
+1. Authenticate Wrangler:
+   ```bash
+   npx --prefix relay wrangler login
+   ```
+2. Add custom domain `relay.herdall.dev` (either via `routes` in `relay/wrangler.toml` or Cloudflare Dashboard → Workers & Pages → `herdall-relay` → Settings → Domains & Routes).
+3. Configure Wrangler secrets (never commit these):
+   ```bash
+   # 32+ random bytes base64url for stateless HMAC push capability grants
+   openssl rand -base64 36 | tr '+/' '-_' | tr -d '=' | \
+     npx --prefix relay wrangler secret put RELAY_HMAC_KEY --config relay/wrangler.toml
+
+   # Apple APNs Team ID, Key ID, and .p8 private key (escape newlines or paste verbatim)
+   npx --prefix relay wrangler secret put APNS_TEAM_ID --config relay/wrangler.toml
+   npx --prefix relay wrangler secret put APNS_KEY_ID --config relay/wrangler.toml
+   npx --prefix relay wrangler secret put APNS_PRIVATE_KEY --config relay/wrangler.toml < AuthKey_XXXX.p8
+
+   # Firebase Admin Service Account fields for E2EE Android FCM HTTP v1
+   npx --prefix relay wrangler secret put FCM_PROJECT_ID --config relay/wrangler.toml
+   npx --prefix relay wrangler secret put FCM_CLIENT_EMAIL --config relay/wrangler.toml
+   npx --prefix relay wrangler secret put FCM_PRIVATE_KEY --config relay/wrangler.toml
+   ```
+4. Deploy Worker & verify health:
+   ```bash
+   npm --prefix relay test && npm --prefix relay run typecheck
+   npx --prefix relay wrangler deploy --config relay/wrangler.toml
+   curl -sSf https://relay.herdall.dev/health
+   ```
+
+---
+
+## 2. Deploy Public Web & Compliance Site (`herdall.dev`)
+
+The `site/` directory is a zero-dependency static site deployed on Cloudflare Workers Static Assets (`html_handling: "drop-trailing-slash"`, `not_found_handling: "404-page"`):
+- `https://herdall.dev/` (Overview, interactive Mission Control preview, specs & FAQ)
+- `https://herdall.dev/agents` + `/agents/{claude-code,codex-cli,antigravity,gemini-cli,cursor,opencode,windsurf,cline}`
+- `https://herdall.dev/compare`, `/features/baton-pass`, `/docs/linux-vps`, `/security`, `/changelog`
+- `https://herdall.dev/privacy` (App Store & Play Store Privacy Policy URL)
+- `https://herdall.dev/support` (App Store Support URL & FAQ)
+- Crawl & GEO assets: `robots.txt`, `sitemap.xml`, `llms.txt`, `llms-full.txt`, `404.html`, `og-image.png`, `site.webmanifest`, and `site/_headers` (Strict CSP, HSTS, `Cache-Control`, `Referrer-Policy: strict-origin-when-cross-origin`)
+
+Regenerate generated pages/sitemap (and icons/OG image if needed), then deploy:
+```bash
+node scripts/generate-site-pages.mjs
+npx --prefix relay wrangler deploy --config packaging/cloudflare/site-wrangler.jsonc
+./scripts/ping-indexnow.sh
+```
+In Cloudflare Dashboard (`herdall.dev` zone):
+- Ensure a **301 Single Redirect Rule** redirects `www.herdall.dev/*` → `https://herdall.dev/${1}` (prevents `www.` vs apex canonical split).
+- Ensure **AI Crawl Control / Bots** allows `OAI-SearchBot`, `ChatGPT-User`, `PerplexityBot`, `Claude-SearchBot`, `Googlebot`, `Bingbot`, and `Applebot`, and enable **Crawler Hints**.
+
+---
+
+## 3. macOS Universal Signed & Notarized DMG + Homebrew Cask
+
+1. Store Notary credentials once in your macOS Keychain:
+   ```bash
+   xcrun notarytool store-credentials "herdall-notary" \
+     --apple-id "<APPLE_ID>" \
+     --team-id "<TEAM_ID>" \
+     --password "<APP_SPECIFIC_PASSWORD>"
+   ```
+2. Build, inside-out codesign (Hardened Runtime), notarize, and staple:
+   ```bash
+   UNIVERSAL=1 \
+   HERDALL_VERSION=0.1.0 \
+   APPLE_DEVELOPER_ID="Developer ID Application: Your Name (<TEAM_ID>)" \
+   APPLE_NOTARY_PROFILE="herdall-notary" \
+   ./scripts/package-mac-dmg.sh
+   ```
+3. Verify Gatekeeper acceptance before upload:
+   ```bash
+   spctl --assess --type open --context context:primary-signature --verbose dist/Herdall-0.1.0.dmg
+   ```
+4. Update `packaging/homebrew/herdall.rb` with the version and SHA-256 from `dist/Herdall-0.1.0.dmg.sha256` and publish to your Homebrew tap (`homebrew-tap/Casks/herdall.rb`).
+
+---
+
+## 4. iOS App Store / TestFlight (`dev.herdall.ios`)
+
+1. Copy `mobile/iosApp/Config/Signing.xcconfig` to `mobile/iosApp/Config/LocalSigning.xcconfig` (gitignored) and set `DEVELOPMENT_TEAM = <TEAM_ID>`.
+2. Confirm App Capabilities in Apple Developer Portal for `dev.herdall.ios`:
+   - Push Notifications (Production APNs matches `APNS_KEY_ID` / `APNS_PRIVATE_KEY` on `relay.herdall.dev`)
+   - Live Activities (`NSSupportsLiveActivities = YES`, `HerdallWidgetExtension`)
+   - Local Network (`NSLocalNetworkUsageDescription`, Bonjour `_herdall._tcp`)
+3. Build Release archive & upload to App Store Connect:
+   ```bash
+   ./scripts/build-ios-archive.sh
+   ```
+   Open `dist/Herdall.xcarchive` in Xcode Organizer → **Distribute App → App Store Connect**.
+4. **App Store Connect Metadata:**
+   - **Privacy Policy URL:** `https://herdall.dev/privacy`
+   - **Support URL:** `https://herdall.dev/support`
+   - **App Review Demo Notes:** Tell Apple reviewers they can tap **Preview Demo** on the launch screen to explore all features (Mission Control, Session Detail, Subagents, Alerts) offline without pairing a Mac.
+   - **App Privacy Nutrition Label:** Data Not Linked to You → Device ID (anonymous random push token) for App Functionality only; Zero Tracking.
+
+---
+
+## 5. Android Google Play Store (`dev.herdall.android`)
+
+1. Place your Firebase Android config at `mobile/androidApp/google-services.json` (gitignored; automatically picked up by `mobile/androidApp/build.gradle.kts` to activate E2EE FCM).
+2. Generate or reference your upload keystore and build signed R8-minified APK + Play Store AAB:
+   ```bash
+   export HERDALL_VERSION=0.1.0
+   export HERDALL_ANDROID_VERSION_CODE=1
+   export HERDALL_ANDROID_KEYSTORE_PATH=/path/to/herdall-release.jks
+   export HERDALL_ANDROID_KEYSTORE_PASSWORD="..."
+   export HERDALL_ANDROID_KEY_ALIAS="herdall"
+   export HERDALL_ANDROID_KEY_PASSWORD="..."
+   ./mobile/gradlew -p mobile :shared:testDebugUnitTest :androidApp:lintDebug :androidApp:assembleRelease :androidApp:bundleRelease
+   ```
+3. Real-device R8 QA checklist (before uploading `.aab` to Internal Testing):
+   - Install signed `mobile/androidApp/build/outputs/apk/release/androidApp-release.apk` on a physical Android device
+   - Verify QR scan, 2.5s LAN → 5G E2EE Relay failover, subagent folding, E2EE FCM background wake, and FCM Standby (no persistent FGS on 5G once FCM token synced)
+4. **Google Play Console Metadata:**
+   - Upload `mobile/androidApp/build/outputs/bundle/release/androidApp-release.aab`
+   - **Privacy Policy URL:** `https://herdall.dev/privacy`
+   - **Data Safety Form:** Device or other IDs (FCM push token, App Functionality, encrypted in transit, not shared, user can delete via Unpair/Revoke).
+   - **Background Alerts:** Delivered strictly via E2EE Firebase Cloud Messaging (`HerdallMessagingService`); zero foreground service permissions required.

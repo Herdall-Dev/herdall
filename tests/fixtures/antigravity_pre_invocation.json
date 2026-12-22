@@ -1,0 +1,15 @@
+{
+  "artifactDirectoryPath": "/Users/dev/.gemini/antigravity-cli/brain/f858eb5e/artifacts",
+  "conversationId": "f858eb5e-17e2-471c-8990-b31c6da0a3dd",
+  "cwd": "/Users/dev/herdall",
+  "hookEventName": "PreInvocation",
+  "initialNumSteps": 1,
+  "invocationNum": 0,
+  "lastUserInput": "Fix auth with OPENAI_API_KEY=\"sk-proj-1234567890abcdef\"",
+  "modelName": "gemini-4-neon-xhigh",
+  "rootConversationId": "f858eb5e-17e2-471c-8990-b31c6da0a3dd",
+  "transcriptPath": "/Users/dev/.gemini/antigravity-cli/brain/f858eb5e/.system_generated/logs/transcript.jsonl",
+  "workspacePaths": [
+    "/Users/dev/herdall"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "event_type": "session.error",
+  "cwd": "/Users/dev/herdall",
+  "properties": {
+    "sessionID": "ses_7f3a9c21e5ffQm2K8vXr1bN4tD",
+    "error": {
+      "name": "APIError",
+      "data": {
+        "message": "Too Many Requests",
+        "statusCode": 429,
+        "isRetryable": true,
+        "responseHeaders": { "retry-after": "30", "x-request-id": "req_CANARY_HEADER" },
+        "responseBody": "{\"error\":{\"message\":\"CANARY_RESPONSE_BODY\"}}"
+      }
+    }
+  }
+}

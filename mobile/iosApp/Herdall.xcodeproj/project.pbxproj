@@ -1,0 +1,760 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		03F98F8FF8124C8B94A1DABD /* Shared/HerdallActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B2CAA20817ABEC13C0ACF1D /* Shared/HerdallActivityAttributes.swift */; };
+		5E7C00020000000000000001 /* Shared/LiveActivityIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E7C00010000000000000001 /* Shared/LiveActivityIntents.swift */; };
+		5E7C00020000000000000002 /* Shared/LiveActivityIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E7C00010000000000000001 /* Shared/LiveActivityIntents.swift */; };
+		5E8A00020000000000000001 /* Shared/Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 5E8A00010000000000000001 /* Shared/Localizable.xcstrings */; };
+		5E8A00020000000000000002 /* Shared/Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 5E8A00010000000000000001 /* Shared/Localizable.xcstrings */; };
+		5E8B00020000000000000001 /* Shared/HerdallL10n.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E8B00010000000000000001 /* Shared/HerdallL10n.swift */; };
+		5E8B00020000000000000002 /* Shared/HerdallL10n.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E8B00010000000000000001 /* Shared/HerdallL10n.swift */; };
+		4A91F2C0D8E741A3B62011AA /* Shared/AgentBrandGlyph.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A91F2C0D8E741A3B6201100 /* Shared/AgentBrandGlyph.swift */; };
+		4A91F2C0D8E741A3B62011BB /* Shared/AgentBrandGlyph.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A91F2C0D8E741A3B6201100 /* Shared/AgentBrandGlyph.swift */; };
+		5E7A00020000000000000001 /* Shared/AgentBrandGlyphCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E7A00010000000000000001 /* Shared/AgentBrandGlyphCore.swift */; };
+		5E7A00020000000000000002 /* Shared/AgentBrandGlyphCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E7A00010000000000000001 /* Shared/AgentBrandGlyphCore.swift */; };
+		5E7A00020000000000000003 /* Shared/AgentBrandGlyphCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E7A00010000000000000001 /* Shared/AgentBrandGlyphCore.swift */; };
+		5E7B00020000000000000001 /* HerdallNotificationService/NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E7B00010000000000000001 /* HerdallNotificationService/NotificationService.swift */; };
+		5E7B00020000000000000002 /* HerdallNotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5E7B00010000000000000003 /* HerdallNotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		09DB02291E65E87D012D55B0 /* Herdall/ViewModels/HerdallAppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD89969CF8618D882F3FD785 /* Herdall/ViewModels/HerdallAppModel.swift */; };
+		0EC791544843D07D012E0098 /* Herdall/Theme/HerdallTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44410798EC082CF337444A31 /* Herdall/Theme/HerdallTheme.swift */; };
+		49F18BF4883753487A0AB5B3 /* Herdall/HerdallApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230292F643EC86DBAF5617BB /* Herdall/HerdallApp.swift */; };
+		5293C3FF913D0665DD2172F9 /* HerdallWidgetExtension/HerdallLiveActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 767F78324A12F1B1A845903E /* HerdallWidgetExtension/HerdallLiveActivityWidget.swift */; };
+		575E48E63A5529A123310FAA /* Herdall/Services/LiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9EF0D1E32766334BE1A5929 /* Herdall/Services/LiveActivityManager.swift */; };
+		743BB8ED013CAB64C77DBB3A /* HerdallWidgetExtension/HerdallWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33DF6F87395D1C1A0D0BB63E /* HerdallWidgetExtension/HerdallWidgetBundle.swift */; };
+		8C7AE6C1E3952347BDD365BF /* Herdall/Services/IosNotifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF8E77E8E9DD0F14269E071D /* Herdall/Services/IosNotifier.swift */; };
+		910FD210F8EEAD10DE4F430F /* Herdall/Views/MissionControlView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 117676CDCBDBB93276221F8D /* Herdall/Views/MissionControlView.swift */; };
+		93B26946BBA3DBD357C2282C /* Herdall/Views/SessionDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E629A78B5580C793C6DAE461 /* Herdall/Views/SessionDetailView.swift */; };
+		F1E2D3C4B5A6978877665544 /* Herdall/Views/FilePreviewSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1E2D3C4B5A6978877665545 /* Herdall/Views/FilePreviewSheet.swift */; };
+		982CFD4D5FCAF90C907490DE /* Herdall/Services/IosLanDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CECB153EE62F8ADC82EB758 /* Herdall/Services/IosLanDiscovery.swift */; };
+		982CFD4D5FCAF90C907490DF /* Herdall/Services/IosPlatformCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CECB153EE62F8ADC82EB759 /* Herdall/Services/IosPlatformCrypto.swift */; };
+		A1B2C3D4E5F60718293A4B5C /* Herdall/Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F708192A3B4C5 /* Herdall/Assets.xcassets */; };
+		5E9A00020000000000000001 /* Herdall/Views/Components/Inbox/DecisionInboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9A00010000000000000001 /* Herdall/Views/Components/Inbox/DecisionInboxView.swift */; };
+		5E9A00020000000000000002 /* Herdall/Views/Components/Gate/SessionWorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9A00010000000000000002 /* Herdall/Views/Components/Gate/SessionWorkspaceView.swift */; };
+		5E9A00020000000000000003 /* Herdall/Views/Components/Stage/SessionActionBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9A00010000000000000003 /* Herdall/Views/Components/Stage/SessionActionBar.swift */; };
+		5E9A00020000000000000004 /* Herdall/Views/Components/Shared/VoiceDictation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9A00010000000000000004 /* Herdall/Views/Components/Shared/VoiceDictation.swift */; };
+		5E9A00020000000000000005 /* Herdall/Views/Components/Shared/StatusPrimitives.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9A00010000000000000005 /* Herdall/Views/Components/Shared/StatusPrimitives.swift */; };
+		5E9A00020000000000000006 /* Herdall/Views/Components/Shared/ChromeComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9A00010000000000000006 /* Herdall/Views/Components/Shared/ChromeComponents.swift */; };
+		5E9A00020000000000000007 /* Herdall/Views/Components/Gate/GateCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9A00010000000000000007 /* Herdall/Views/Components/Gate/GateCardView.swift */; };
+		5E9A00020000000000000008 /* Herdall/Views/Components/Steer/UnifiedSteerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9A00010000000000000008 /* Herdall/Views/Components/Steer/UnifiedSteerSheet.swift */; };
+		5E9A00020000000000000009 /* Herdall/Views/Components/Steer/GuidedHandoffView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9A00010000000000000009 /* Herdall/Views/Components/Steer/GuidedHandoffView.swift */; };
+		5E9A0002000000000000000A /* Herdall/Views/Components/Session/OutcomeCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9A0001000000000000000A /* Herdall/Views/Components/Session/OutcomeCardView.swift */; };
+		5E9A0002000000000000000B /* Herdall/Views/Components/Session/StepsAndSubagentsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9A0001000000000000000B /* Herdall/Views/Components/Session/StepsAndSubagentsView.swift */; };
+		5E9A0002000000000000000C /* Herdall/Views/Components/Session/RunwayAndMetricsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9A0001000000000000000C /* Herdall/Views/Components/Session/RunwayAndMetricsView.swift */; };
+		5E9A0002000000000000000D /* Herdall/Views/Components/Session/ActivityLogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9A0001000000000000000D /* Herdall/Views/Components/Session/ActivityLogView.swift */; };
+		5E9A0002000000000000000E /* Herdall/Views/Components/Sheets/ScreenshotAnnotatorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9A0001000000000000000E /* Herdall/Views/Components/Sheets/ScreenshotAnnotatorSheet.swift */; };
+		5E9A0002000000000000000F /* Herdall/Views/Components/Sheets/HostFleetSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9A0001000000000000000F /* Herdall/Views/Components/Sheets/HostFleetSheet.swift */; };
+		5E9A00020000000000000010 /* Herdall/Views/Components/Gate/SessionAllowRulesCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9A00010000000000000010 /* Herdall/Views/Components/Gate/SessionAllowRulesCard.swift */; };
+		5E9B00020000000000000001 /* Shared/WidgetSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9B00010000000000000001 /* Shared/WidgetSnapshotStore.swift */; };
+		5E9B00020000000000000002 /* Shared/WidgetSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9B00010000000000000001 /* Shared/WidgetSnapshotStore.swift */; };
+		5E9B00020000000000000003 /* HerdallWidgetExtension/HerdallHomeWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9B00010000000000000002 /* HerdallWidgetExtension/HerdallHomeWidget.swift */; };
+		E16B78DD3F198C59698004E0 /* Herdall/Views/PairHostView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E045A9A229231DBF7A2CD35 /* Herdall/Views/PairHostView.swift */; };
+		E570892D047973CAE0F4A97F /* Shared/HerdallActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B2CAA20817ABEC13C0ACF1D /* Shared/HerdallActivityAttributes.swift */; };
+		ED1AC2ABB66CC99661CF23B7 /* HerdallWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A95A40F1EC5D772DCBF4E4A7 /* HerdallWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		5E7B000A0000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 782B8B9910A71105546242E4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5E7B00070000000000000001;
+			remoteInfo = HerdallNotificationService;
+		};
+		D5F9AB6C0B0227CFCDC2ED94 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 782B8B9910A71105546242E4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 727DBDB24B2D52A9FA395F90;
+			remoteInfo = HerdallWidgetExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		C73E63368B4CCB1A51A77A7E /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				ED1AC2ABB66CC99661CF23B7 /* HerdallWidgetExtension.appex in Embed Foundation Extensions */,
+				5E7B00020000000000000002 /* HerdallNotificationService.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		117676CDCBDBB93276221F8D /* Herdall/Views/MissionControlView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/MissionControlView.swift; sourceTree = SOURCE_ROOT; };
+		1A2B3C4D5E6F708192A3B4C5 /* Herdall/Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Herdall/Assets.xcassets; sourceTree = SOURCE_ROOT; };
+		1CECB153EE62F8ADC82EB758 /* Herdall/Services/IosLanDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Services/IosLanDiscovery.swift; sourceTree = SOURCE_ROOT; };
+		1CECB153EE62F8ADC82EB759 /* Herdall/Services/IosPlatformCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Services/IosPlatformCrypto.swift; sourceTree = SOURCE_ROOT; };
+		1E045A9A229231DBF7A2CD35 /* Herdall/Views/PairHostView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/PairHostView.swift; sourceTree = SOURCE_ROOT; };
+		230292F643EC86DBAF5617BB /* Herdall/HerdallApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/HerdallApp.swift; sourceTree = SOURCE_ROOT; };
+		29FA04F3272D753D4FC42EA3 /* Herdall/Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Herdall/Info.plist; sourceTree = SOURCE_ROOT; };
+		33DF6F87395D1C1A0D0BB63E /* HerdallWidgetExtension/HerdallWidgetBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HerdallWidgetExtension/HerdallWidgetBundle.swift; sourceTree = SOURCE_ROOT; };
+		44410798EC082CF337444A31 /* Herdall/Theme/HerdallTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Theme/HerdallTheme.swift; sourceTree = SOURCE_ROOT; };
+		45743BCC27BF2142D7784E20 /* HerdallWidgetExtension/Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = HerdallWidgetExtension/Info.plist; sourceTree = SOURCE_ROOT; };
+		6B2CAA20817ABEC13C0ACF1D /* Shared/HerdallActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/HerdallActivityAttributes.swift; sourceTree = SOURCE_ROOT; };
+		5E7C00010000000000000001 /* Shared/LiveActivityIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/LiveActivityIntents.swift; sourceTree = SOURCE_ROOT; };
+		5E8A00010000000000000001 /* Shared/Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Shared/Localizable.xcstrings; sourceTree = SOURCE_ROOT; };
+		5E8B00010000000000000001 /* Shared/HerdallL10n.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/HerdallL10n.swift; sourceTree = SOURCE_ROOT; };
+		4A91F2C0D8E741A3B6201100 /* Shared/AgentBrandGlyph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/AgentBrandGlyph.swift; sourceTree = SOURCE_ROOT; };
+		5E7A00010000000000000001 /* Shared/AgentBrandGlyphCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/AgentBrandGlyphCore.swift; sourceTree = SOURCE_ROOT; };
+		5E7B00010000000000000001 /* HerdallNotificationService/NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HerdallNotificationService/NotificationService.swift; sourceTree = SOURCE_ROOT; };
+		5E7B00010000000000000002 /* HerdallNotificationService/Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = HerdallNotificationService/Info.plist; sourceTree = SOURCE_ROOT; };
+		5E7B00010000000000000003 /* HerdallNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HerdallNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		767F78324A12F1B1A845903E /* HerdallWidgetExtension/HerdallLiveActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HerdallWidgetExtension/HerdallLiveActivityWidget.swift; sourceTree = SOURCE_ROOT; };
+		94508D8DE8C3D7C86ABAD45F /* Herdall.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Herdall.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A95A40F1EC5D772DCBF4E4A7 /* HerdallWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HerdallWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		BF8E77E8E9DD0F14269E071D /* Herdall/Services/IosNotifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Services/IosNotifier.swift; sourceTree = SOURCE_ROOT; };
+		CD89969CF8618D882F3FD785 /* Herdall/ViewModels/HerdallAppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/ViewModels/HerdallAppModel.swift; sourceTree = SOURCE_ROOT; };
+		D9EF0D1E32766334BE1A5929 /* Herdall/Services/LiveActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Services/LiveActivityManager.swift; sourceTree = SOURCE_ROOT; };
+		5E9A00010000000000000001 /* Herdall/Views/Components/Inbox/DecisionInboxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/Components/Inbox/DecisionInboxView.swift; sourceTree = SOURCE_ROOT; };
+		5E9A00010000000000000002 /* Herdall/Views/Components/Gate/SessionWorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/Components/Gate/SessionWorkspaceView.swift; sourceTree = SOURCE_ROOT; };
+		5E9A00010000000000000003 /* Herdall/Views/Components/Stage/SessionActionBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/Components/Stage/SessionActionBar.swift; sourceTree = SOURCE_ROOT; };
+		5E9A00010000000000000004 /* Herdall/Views/Components/Shared/VoiceDictation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/Components/Shared/VoiceDictation.swift; sourceTree = SOURCE_ROOT; };
+		5E9A00010000000000000005 /* Herdall/Views/Components/Shared/StatusPrimitives.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/Components/Shared/StatusPrimitives.swift; sourceTree = SOURCE_ROOT; };
+		5E9A00010000000000000006 /* Herdall/Views/Components/Shared/ChromeComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/Components/Shared/ChromeComponents.swift; sourceTree = SOURCE_ROOT; };
+		5E9A00010000000000000007 /* Herdall/Views/Components/Gate/GateCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/Components/Gate/GateCardView.swift; sourceTree = SOURCE_ROOT; };
+		5E9A00010000000000000008 /* Herdall/Views/Components/Steer/UnifiedSteerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/Components/Steer/UnifiedSteerSheet.swift; sourceTree = SOURCE_ROOT; };
+		5E9A00010000000000000009 /* Herdall/Views/Components/Steer/GuidedHandoffView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/Components/Steer/GuidedHandoffView.swift; sourceTree = SOURCE_ROOT; };
+		5E9A0001000000000000000A /* Herdall/Views/Components/Session/OutcomeCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/Components/Session/OutcomeCardView.swift; sourceTree = SOURCE_ROOT; };
+		5E9A0001000000000000000B /* Herdall/Views/Components/Session/StepsAndSubagentsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/Components/Session/StepsAndSubagentsView.swift; sourceTree = SOURCE_ROOT; };
+		5E9A0001000000000000000C /* Herdall/Views/Components/Session/RunwayAndMetricsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/Components/Session/RunwayAndMetricsView.swift; sourceTree = SOURCE_ROOT; };
+		5E9A0001000000000000000D /* Herdall/Views/Components/Session/ActivityLogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/Components/Session/ActivityLogView.swift; sourceTree = SOURCE_ROOT; };
+		5E9A0001000000000000000E /* Herdall/Views/Components/Sheets/ScreenshotAnnotatorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/Components/Sheets/ScreenshotAnnotatorSheet.swift; sourceTree = SOURCE_ROOT; };
+		5E9A0001000000000000000F /* Herdall/Views/Components/Sheets/HostFleetSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/Components/Sheets/HostFleetSheet.swift; sourceTree = SOURCE_ROOT; };
+		5E9A00010000000000000010 /* Herdall/Views/Components/Gate/SessionAllowRulesCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/Components/Gate/SessionAllowRulesCard.swift; sourceTree = SOURCE_ROOT; };
+		5E9B00010000000000000001 /* Shared/WidgetSnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/WidgetSnapshotStore.swift; sourceTree = SOURCE_ROOT; };
+		5E9B00010000000000000002 /* HerdallWidgetExtension/HerdallHomeWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HerdallWidgetExtension/HerdallHomeWidget.swift; sourceTree = SOURCE_ROOT; };
+		5E9B00010000000000000003 /* HerdallWidgetExtension/HerdallWidgetExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HerdallWidgetExtension/HerdallWidgetExtension.entitlements; sourceTree = SOURCE_ROOT; };
+		E629A78B5580C793C6DAE461 /* Herdall/Views/SessionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/SessionDetailView.swift; sourceTree = SOURCE_ROOT; };
+		F1E2D3C4B5A6978877665545 /* Herdall/Views/FilePreviewSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/FilePreviewSheet.swift; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		3FADAED9312E6653A83172FC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5E7B00050000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AFD22E94B58335AA41024C35 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		1AFD3A7141329DC278D30B59 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				6B2CAA20817ABEC13C0ACF1D /* Shared/HerdallActivityAttributes.swift */,
+				5E7C00010000000000000001 /* Shared/LiveActivityIntents.swift */,
+				5E7A00010000000000000001 /* Shared/AgentBrandGlyphCore.swift */,
+				4A91F2C0D8E741A3B6201100 /* Shared/AgentBrandGlyph.swift */,
+				5E8B00010000000000000001 /* Shared/HerdallL10n.swift */,
+				5E8A00010000000000000001 /* Shared/Localizable.xcstrings */,
+			);
+			name = Shared;
+			sourceTree = "<group>";
+		};
+		5E7B00030000000000000001 /* HerdallNotificationService */ = {
+			isa = PBXGroup;
+			children = (
+				5E7B00010000000000000001 /* HerdallNotificationService/NotificationService.swift */,
+				5E7B00010000000000000002 /* HerdallNotificationService/Info.plist */,
+			);
+			name = HerdallNotificationService;
+			sourceTree = "<group>";
+		};
+		60E1BEEFA6D530D4D147FAF3 = {
+			isa = PBXGroup;
+			children = (
+				1AFD3A7141329DC278D30B59 /* Shared */,
+				C4DB61D514FD29D680DB7A6E /* Herdall */,
+				BC6D1FE57DC2722C6EAC3809 /* HerdallWidgetExtension */,
+				5E7B00030000000000000001 /* HerdallNotificationService */,
+				D6A5489DE255D0F1D318DD60 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		BC6D1FE57DC2722C6EAC3809 /* HerdallWidgetExtension */ = {
+			isa = PBXGroup;
+			children = (
+				33DF6F87395D1C1A0D0BB63E /* HerdallWidgetExtension/HerdallWidgetBundle.swift */,
+				767F78324A12F1B1A845903E /* HerdallWidgetExtension/HerdallLiveActivityWidget.swift */,
+				5E9B00010000000000000002 /* HerdallWidgetExtension/HerdallHomeWidget.swift */,
+				5E9B00010000000000000003 /* HerdallWidgetExtension/HerdallWidgetExtension.entitlements */,
+				45743BCC27BF2142D7784E20 /* HerdallWidgetExtension/Info.plist */,
+			);
+			name = HerdallWidgetExtension;
+			sourceTree = "<group>";
+		};
+		C4DB61D514FD29D680DB7A6E /* Herdall */ = {
+			isa = PBXGroup;
+			children = (
+				230292F643EC86DBAF5617BB /* Herdall/HerdallApp.swift */,
+				44410798EC082CF337444A31 /* Herdall/Theme/HerdallTheme.swift */,
+				1CECB153EE62F8ADC82EB758 /* Herdall/Services/IosLanDiscovery.swift */,
+				1CECB153EE62F8ADC82EB759 /* Herdall/Services/IosPlatformCrypto.swift */,
+				D9EF0D1E32766334BE1A5929 /* Herdall/Services/LiveActivityManager.swift */,
+				BF8E77E8E9DD0F14269E071D /* Herdall/Services/IosNotifier.swift */,
+				CD89969CF8618D882F3FD785 /* Herdall/ViewModels/HerdallAppModel.swift */,
+				5E9A00010000000000000001 /* Herdall/Views/Components/Inbox/DecisionInboxView.swift */,
+				5E9A00010000000000000002 /* Herdall/Views/Components/Gate/SessionWorkspaceView.swift */,
+				5E9A00010000000000000003 /* Herdall/Views/Components/Stage/SessionActionBar.swift */,
+				5E9A00010000000000000004 /* Herdall/Views/Components/Shared/VoiceDictation.swift */,
+				5E9A00010000000000000005 /* Herdall/Views/Components/Shared/StatusPrimitives.swift */,
+				5E9A00010000000000000006 /* Herdall/Views/Components/Shared/ChromeComponents.swift */,
+				5E9A00010000000000000007 /* Herdall/Views/Components/Gate/GateCardView.swift */,
+				5E9A00010000000000000008 /* Herdall/Views/Components/Steer/UnifiedSteerSheet.swift */,
+				5E9A00010000000000000009 /* Herdall/Views/Components/Steer/GuidedHandoffView.swift */,
+				5E9A0001000000000000000A /* Herdall/Views/Components/Session/OutcomeCardView.swift */,
+				5E9A0001000000000000000B /* Herdall/Views/Components/Session/StepsAndSubagentsView.swift */,
+				5E9A0001000000000000000C /* Herdall/Views/Components/Session/RunwayAndMetricsView.swift */,
+				5E9A0001000000000000000D /* Herdall/Views/Components/Session/ActivityLogView.swift */,
+				5E9A0001000000000000000E /* Herdall/Views/Components/Sheets/ScreenshotAnnotatorSheet.swift */,
+				5E9A0001000000000000000F /* Herdall/Views/Components/Sheets/HostFleetSheet.swift */,
+				5E9A00010000000000000010 /* Herdall/Views/Components/Gate/SessionAllowRulesCard.swift */,
+				117676CDCBDBB93276221F8D /* Herdall/Views/MissionControlView.swift */,
+				E629A78B5580C793C6DAE461 /* Herdall/Views/SessionDetailView.swift */,
+				F1E2D3C4B5A6978877665545 /* Herdall/Views/FilePreviewSheet.swift */,
+				1E045A9A229231DBF7A2CD35 /* Herdall/Views/PairHostView.swift */,
+				1A2B3C4D5E6F708192A3B4C5 /* Herdall/Assets.xcassets */,
+				29FA04F3272D753D4FC42EA3 /* Herdall/Info.plist */,
+			);
+			name = Herdall;
+			sourceTree = "<group>";
+		};
+		D6A5489DE255D0F1D318DD60 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				94508D8DE8C3D7C86ABAD45F /* Herdall.app */,
+				A95A40F1EC5D772DCBF4E4A7 /* HerdallWidgetExtension.appex */,
+				5E7B00010000000000000003 /* HerdallNotificationService.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		5E7B00070000000000000001 /* HerdallNotificationService */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5E7B00080000000000000001 /* Build configuration list for PBXNativeTarget "HerdallNotificationService" */;
+			buildPhases = (
+				5E7B00040000000000000001 /* Sources */,
+				5E7B00050000000000000001 /* Frameworks */,
+				5E7B00060000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = HerdallNotificationService;
+			productName = HerdallNotificationService;
+			productReference = 5E7B00010000000000000003 /* HerdallNotificationService.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		727DBDB24B2D52A9FA395F90 /* HerdallWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 261E91E3578BEF9C32CBE91C /* Build configuration list for PBXNativeTarget "HerdallWidgetExtension" */;
+			buildPhases = (
+				0F3A96AF671622122C0B7245 /* Sources */,
+				AFD22E94B58335AA41024C35 /* Frameworks */,
+				18664F10AF8296FFDD6F6EB1 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = HerdallWidgetExtension;
+			productName = HerdallWidgetExtension;
+			productReference = A95A40F1EC5D772DCBF4E4A7 /* HerdallWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		A7CC5C790C58019A0A7944D6 /* Herdall */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 30E4FB8D05C28D043E2F2651 /* Build configuration list for PBXNativeTarget "Herdall" */;
+			buildPhases = (
+				42E642DBA7AED387F0B7E09B /* Build HerdallShared KMP Framework */,
+				F7837E1654F01D36113C387D /* Sources */,
+				3FADAED9312E6653A83172FC /* Frameworks */,
+				A5A89CB2D89B9798FDC596DA /* Resources */,
+				C73E63368B4CCB1A51A77A7E /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				375E412D18DCF35D5DF99EA0 /* PBXTargetDependency */,
+				5E7B000B0000000000000001 /* PBXTargetDependency */,
+			);
+			name = Herdall;
+			productName = Herdall;
+			productReference = 94508D8DE8C3D7C86ABAD45F /* Herdall.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		782B8B9910A71105546242E4 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					5E7B00070000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					727DBDB24B2D52A9FA395F90 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					A7CC5C790C58019A0A7944D6 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = EDFE3D1495DF3651AA845CD1 /* Build configuration list for PBXProject "Herdall" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				tr,
+				Base,
+			);
+			mainGroup = 60E1BEEFA6D530D4D147FAF3;
+			productRefGroup = D6A5489DE255D0F1D318DD60 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A7CC5C790C58019A0A7944D6 /* Herdall */,
+				727DBDB24B2D52A9FA395F90 /* HerdallWidgetExtension */,
+				5E7B00070000000000000001 /* HerdallNotificationService */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		18664F10AF8296FFDD6F6EB1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5E8A00020000000000000002 /* Shared/Localizable.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5E7B00060000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A5A89CB2D89B9798FDC596DA /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1B2C3D4E5F60718293A4B5C /* Herdall/Assets.xcassets in Resources */,
+				5E8A00020000000000000001 /* Shared/Localizable.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		42E642DBA7AED387F0B7E09B /* Build HerdallShared KMP Framework */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build HerdallShared KMP Framework";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"$HERDALL_SKIP_GRADLE_SYNC\" = \"1\" ]; then\n  echo \"Skipping Gradle framework sync (HERDALL_SKIP_GRADLE_SYNC=1)\"\n  exit 0\nfi\nif [ -z \"$JAVA_HOME\" ] && [ -d \"/opt/homebrew/opt/openjdk@17\" ]; then\n  export JAVA_HOME=\"/opt/homebrew/opt/openjdk@17\"\nfi\ncd \"$SRCROOT/..\"\n./gradlew :shared:embedAndSignAppleFrameworkForXcode\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0F3A96AF671622122C0B7245 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				03F98F8FF8124C8B94A1DABD /* Shared/HerdallActivityAttributes.swift in Sources */,
+				5E9B00020000000000000002 /* Shared/WidgetSnapshotStore.swift in Sources */,
+				5E7C00020000000000000001 /* Shared/LiveActivityIntents.swift in Sources */,
+				5E7A00020000000000000001 /* Shared/AgentBrandGlyphCore.swift in Sources */,
+				4A91F2C0D8E741A3B62011AA /* Shared/AgentBrandGlyph.swift in Sources */,
+				5E8B00020000000000000002 /* Shared/HerdallL10n.swift in Sources */,
+				743BB8ED013CAB64C77DBB3A /* HerdallWidgetExtension/HerdallWidgetBundle.swift in Sources */,
+				5293C3FF913D0665DD2172F9 /* HerdallWidgetExtension/HerdallLiveActivityWidget.swift in Sources */,
+				5E9B00020000000000000003 /* HerdallWidgetExtension/HerdallHomeWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5E7B00040000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5E7A00020000000000000003 /* Shared/AgentBrandGlyphCore.swift in Sources */,
+				5E7B00020000000000000001 /* HerdallNotificationService/NotificationService.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F7837E1654F01D36113C387D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E570892D047973CAE0F4A97F /* Shared/HerdallActivityAttributes.swift in Sources */,
+				5E9B00020000000000000001 /* Shared/WidgetSnapshotStore.swift in Sources */,
+				5E7C00020000000000000002 /* Shared/LiveActivityIntents.swift in Sources */,
+				5E7A00020000000000000002 /* Shared/AgentBrandGlyphCore.swift in Sources */,
+				4A91F2C0D8E741A3B62011BB /* Shared/AgentBrandGlyph.swift in Sources */,
+				5E8B00020000000000000001 /* Shared/HerdallL10n.swift in Sources */,
+				49F18BF4883753487A0AB5B3 /* Herdall/HerdallApp.swift in Sources */,
+				0EC791544843D07D012E0098 /* Herdall/Theme/HerdallTheme.swift in Sources */,
+				982CFD4D5FCAF90C907490DE /* Herdall/Services/IosLanDiscovery.swift in Sources */,
+				982CFD4D5FCAF90C907490DF /* Herdall/Services/IosPlatformCrypto.swift in Sources */,
+				575E48E63A5529A123310FAA /* Herdall/Services/LiveActivityManager.swift in Sources */,
+				8C7AE6C1E3952347BDD365BF /* Herdall/Services/IosNotifier.swift in Sources */,
+				09DB02291E65E87D012D55B0 /* Herdall/ViewModels/HerdallAppModel.swift in Sources */,
+				5E9A00020000000000000001 /* Herdall/Views/Components/Inbox/DecisionInboxView.swift in Sources */,
+				5E9A00020000000000000002 /* Herdall/Views/Components/Gate/SessionWorkspaceView.swift in Sources */,
+				5E9A00020000000000000003 /* Herdall/Views/Components/Stage/SessionActionBar.swift in Sources */,
+				5E9A00020000000000000004 /* Herdall/Views/Components/Shared/VoiceDictation.swift in Sources */,
+				5E9A00020000000000000005 /* Herdall/Views/Components/Shared/StatusPrimitives.swift in Sources */,
+				5E9A00020000000000000006 /* Herdall/Views/Components/Shared/ChromeComponents.swift in Sources */,
+				5E9A00020000000000000007 /* Herdall/Views/Components/Gate/GateCardView.swift in Sources */,
+				5E9A00020000000000000008 /* Herdall/Views/Components/Steer/UnifiedSteerSheet.swift in Sources */,
+				5E9A00020000000000000009 /* Herdall/Views/Components/Steer/GuidedHandoffView.swift in Sources */,
+				5E9A0002000000000000000A /* Herdall/Views/Components/Session/OutcomeCardView.swift in Sources */,
+				5E9A0002000000000000000B /* Herdall/Views/Components/Session/StepsAndSubagentsView.swift in Sources */,
+				5E9A0002000000000000000C /* Herdall/Views/Components/Session/RunwayAndMetricsView.swift in Sources */,
+				5E9A0002000000000000000D /* Herdall/Views/Components/Session/ActivityLogView.swift in Sources */,
+				5E9A0002000000000000000E /* Herdall/Views/Components/Sheets/ScreenshotAnnotatorSheet.swift in Sources */,
+				5E9A0002000000000000000F /* Herdall/Views/Components/Sheets/HostFleetSheet.swift in Sources */,
+				5E9A00020000000000000010 /* Herdall/Views/Components/Gate/SessionAllowRulesCard.swift in Sources */,
+				910FD210F8EEAD10DE4F430F /* Herdall/Views/MissionControlView.swift in Sources */,
+				93B26946BBA3DBD357C2282C /* Herdall/Views/SessionDetailView.swift in Sources */,
+				F1E2D3C4B5A6978877665544 /* Herdall/Views/FilePreviewSheet.swift in Sources */,
+				E16B78DD3F198C59698004E0 /* Herdall/Views/PairHostView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		375E412D18DCF35D5DF99EA0 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 727DBDB24B2D52A9FA395F90 /* HerdallWidgetExtension */;
+			targetProxy = D5F9AB6C0B0227CFCDC2ED94 /* PBXContainerItemProxy */;
+		};
+		5E7B000B0000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5E7B00070000000000000001 /* HerdallNotificationService */;
+			targetProxy = 5E7B000A0000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		03372947DDF84DB8BE8922DC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = HerdallWidgetExtension/HerdallWidgetExtension.entitlements;
+				CURRENT_PROJECT_VERSION = 16;
+				DEVELOPMENT_TEAM = 9B37XUQ9C9;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = HerdallWidgetExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.8.2;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.herdall.ios.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+			};
+			name = Debug;
+		};
+		0E56B0926F6D2FB89C1FE0E9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = HerdallWidgetExtension/HerdallWidgetExtension.entitlements;
+				CURRENT_PROJECT_VERSION = 16;
+				DEVELOPMENT_TEAM = 9B37XUQ9C9;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = HerdallWidgetExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.8.2;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.herdall.ios.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+			};
+			name = Release;
+		};
+		35381AA3F931501A9AACEC9C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		96ABB359130D5191651BB5B1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Herdall/Herdall.entitlements;
+				CURRENT_PROJECT_VERSION = 16;
+				DEVELOPMENT_TEAM = 9B37XUQ9C9;
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)",
+					"$(SRCROOT)/../shared/build/bin/iosArm64/releaseFramework",
+				);
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)",
+					"$(SRCROOT)/../shared/build/bin/iosSimulatorArm64/releaseFramework",
+				);
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Herdall/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.8.2;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					HerdallShared,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.herdall.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "HERDALL_MAIN_APP $(inherited)";
+			};
+			name = Release;
+		};
+		B24BEA38F20C369DF7DDD3E6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Herdall/Herdall.entitlements;
+				CURRENT_PROJECT_VERSION = 16;
+				DEVELOPMENT_TEAM = 9B37XUQ9C9;
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)",
+					"$(SRCROOT)/../shared/build/bin/iosArm64/debugFramework",
+				);
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)",
+					"$(SRCROOT)/../shared/build/bin/iosSimulatorArm64/debugFramework",
+				);
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Herdall/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.8.2;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					HerdallShared,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.herdall.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "HERDALL_MAIN_APP $(inherited)";
+			};
+			name = Debug;
+		};
+		C0B614E6E2F82A1AA4E4DB04 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		5E7B00090000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 16;
+				DEVELOPMENT_TEAM = 9B37XUQ9C9;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = HerdallNotificationService/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.8.2;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.herdall.ios.notification-service;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		5E7B00090000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 16;
+				DEVELOPMENT_TEAM = 9B37XUQ9C9;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = HerdallNotificationService/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.8.2;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.herdall.ios.notification-service;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		261E91E3578BEF9C32CBE91C /* Build configuration list for PBXNativeTarget "HerdallWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				03372947DDF84DB8BE8922DC /* Debug */,
+				0E56B0926F6D2FB89C1FE0E9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		30E4FB8D05C28D043E2F2651 /* Build configuration list for PBXNativeTarget "Herdall" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B24BEA38F20C369DF7DDD3E6 /* Debug */,
+				96ABB359130D5191651BB5B1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EDFE3D1495DF3651AA845CD1 /* Build configuration list for PBXProject "Herdall" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				35381AA3F931501A9AACEC9C /* Debug */,
+				C0B614E6E2F82A1AA4E4DB04 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		5E7B00080000000000000001 /* Build configuration list for PBXNativeTarget "HerdallNotificationService" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5E7B00090000000000000001 /* Debug */,
+				5E7B00090000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 782B8B9910A71105546242E4 /* Project object */;
+}

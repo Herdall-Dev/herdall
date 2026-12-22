@@ -1,0 +1,129 @@
+# Herdall
+
+**Passive Mission Control, Baton Pass Handoffs & Mobile Companion for Long-Running Coding Agents**
+
+Herdall observes your local coding agents passively on macOS and streams glanceable mission status to your **macOS Menu Bar**, **iPhone (with Dynamic Island Live Activities)**, and **Android (with Android 16 Promoted Ongoing Live Updates)** — directly over certificate-pinned **TLS 1.3 on Wi-Fi/Tailscale**, with automatic **zero-knowledge E2EE failover over 5G (`relay.herdall.dev`)**.
+
+- **9+ coding harnesses supported:** **Antigravity**, **Claude Code & Desktop**, **Codex CLI**, **Gemini CLI**, **Grok Build / Cursor**, **OpenCode**, **Windsurf**, **Cline**, and **ACP** harnesses — plus custom autonomous loops and webhooks.
+- **Baton Pass v2 & Dual-Rail Quota Runways:** Track live 5-hour burst, 7-day weekly quotas, and 7-day flight logs. Nearing a limit? Package persistent session goals, multi-turn prompt history, active plan paths, milestones, last outcome, and clean Git state into a secret-redacted handoff brief — or launch a backup CLI agent in opt-in Read-Only Plan Mode.
+- **Instrument UI across every screen:** Glanceable Hero Stage with tabular timers, 4-step phase strip (`Read · Edit · Build · Done`), Unified Live Mission Checklist (`plan_steps`), Dual-Anchor Outcome Cards (Markdown summary + closing question), OS-ancestor folded subagents, Cross-Agent Safety Radar (File Collision, Fix Loop, Tool Stall, Context Rot), and spatial inspect logs across macOS, iOS, and Android.
+- **Opt-In Safe Remote Control (OFF by default):** Per-device authorized **Permission Approval Gate** (unified Diff & Plan previews, Low/Medium/High Risk Classifier, 2-step High-Risk guard, 30-minute session rules, interactive Questions / MCP Elicitation, Deny & Steer with strictly on-device voice dictation, and safe lock-screen `On Mac`/`Mute` triage), **Agent Post-It** live steering & Safe Brake (`herdall mcp` / `herdall channel`), and **AirDrop-to-Agent Screenshot Markup** (red-pen annotator + voice captions over E2EE).
+- **Hardened File, Markdown, Diff & Offline HTML Previewer:** Inspect touched files, plans, diffs, and sandboxed offline HTML prototypes (JS off by default, strict CSP) directly from your phone with `O_NOFOLLOW`/`F_GETPATH` containment, TCC circuit breakers, and secret redaction.
+- **Zero-TCC macOS Power Ergonomics:** Native SwiftUI Menu Bar app (`Herdall.app`), 3-step onboarding wizard, **Deep Session Teleport** (`⌘⇧H` global hotkey to `tmux`, Kitty, WezTerm, Ghostty, Warp, VS Code, Cursor, Zed, and opt-in iTerm2/Terminal tabs), detachable **Floating Mini HUD**, **Smart Awake Guard**, and While You Were Away catch-up digests.
+- **Zero-knowledge privacy:** Strictly passive hooks (<50ms fail-open, zero prompt mutation), no user accounts, zero analytics, 1-RTT P-256 ECDH + AES-256-GCM relay encryption, E2EE Android FCM push, strictly on-device voice dictation (fail-closed, zero cloud audio), and optional iOS Lock-Screen Privacy Mode. See [PRIVACY.md](PRIVACY.md).
+
+---
+
+## Architecture
+
+| Component | Path | Stack |
+|---|---|---|
+| **Local Collector, TLS Bridge & E2EE Relay Client** | `src/` | Rust (`axum`, `rustls` TLS 1.3, `ring` P-256 ECDH / AES-256-GCM, `rusqlite` WAL v4, UDS, Bonjour `_herdall._tcp`, A2UI v1.0 SSE & WS, dual APNs/FCM push engine) |
+| **Zero-Knowledge E2EE & Push Relay** | `relay/` | Cloudflare Worker + SQLite Durable Objects (`RelayRoom` Hibernation WS + global `PushAuthCache`, typed APNs/Live Activity & E2EE FCM pass-through, zero runtime npm deps) |
+| **macOS Menu Bar App** | `mac/HerdallMac/` | Native SwiftUI (`MenuBarExtra`, Instrument HUD, Onboarding Wizard, 4-tab Settings with Remote E2EE Relay controls, lock-race-safe `DaemonLifecycleCoordinator`, embedded `Contents/Helpers/herdall`) |
+| **Shared Mobile Core** | `mobile/shared/` | Kotlin Multiplatform (`A2uiStore`, `HerdallController`, cross-platform P-256/AES-GCM crypto, 2.5s parallel LAN probe → E2EE Relay failover, probe-before-switch LAN upgrade, 15d push capability cache, Demo Mode) |
+| **iOS Companion** | `mobile/iosApp/` | SwiftUI + CryptoKit + AVFoundation QR + Bonjour + Dynamic Island Live Activity (`HerdallWidgetExtension`) + Rich Push Agent Badges (`HerdallNotificationService`) |
+| **Android Companion** | `mobile/androidApp/` | Jetpack Compose + CameraX/ML Kit QR + NSD + E2EE `HerdallMessagingService` + FCM Standby + Android 16 Promoted Ongoing Live Updates + R8/AAB release config |
+| **Public Web & Store Compliance Site** | `site/` | Lightweight zero-dependency static site for `herdall.dev` (`/`, `/privacy`, `/support`, Cloudflare Pages `_headers`) |
+
+---
+
+## Quick Start
+
+### Option 1: macOS App (Recommended — Zero Terminal)
+1. Download `Herdall-<version>.dmg` from GitHub Releases and drag **Herdall.app** to `/Applications`.
+2. Launch **Herdall** — the 3-step Setup Wizard detects installed coding agents, installs passive hooks with automatic backups (`~/.herdall/backups`), enables local TLS 1.3 + Remote E2EE Relay, and shows a single-use QR code.
+3. Open **Herdall** on iOS or Android (or tap **Preview Demo** offline first), scan the QR code, and monitor your agents on Wi-Fi or 5G.
+
+### Option 2: Homebrew Cask
+```bash
+brew install --cask herdall-dev/tap/herdall
+```
+
+### Option 3: CLI Setup
+```bash
+cargo build --release
+./target/release/herdall setup --pair
+```
+
+Useful CLI commands:
+```bash
+herdall doctor               # Full health check (UDS, HTTP, TLS bridge, E2EE Relay, hooks, LaunchAgent)
+herdall status               # Compact terminal snapshot of active agent sessions and runways
+herdall watch                # Live streaming TUI watch of active runs
+herdall pair                 # Print fresh single-use pairing QR & URI (LAN + 5G E2EE Relay)
+herdall handoff --copy       # Generate secret-redacted Baton Pass v2 brief for backup agents
+herdall mcp                  # Expose Herdall MCP tools (notes, fleet status, review pings)
+herdall channel              # Claude Code Channels bridge for live Agent Post-It steering
+herdall service status       # Inspect or manage the background LaunchAgent service
+herdall hooks status         # Inspect or sync passive coding-agent hooks
+herdall relay status         # Inspect Remote E2EE Relay connection, room ID, and privacy mode
+herdall relay enable         # Enable off-network E2EE Relay
+herdall relay privacy on     # Enable iOS Lock-Screen Privacy Mode (generic alert text)
+herdall relay rotate         # Rotate relay room secret & invalidate all prior remote credentials
+herdall devices list         # List paired mobile devices
+herdall devices revoke <id>  # Revoke a device immediately (local + signed relay kick proof)
+```
+
+---
+
+## Security Model
+
+- **Strictly passive hooks:** Emitters fail open under 50ms, strip source code bodies and secrets, and never block your coding agent.
+- **Loopback-only admin APIs:** `/v1/admin/*` routes (`setup-status`, `hooks/sync`, `bridge/config`, `relay`, `pair/status`) bind exclusively to `127.0.0.1` and are never exposed on the LAN/TLS listener or relay.
+- **Direct pinned TLS 1.3 on LAN/Tailscale:** Owner-only (`0600`) ECDSA P-256 cert pinned by SHA-256 fingerprint in the QR code.
+- **Zero-knowledge E2EE over 5G (`relay.herdall.dev`):** Forward-secret 1-RTT P-256 ECDH + AES-256-GCM session framing with counter-nonce replay protection, verified bit-for-bit across TypeScript, Rust `ring`, Android `javax.crypto`, and Apple `CryptoKit`.
+- **Signed offline revocation:** Revoking a lost device publishes an HMAC revocation proof to `RelayRoom` so the device stays locked out even while your Mac is asleep.
+
+---
+
+## Building & Testing from Source
+
+### Prerequisites
+- Rust stable toolchain (`cargo`)
+- macOS 14+ & Xcode 16+ (for `Herdall.app` and iOS)
+- JDK 17 (`JAVA_HOME=/opt/homebrew/opt/openjdk@17`) & Android SDK 36 (for Android)
+- Node.js 22+ (for Cloudflare Worker `relay/` tests & deploy)
+
+### Run All Verification Suites
+```bash
+# Rust daemon & relay integration tests
+cargo test
+
+# Cloudflare Worker unit tests & TypeScript typecheck
+npm --prefix relay test && npm --prefix relay run typecheck
+
+# macOS HerdallMacCore Swift tests (A2UI, DaemonLifecycle, CryptoKit vectors)
+swift test --package-path mac/HerdallMac
+
+# KMP shared tests, Android lint, and R8 minified release build
+./mobile/gradlew -p mobile :shared:testDebugUnitTest :androidApp:lintDebug :androidApp:assembleRelease
+
+# iOS Simulator build (Herdall + HerdallWidgetExtension)
+xcodebuild -project mobile/iosApp/Herdall.xcodeproj -scheme Herdall \
+  -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+```
+
+### Packaging & Store Distribution
+See [docs/RELEASE.md](docs/RELEASE.md) for the complete end-to-end production release runbook covering:
+- Deploying `relay.herdall.dev` (Cloudflare Worker + Durable Objects + Wrangler secrets)
+- Deploying `herdall.dev` (`/`, `/privacy`, `/support` on Cloudflare Pages from `site/`)
+- Building & notarizing the Apple Silicon (`aarch64-apple-darwin`, `UNIVERSAL=0`) macOS DMG + Homebrew Cask
+- Archiving & submitting iOS (`Herdall`, `HerdallWidgetExtension`, `HerdallNotificationService`) to TestFlight / App Store Connect
+- Signing & publishing the Android R8 Play Store AAB with Firebase E2EE FCM
+
+---
+
+## Releases
+
+Releases are tested, built and signed on the maintainer's machine; the steps are in [AGENTS.md](AGENTS.md) section 6. [`.github/workflows/release.yml`](.github/workflows/release.yml) runs the same checks and builds on GitHub, but only when started by hand.
+
+Optional repository secrets for signed/notarized CI releases:
+- **macOS:** `APPLE_CERT_BASE64`, `APPLE_CERT_PASSWORD`, `APPLE_DEVELOPER_ID`, `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_SPECIFIC_PASSWORD`
+- **Android:** `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `GOOGLE_SERVICES_JSON_BASE64`
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE).

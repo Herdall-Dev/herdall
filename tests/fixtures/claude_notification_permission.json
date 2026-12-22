@@ -1,0 +1,7 @@
+{
+  "cwd": "/Users/dev/herdall",
+  "hook_event_name": "Notification",
+  "notification_type": "permission_prompt",
+  "session_id": "78819cbf-58cf-4acb-abde-abd46212ec63",
+  "message": "Claude needs your permission to use Bash"
+}

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#0E1218"/>
+      <stop offset="100%" stop-color="#07090D"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="52%" cy="49%" r="46%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ulTop" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#94A3B8"/>
+      <stop offset="100%" stop-color="#64748B"/>
+    </linearGradient>
+    <linearGradient id="ulBot" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#475569"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+    <linearGradient id="lrLeft" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="100%" stop-color="#475569"/>
+    </linearGradient>
+    <linearGradient id="lrRight" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="leadUp" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#6EE7B7"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <linearGradient id="leadLo" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <clipPath id="clipUL">
+      <path d="M13.26,22.28 Q12.13,21.75 13.29,21.28 L35.91,12.19 Q37.07,11.72 36.20,12.62 L28.72,20.39 Q27.85,21.29 26.91,22.10 L22.92,25.54 Q21.98,26.36 20.85,25.83 Z"/>
+    </clipPath>
+    <clipPath id="clipLR">
+      <path d="M41.72,50.74 Q42.25,51.87 42.72,50.71 L51.81,28.09 Q52.28,26.93 51.38,27.80 L43.61,35.28 Q42.71,36.15 41.90,37.09 L38.46,41.08 Q37.64,42.02 38.17,43.15 Z"/>
+    </clipPath>
+    <clipPath id="clipLead">
+      <path d="M16.19,32.16 Q14.95,32.00 16.07,31.45 L47.35,16.08 Q48.47,15.53 47.92,16.65 L32.55,47.93 Q32.00,49.05 31.84,47.81 L30.20,35.20 Q30.04,33.96 28.80,33.80 Z"/>
+    </clipPath>
+  </defs>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="14" fill="url(#bg)" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2"/>
+  <rect x="2" y="2" width="60" height="60" rx="13.5" fill="url(#glow)"/>
+  <g clip-path="url(#clipUL)">
+    <path d="M8.38,23.36 L40.06,9.54 L27.85,21.29 Z" fill="url(#ulTop)"/>
+    <path d="M8.38,23.36 L27.85,21.29 L25.66,29.12 L8.38,29.12 Z" fill="url(#ulBot)"/>
+  </g>
+  <g clip-path="url(#clipLR)">
+    <path d="M40.64,55.62 L54.46,23.94 L42.71,36.15 L34.88,42.94 Z" fill="url(#lrLeft)"/>
+    <path d="M40.64,55.62 L42.71,36.15 L54.46,23.94 L54.46,55.62 Z" fill="url(#lrRight)"/>
+  </g>
+  <g clip-path="url(#clipLead)">
+    <path d="M2.62,3.78 L57.34,6.66 L14.14,49.86 L2.62,49.86 Z" fill="url(#leadUp)"/>
+    <path d="M57.34,6.66 L60.22,3.78 L60.22,61.38 L14.14,49.86 Z" fill="url(#leadLo)"/>
+  </g>
+</svg>

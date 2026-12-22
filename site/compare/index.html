@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#07090e" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6f8fb" media="(prefers-color-scheme: light)">
+  <meta name="apple-itunes-app" content="app-id=6845359298">
+  <title>Herdall vs Agentfy, ClaudeWatch, Claude Remote Control &amp; Alternatives | Comparison</title>
+  <meta name="description" content="Factual comparison of Herdall v0.8.1 vs Claude Code Remote Control (/remote-control), Agentfy, ClaudeWatch (claude-island), AI Watchman / CC Monitor, agentproto, Mac notch apps, DIY ntfy/Telegram hooks, and tmux + SSH.">
+  <link rel="canonical" href="https://herdall.dev/compare">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Herdall">
+  <meta property="og:title" content="Herdall vs Agentfy, ClaudeWatch, Claude Remote Control &amp; Alternatives | Comparison">
+  <meta property="og:description" content="Factual comparison of Herdall v0.8.1 vs Claude Code Remote Control (/remote-control), Agentfy, ClaudeWatch (claude-island), AI Watchman / CC Monitor, agentproto, Mac notch apps, DIY ntfy/Telegram hooks, and tmux + SSH.">
+  <meta property="og:url" content="https://herdall.dev/compare">
+  <meta property="og:image" content="https://herdall.dev/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Herdall vs Agentfy, ClaudeWatch, Claude Remote Control &amp; Alternatives | Comparison">
+  <meta name="twitter:description" content="Factual comparison of Herdall v0.8.1 vs Claude Code Remote Control (/remote-control), Agentfy, ClaudeWatch (claude-island), AI Watchman / CC Monitor, agentproto, Mac notch apps, DIY ntfy/Telegram hooks, and tmux + SSH.">
+  <meta name="twitter:image" content="https://herdall.dev/og-image.png">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" as="style" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Home",
+            "item": "https://herdall.dev/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Compare",
+            "item": "https://herdall.dev/compare"
+          }
+        ]
+      },
+      {
+        "@type": "TechArticle",
+        "@id": "https://herdall.dev/compare#article",
+        "headline": "Herdall vs Coding Agent Monitoring Alternatives",
+        "name": "Herdall vs Agentfy, ClaudeWatch, Claude Remote Control & Alternatives | Comparison",
+        "description": "Factual comparison of Herdall v0.8.1 vs Claude Code Remote Control (/remote-control), Agentfy, ClaudeWatch (claude-island), AI Watchman / CC Monitor, agentproto, Mac notch apps, DIY ntfy/Telegram hooks, and tmux + SSH.",
+        "url": "https://herdall.dev/compare",
+        "datePublished": "2026-12-18",
+        "dateModified": "2026-12-22",
+        "author": {
+          "@id": "https://herdall.dev/#organization"
+        },
+        "publisher": {
+          "@id": "https://herdall.dev/#organization"
+        },
+        "about": {
+          "@id": "https://herdall.dev/#software"
+        },
+        "isPartOf": {
+          "@id": "https://herdall.dev/#website"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Can I use Herdall alongside Claude Code Remote Control?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Herdall is strictly passive by default (<50ms fail-open hooks), so you can run it alongside Anthropic’s native tools for multi-agent runways, Baton Pass handoffs, Dynamic Island Live Activities, and Safety Radar without conflicts."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Why does Herdall use direct LAN TLS 1.3 first instead of always going through a relay?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "When your phone and Mac share Wi-Fi or a Tailscale tailnet, direct certificate-pinned TLS 1.3 delivers instant sub-second updates with zero external server hops. Herdall only fails over to the zero-knowledge 5G E2EE relay if LAN probes do not respond within 2.5 seconds."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does Herdall compare to Agentfy, ClaudeWatch, and AI Watchman?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "ClaudeWatch (claude-island) is a lightweight open-source GitHub Gist poller for Claude Code on iOS Dynamic Island; Agentfy focuses on mobile alerts and Live Activities for CLI agents; AI Watchman and CC Monitor focus on macOS-to-iOS session status. Herdall unifies 9+ harnesses (including Antigravity, Gemini CLI, Cursor, OpenCode, Windsurf, and Cline), ships both iOS (Dynamic Island + Home Widgets) and Android (Android 16 Promoted Live Updates), adds zero-knowledge 1-RTT P-256 ECDH + AES-256-GCM E2EE with zero accounts, supports headless Linux/VPS hosts with zero open ports, and includes opt-in renewable approvals and 1-tap Baton Pass v2 handoffs."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does Herdall Baton Pass v2 compare to manual HANDOFF.md files or agentproto?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Manual HANDOFF.md notes work well when you catch a limit early, and CLI scripts like agentproto help automate transcript handoffs from the terminal. Herdall Baton Pass v2 continuously captures your locked initial_goal, up to 4 substantive prompts, active plan path, live plan_steps checklist, Turn N-1 outcome (preserved even on sudden HTTP 429), Safety Radar diagnostics, and secret-redacted Git state — letting you copy a brief or launch Codex CLI or Gemini CLI in Read-Only Plan Mode in one tap from your Menu Bar, phone, or CLI."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <svg class="svg-defs" aria-hidden="true" focusable="false">
+    <symbol id="icon-copy" viewBox="0 0 24 24">
+      <rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24">
+      <path d="M20 6L9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-arrow" viewBox="0 0 24 24">
+      <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand">
+        <img src="/favicon.svg" alt="" width="28" height="28">
+        <span>Herdall</span>
+      </a>
+      <nav class="primary-nav" aria-label="Primary">
+        <ul>
+          <li><a href="/#capabilities">Features</a></li>
+          <li><a href="/agents">Agents</a></li>
+          <li><a href="/compare" aria-current="page">Compare</a></li>
+          <li><a href="/guides">Guides</a></li>
+          <li><a href="/support">Support</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="scroll-progress" aria-hidden="true"></div>
+  </header>
+
+  <main class="section">
+    <article class="container prose">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <ol>
+          <li><a href="/">Home</a></li>
+          <li aria-current="page">Compare</li>
+        </ol>
+      </nav>
+
+      <p class="eyebrow">Honest Technical Comparison · 2026</p>
+      <h1 id="main-content" tabindex="-1">Herdall vs Coding Agent Monitoring Alternatives</h1>
+      <p class="meta-note">Updated December 22, 2026 · Comparing Herdall v0.8.1 across multi-agent support, mobile E2EE, Baton Pass handoffs, and Linux VPS coverage</p>
+      <p class="hero-lead"><strong>Direct answer:</strong> Use Anthropic’s <code>/remote-control</code> if you only ever run Claude Code and are comfortable routing sessions through Anthropic’s cloud. Use <strong>Herdall</strong> if you run multiple coding agents (Claude Code, Codex CLI, Antigravity, Gemini CLI, Cursor, OpenCode, Windsurf, Cline), want zero-knowledge E2EE with zero accounts, need native iPhone Dynamic Island, Home Widgets &amp; Android 16 Live Updates, monitor headless Linux VPS hosts, or want 1-tap Baton Pass quota handoffs.</p>
+
+      
+      <h2>Side-by-Side Feature Matrix</h2>
+      <div class="table-wrap mb-lg">
+        <table>
+          <caption>Comparison of coding agent monitoring and remote approval tools (December 2026)</caption>
+          <thead>
+            <tr>
+              <th scope="col">Capability</th>
+              <th scope="col">Herdall (v0.8.1)</th>
+              <th scope="col">Claude <code>/remote-control</code></th>
+              <th scope="col">Mac Notch Apps (Claude Island / Vibe Island)</th>
+              <th scope="col">DIY <code>ntfy.sh</code> / Telegram Hooks</th>
+              <th scope="col"><code>tmux</code> + SSH / Tailscale</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Multi-Agent Support</strong></td>
+              <td><span class="badge-yes">9+ harnesses</span><br>Claude, Codex, Antigravity, Gemini, Cursor, OpenCode, Windsurf, Cline, ACP</td>
+              <td><span class="badge-no">Claude only</span></td>
+              <td><span class="badge-partial">1–2 agents</span></td>
+              <td><span class="badge-partial">Manual per script</span></td>
+              <td><span class="badge-yes">Any CLI</span> (raw text only)</td>
+            </tr>
+            <tr>
+              <td><strong>iPhone Dynamic Island &amp; Android 16 Live Updates</strong></td>
+              <td><span class="badge-yes">Native iOS + Android</span><br>Live Activities + Home Widgets</td>
+              <td><span class="badge-partial">Claude app push</span></td>
+              <td><span class="badge-no">macOS desktop only</span></td>
+              <td><span class="badge-no">Basic chat alerts</span></td>
+              <td><span class="badge-no">None</span></td>
+            </tr>
+            <tr>
+              <td><strong>Zero-Knowledge E2EE &amp; 0 Accounts</strong></td>
+              <td><span class="badge-yes">P-256 ECDH + AES-256-GCM</span><br>0 accounts, LAN TLS 1.3 first</td>
+              <td><span class="badge-no">Anthropic account &amp; cloud</span></td>
+              <td><span class="badge-yes">Local Mac only</span></td>
+              <td><span class="badge-no">Plaintext to 3rd-party broker</span></td>
+              <td><span class="badge-yes">SSH encrypted</span></td>
+            </tr>
+            <tr>
+              <td><strong>5h / 7d Quota Handoff (Baton Pass)</strong></td>
+              <td><span class="badge-yes">1-Tap Baton Pass v2</span><br>Redacted brief + Plan Mode launch</td>
+              <td><span class="badge-no">None</span></td>
+              <td><span class="badge-no">Display only</span></td>
+              <td><span class="badge-no">None</span></td>
+              <td><span class="badge-no">Manual copy-paste</span></td>
+            </tr>
+            <tr>
+              <td><strong>Opt-In Remote Tool Approvals</strong></td>
+              <td><span class="badge-yes">Renewable up to 9m</span><br>Claude &amp; Codex leases, OpenCode cancel, diff guard</td>
+              <td><span class="badge-yes">Native approve/deny</span></td>
+              <td><span class="badge-partial">Mac desk only</span></td>
+              <td><span class="badge-partial">Basic buttons, no diff guard</span></td>
+              <td><span class="badge-partial">Typing in phone terminal</span></td>
+            </tr>
+            <tr>
+              <td><strong>Headless Linux / VPS Fleet</strong></td>
+              <td><span class="badge-yes">Zero open inbound ports</span><br><code>systemd --user</code> + E2EE Relay</td>
+              <td><span class="badge-partial">Per-session CLI flag</span></td>
+              <td><span class="badge-no">macOS only</span></td>
+              <td><span class="badge-yes">Outbound curl</span></td>
+              <td><span class="badge-partial">Needs SSH / VPN</span></td>
+            </tr>
+            <tr>
+              <td><strong>Self-Hostable &amp; Open Source</strong></td>
+              <td><span class="badge-yes">MIT + Open Cloudflare Relay</span></td>
+              <td><span class="badge-no">Proprietary</span></td>
+              <td><span class="badge-partial">Varies</span></td>
+              <td><span class="badge-yes">DIY scripts</span></td>
+              <td><span class="badge-yes">Open source</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Herdall vs Mobile Companion &amp; Handoff Tools</h2>
+      <p>Developers searching for iPhone Dynamic Island coding-agent monitors or automated Claude-to-Codex handoffs often encounter several focused tools. Here is a factual comparison of how each approach differs:</p>
+      <div class="table-wrap mb-lg">
+        <table>
+          <caption>Comparison against mobile companion utilities and session handoff tools (December 2026)</caption>
+          <thead>
+            <tr>
+              <th scope="col">Capability</th>
+              <th scope="col">Herdall (v0.8.1)</th>
+              <th scope="col">Agentfy</th>
+              <th scope="col">ClaudeWatch (<code>claude-island</code>)</th>
+              <th scope="col">AI Watchman / CC Monitor</th>
+              <th scope="col"><code>agentproto</code> / DIY Scripts</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Multi-Agent Scope</strong></td>
+              <td><span class="badge-yes">9+ harnesses</span><br>Claude, Codex, Antigravity, Gemini, Cursor, OpenCode, Windsurf, Cline, ACP</td>
+              <td><span class="badge-partial">Focused CLI agents</span></td>
+              <td><span class="badge-no">Claude Code focused</span></td>
+              <td><span class="badge-partial">Claude / Codex focused</span></td>
+              <td><span class="badge-partial">Protocol / script dependent</span></td>
+            </tr>
+            <tr>
+              <td><strong>Transport &amp; Privacy</strong></td>
+              <td><span class="badge-yes">Direct LAN TLS 1.3 + 5G E2EE</span><br>1-RTT P-256 ECDH / AES-256-GCM, 0 accounts</td>
+              <td><span class="badge-partial">Hosted notification bridge</span></td>
+              <td><span class="badge-partial">GitHub Gist polling</span><br>via local launchd</td>
+              <td><span class="badge-partial">App / helper sync</span></td>
+              <td><span class="badge-yes">Local CLI only</span></td>
+            </tr>
+            <tr>
+              <td><strong>Mobile Platforms</strong></td>
+              <td><span class="badge-yes">iOS + Android</span><br>Dynamic Island, Home Widgets, Android 16 Live Updates, EN/TR UI</td>
+              <td><span class="badge-partial">Mobile alerts / iOS Live Activities</span></td>
+              <td><span class="badge-no">iOS Dynamic Island only</span></td>
+              <td><span class="badge-no">iOS focused</span></td>
+              <td><span class="badge-no">CLI only</span></td>
+            </tr>
+            <tr>
+              <td><strong>Remote Approvals &amp; Reply</strong></td>
+              <td><span class="badge-yes">Opt-in renewable leases</span><br>Claude &amp; Codex, OpenCode cancel, Decision Inbox swipe-to-defer, zero-TCC idle CLI reply</td>
+              <td><span class="badge-partial">Attention / prompt alerts</span></td>
+              <td><span class="badge-no">Display / burn-rate ring</span></td>
+              <td><span class="badge-no">Monitoring / stats focus</span></td>
+              <td><span class="badge-no">None</span></td>
+            </tr>
+            <tr>
+              <td><strong>Quota Handoff</strong></td>
+              <td><span class="badge-yes">Baton Pass v2</span><br>Redacted brief + Read-Only Plan Mode launch</td>
+              <td><span class="badge-no">Not core focus</span></td>
+              <td><span class="badge-no">Display only</span></td>
+              <td><span class="badge-no">Not core focus</span></td>
+              <td><span class="badge-yes">CLI handoff / manual</span></td>
+            </tr>
+            <tr>
+              <td><strong>Headless Linux / VPS</strong></td>
+              <td><span class="badge-yes">Zero open inbound ports</span><br><code>systemd --user</code> + E2EE Relay</td>
+              <td><span class="badge-partial">Varies by hook setup</span></td>
+              <td><span class="badge-no">macOS launchd focused</span></td>
+              <td><span class="badge-no">Mac helper focused</span></td>
+              <td><span class="badge-yes">Runs on Linux CLI</span></td>
+            </tr>
+            <tr>
+              <td><strong>Open Source / Self-Hostable</strong></td>
+              <td><span class="badge-yes">MIT + Open Cloudflare Relay</span></td>
+              <td><span class="badge-no">Commercial app</span></td>
+              <td><span class="badge-yes">Open source (GitHub)</span></td>
+              <td><span class="badge-no">App Store app</span></td>
+              <td><span class="badge-yes">Open source / DIY</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>When Should You Choose Each Option?</h2>
+      <div class="card-grid-2 mb-lg">
+        <article class="card">
+          <span class="card-kicker">Best for Multi-Agent &amp; Privacy</span>
+          <h3>Choose Herdall when…</h3>
+          <p>You juggle Claude Code, Codex CLI, Antigravity, Gemini CLI, or Cursor across a MacBook and Linux VPS, want glanceable lock-screen Live Activities and Home Widgets without babysitting terminals, refuse to send source telemetry through a cloud SaaS account, and want instant Baton Pass handoffs whenever a 5-hour cap approaches.</p>
+        </article>
+        <article class="card">
+          <span class="card-kicker sky">Best for Single-Vendor Simplicity</span>
+          <h3>Choose Claude <code>/remote-control</code> when…</h3>
+          <p>You exclusively use Claude Code inside Anthropic’s ecosystem, already live inside the official Claude mobile app, and don’t need cross-agent quota handoffs, Dynamic Island Live Activities, or zero-knowledge LAN/self-hosted transport.</p>
+        </article>
+        <article class="card">
+          <span class="card-kicker amber">Desktop-Only Companion</span>
+          <h3>Mac Notch Utilities vs Herdall</h3>
+          <p>Notch apps like Claude Island or Vibe Island only help while you’re sitting in front of your MacBook. Herdall gives you a native macOS Menu Bar HUD + detachable Floating Mini HUD + <code>⌘⇧H</code> Deep Session Teleport <em>and</em> continues streaming seamlessly to your iPhone or Android over 5G when you grab coffee.</p>
+        </article>
+        <article class="card">
+          <span class="card-kicker">Zero-Maintenance Security</span>
+          <h3>DIY <code>ntfy.sh</code> / Telegram vs Herdall</h3>
+          <p>Piping Claude hooks to Telegram or ntfy leaks raw file paths, repo names, and commands in plaintext through third-party messaging servers. Herdall strips secrets locally, uses direct LAN TLS 1.3 at home, and encrypts off-network streams and Android FCM pushes end-to-end with AES-256-GCM.</p>
+        </article>
+      </div>
+    
+      <section class="accordion" aria-labelledby="page-faq-heading">
+        <h2 id="page-faq-heading">Frequently Asked Questions</h2>
+        <details>
+          <summary>Can I use Herdall alongside Claude Code Remote Control?</summary>
+          <div class="faq-body">
+            <p>Yes. Herdall is strictly passive by default (&lt;50ms fail-open hooks), so you can run it alongside Anthropic’s native tools for multi-agent runways, Baton Pass handoffs, Dynamic Island Live Activities, and Safety Radar without conflicts.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Why does Herdall use direct LAN TLS 1.3 first instead of always going through a relay?</summary>
+          <div class="faq-body">
+            <p>When your phone and Mac share Wi-Fi or a Tailscale tailnet, direct certificate-pinned TLS 1.3 delivers instant sub-second updates with zero external server hops. Herdall only fails over to the zero-knowledge 5G E2EE relay if LAN probes do not respond within 2.5 seconds.</p>
+          </div>
+        </details>
+        <details>
+          <summary>How does Herdall compare to Agentfy, ClaudeWatch, and AI Watchman?</summary>
+          <div class="faq-body">
+            <p>ClaudeWatch (claude-island) is a lightweight open-source GitHub Gist poller for Claude Code on iOS Dynamic Island; Agentfy focuses on mobile alerts and Live Activities for CLI agents; AI Watchman and CC Monitor focus on macOS-to-iOS session status. Herdall unifies 9+ harnesses (including Antigravity, Gemini CLI, Cursor, OpenCode, Windsurf, and Cline), ships both iOS (Dynamic Island + Home Widgets) and Android (Android 16 Promoted Live Updates), adds zero-knowledge 1-RTT P-256 ECDH + AES-256-GCM E2EE with zero accounts, supports headless Linux/VPS hosts with zero open ports, and includes opt-in renewable approvals and 1-tap Baton Pass v2 handoffs.</p>
+          </div>
+        </details>
+        <details>
+          <summary>How does Herdall Baton Pass v2 compare to manual HANDOFF.md files or agentproto?</summary>
+          <div class="faq-body">
+            <p>Manual HANDOFF.md notes work well when you catch a limit early, and CLI scripts like agentproto help automate transcript handoffs from the terminal. Herdall Baton Pass v2 continuously captures your locked initial_goal, up to 4 substantive prompts, active plan path, live plan_steps checklist, Turn N-1 outcome (preserved even on sudden HTTP 429), Safety Radar diagnostics, and secret-redacted Git state — letting you copy a brief or launch Codex CLI or Gemini CLI in Read-Only Plan Mode in one tap from your Menu Bar, phone, or CLI.</p>
+          </div>
+        </details>
+      </section>
+      <section aria-labelledby="related-heading" class="mt-md">
+        <h2 id="related-heading">Related guides</h2>
+        <ul class="related-links">
+          <li><a href="/guides">All Step-by-Step Guides</a></li>
+          <li><a href="/guides/claude-code-5-hour-limit-handoff">5-Hour Limit Handoff Guide</a></li>
+          <li><a href="/guides/monitor-claude-code-iphone-dynamic-island">iPhone Dynamic Island Guide</a></li>
+          <li><a href="/features/baton-pass">Baton Pass v2 Quota Handoff</a></li>
+          <li><a href="/agents/claude-code">Claude Code Guide</a></li>
+          <li><a href="/security">Zero-Knowledge E2EE Architecture</a></li>
+        </ul>
+      </section>
+      <section class="cta-band" aria-labelledby="cta-band-heading">
+        <h2 id="cta-band-heading">Start monitoring in 60 seconds</h2>
+        <p>Install on Apple Silicon macOS 14+ or headless Linux / VPS, enable passive fail-open hooks, and pair iPhone or Android by QR &mdash; zero accounts, zero cloud database.</p>
+        <div class="actions">
+          <a href="https://github.com/Herdall-Dev/herdall-releases/releases/latest" class="btn primary btn-icon-end">
+            <span>Download for macOS</span>
+            <svg width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-arrow"></use></svg>
+          </a>
+          <a href="https://apps.apple.com/us/app/herdall/id6845359298" target="_blank" rel="noopener noreferrer" class="btn">iOS App Store</a>
+          <a href="/docs/linux-vps" class="btn">Linux / VPS Guide</a>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Herdall &mdash; Mission control for coding agents.</span>
+      <nav aria-label="Footer">
+        <ul class="footer-links">
+          <li><a href="/">Overview</a></li>
+          <li><a href="/agents">Agents</a></li>
+          <li><a href="/compare">Compare</a></li>
+          <li><a href="/guides">Guides</a></li>
+          <li><a href="/security">Security</a></li>
+          <li><a href="/changelog">Changelog</a></li>
+          <li><a href="/privacy">Privacy</a></li>
+          <li><a href="/support">Support</a></li>
+          <li><a href="https://github.com/Herdall-Dev/herdall-releases">GitHub</a></li>
+          <li><a href="/llms.txt">llms.txt</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

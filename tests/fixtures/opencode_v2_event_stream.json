@@ -1,0 +1,376 @@
+{
+  "_comment": "OpenCode 2.6.6 V2 plugin event envelopes {id,type,data}. Live data from spike 0.6 (runs/v2-C3live) except session.created, execution.failed/interrupted, form.* and shell.created, which follow packages/schema/src (session-event.ts, session-error.ts, form.ts).",
+  "location": {
+    "directory": "/Users/me/work/demo",
+    "project": {
+      "id": "prj_spike",
+      "directory": "/Users/me/work/demo",
+      "canonical": "/Users/me/work/demo"
+    }
+  },
+  "events": [
+    {
+      "id": "evt_0001",
+      "type": "session.created",
+      "data": {
+        "sessionID": "ses_d6cc0b9f3fferAok2s3C9DHTLV",
+        "projectID": "prj_spike",
+        "location": {
+          "directory": "/Users/me/work/demo"
+        },
+        "parentID": "ses_d6cc10dcbffeucxZTTEH82bSO2",
+        "slug": "review-the-diff",
+        "title": "Review the diff (@reviewer subagent)",
+        "agent": "reviewer",
+        "version": "2.6.6"
+      }
+    },
+    {
+      "id": "evt_0002",
+      "type": "session.inbox.enqueued",
+      "data": {
+        "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2",
+        "inboxID": "msg_2933f0284001omuzEgYGo5svTo",
+        "item": {
+          "type": "user",
+          "payload": {
+            "text": "run the marker command"
+          },
+          "delivery": "steer"
+        }
+      }
+    },
+    {
+      "id": "evt_0003",
+      "type": "session.execution.started",
+      "data": {
+        "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2"
+      }
+    },
+    {
+      "id": "evt_0004",
+      "type": "session.usage.updated",
+      "data": {
+        "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2",
+        "cost": 0,
+        "tokens": {
+          "input": 11,
+          "output": 3,
+          "reasoning": 0,
+          "cache": {
+            "read": 0,
+            "write": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "evt_0005",
+      "type": "session.renamed",
+      "data": {
+        "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2",
+        "title": "Fake title"
+      }
+    },
+    {
+      "id": "evt_0006",
+      "type": "session.tool.called",
+      "data": {
+        "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2",
+        "assistantMessageID": "msg_2933f029c001a0rWuFQQeBRFFa",
+        "id": "call_fake_1",
+        "input": {
+          "command": "echo herdall-spike",
+          "description": "Print a marker"
+        },
+        "executed": false
+      }
+    },
+    {
+      "id": "evt_0007",
+      "type": "session.step.started",
+      "data": {
+        "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2",
+        "assistantMessageID": "msg_2933f029c001a0rWuFQQeBRFFa",
+        "agent": "build",
+        "model": {
+          "id": "fake-model",
+          "providerID": "fake"
+        },
+        "started": 1797766709919
+      }
+    },
+    {
+      "id": "evt_0008",
+      "type": "session.tool.input.ended",
+      "data": {
+        "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2",
+        "assistantMessageID": "msg_2933f029c001a0rWuFQQeBRFFa",
+        "id": "call_fake_1",
+        "text": "{\"command\":\"echo herdall-spike\",\"description\":\"Print a marker\"}"
+      }
+    },
+    {
+      "id": "evt_0009",
+      "type": "permission.asked",
+      "data": {
+        "id": "per_2933f02c8001hvlwl66jGom7Tq",
+        "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2",
+        "action": "shell",
+        "resources": [
+          "echo herdall-spike"
+        ],
+        "save": [
+          "echo *"
+        ],
+        "source": {
+          "type": "tool",
+          "messageID": "msg_2933f029c001a0rWuFQQeBRFFa",
+          "id": "call_fake_1"
+        }
+      }
+    },
+    {
+      "id": "evt_0010",
+      "type": "permission.replied",
+      "data": {
+        "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2",
+        "requestID": "per_2933f02c8001hvlwl66jGom7Tq",
+        "reply": "once"
+      }
+    },
+    {
+      "id": "evt_0011",
+      "type": "session.tool.success",
+      "data": {
+        "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2",
+        "assistantMessageID": "msg_2933f029c001a0rWuFQQeBRFFa",
+        "id": "call_fake_1",
+        "content": [
+          {
+            "type": "text",
+            "text": "herdall-spike\n"
+          }
+        ],
+        "metadata": {
+          "status": "completed",
+          "truncated": false,
+          "exit": 0
+        },
+        "executed": false
+      }
+    },
+    {
+      "id": "evt_0012",
+      "type": "session.step.ended",
+      "data": {
+        "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2",
+        "assistantMessageID": "msg_2933f029c001a0rWuFQQeBRFFa",
+        "finish": "tool-calls",
+        "rawFinish": "tool_calls",
+        "cost": 0,
+        "tokens": {
+          "input": 11,
+          "output": 3,
+          "reasoning": 0,
+          "cache": {
+            "read": 0,
+            "write": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "evt_0013",
+      "type": "session.usage.updated",
+      "data": {
+        "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2",
+        "cost": 0.0021,
+        "tokens": {
+          "input": 42,
+          "output": 9,
+          "reasoning": 0,
+          "cache": {
+            "read": 1200,
+            "write": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "evt_0014",
+      "type": "session.text.ended",
+      "data": {
+        "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2",
+        "assistantMessageID": "msg_2933f1b08001S7gI2hgRXxKYn7",
+        "ordinal": 0,
+        "text": "Done."
+      }
+    },
+    {
+      "id": "evt_0015",
+      "type": "session.execution.succeeded",
+      "data": {
+        "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2"
+      }
+    },
+    {
+      "id": "evt_0016",
+      "type": "shell.created",
+      "data": {
+        "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2",
+        "id": "shl_1",
+        "command": "echo herdall-spike"
+      }
+    },
+    {
+      "id": "evt_0017",
+      "type": "session.execution.started",
+      "data": {
+        "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2"
+      }
+    },
+    {
+      "id": "evt_0018",
+      "type": "session.execution.failed",
+      "data": {
+        "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2",
+        "error": {
+          "type": "rate_limit",
+          "message": "Rate limit reached for requests",
+          "status": 429,
+          "response": {
+            "body": "{\"error\":{\"message\":\"Rate limit reached\",\"org\":\"org_secret\"}}"
+          },
+          "retryAfterMs": 20000
+        }
+      }
+    },
+    {
+      "id": "evt_0019",
+      "type": "session.execution.started",
+      "data": {
+        "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2"
+      }
+    },
+    {
+      "id": "evt_0020",
+      "type": "session.execution.interrupted",
+      "data": {
+        "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2",
+        "reason": "user"
+      }
+    },
+    {
+      "id": "evt_0021",
+      "type": "form.created",
+      "data": {
+        "form": {
+          "id": "frm_1",
+          "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2",
+          "title": "Which database should the migration target?",
+          "fields": [
+            {
+              "type": "string",
+              "key": "db",
+              "title": "Database"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "evt_0022",
+      "type": "form.replied",
+      "data": {
+        "id": "frm_1",
+        "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2",
+        "answer": {
+          "db": "postgres://admin:hunter2@db.internal/prod"
+        }
+      }
+    },
+    {
+      "id": "evt_0023",
+      "type": "form.created",
+      "data": {
+        "form": {
+          "id": "frm_2",
+          "sessionID": "global",
+          "title": "MCP server asks for a token",
+          "fields": [
+            {
+              "type": "string",
+              "key": "token",
+              "title": "Token"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "evt_0024",
+      "type": "form.cancelled",
+      "data": {
+        "id": "frm_1",
+        "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2"
+      }
+    },
+    {
+      "id": "evt_0025",
+      "type": "session.deleted",
+      "data": {
+        "sessionID": "ses_d6cc0b9f3fferAok2s3C9DHTLV"
+      }
+    }
+  ],
+  "tool_before": {
+    "tool": "shell",
+    "codemode": false,
+    "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2",
+    "agent": "build",
+    "messageID": "msg_2933f029c001a0rWuFQQeBRFFa",
+    "id": "call_fake_1",
+    "input": {
+      "command": "echo herdall-spike",
+      "description": "Print a marker"
+    }
+  },
+  "tool_after": {
+    "tool": "shell",
+    "codemode": false,
+    "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2",
+    "agent": "build",
+    "messageID": "msg_2933f029c001a0rWuFQQeBRFFa",
+    "id": "call_fake_1",
+    "input": {
+      "command": "echo herdall-spike",
+      "description": "Print a marker"
+    },
+    "status": "completed",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "herdall-spike\n"
+        }
+      ]
+    }
+  },
+  "tool_after_error": {
+    "tool": "shell",
+    "codemode": false,
+    "sessionID": "ses_d6cc10dcbffeucxZTTEH82bSO2",
+    "agent": "build",
+    "messageID": "msg_2933f566f001983z468vZ3CZjt",
+    "id": "call_fake_2",
+    "input": {
+      "command": "rm -rf build"
+    },
+    "status": "error",
+    "error": {
+      "_tag": "Tool.Error",
+      "message": "permission.rejected: spike"
+    }
+  }
+}

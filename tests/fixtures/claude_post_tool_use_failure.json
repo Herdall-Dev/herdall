@@ -1,0 +1,12 @@
+{
+  "cwd": "/Users/dev/herdall",
+  "duration_ms": 220,
+  "hook_event_name": "PostToolUseFailure",
+  "session_id": "78819cbf-58cf-4acb-abde-abd46212ec63",
+  "tool_input": {
+    "command": "cargo test"
+  },
+  "tool_name": "Bash",
+  "tool_use_id": "toolu_02fail",
+  "error": "Command exited with code 101"
+}

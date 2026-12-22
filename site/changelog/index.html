@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#07090e" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6f8fb" media="(prefers-color-scheme: light)">
+  <meta name="apple-itunes-app" content="app-id=6845359298">
+  <title>Changelog &amp; Release Notes | Herdall</title>
+  <meta name="description" content="Version history and release notes for Herdall (v0.8.1 through v0.2.0): Decision Inbox, Home Widgets, zero-TCC idle CLI reply, EN/TR localization, every-agent parity, renewable approval leases, Linux VPS daemon, and Baton Pass v2.">
+  <link rel="canonical" href="https://herdall.dev/changelog">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Herdall">
+  <meta property="og:title" content="Changelog &amp; Release Notes | Herdall">
+  <meta property="og:description" content="Version history and release notes for Herdall (v0.8.1 through v0.2.0): Decision Inbox, Home Widgets, zero-TCC idle CLI reply, EN/TR localization, every-agent parity, renewable approval leases, Linux VPS daemon, and Baton Pass v2.">
+  <meta property="og:url" content="https://herdall.dev/changelog">
+  <meta property="og:image" content="https://herdall.dev/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Changelog &amp; Release Notes | Herdall">
+  <meta name="twitter:description" content="Version history and release notes for Herdall (v0.8.1 through v0.2.0): Decision Inbox, Home Widgets, zero-TCC idle CLI reply, EN/TR localization, every-agent parity, renewable approval leases, Linux VPS daemon, and Baton Pass v2.">
+  <meta name="twitter:image" content="https://herdall.dev/og-image.png">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" as="style" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Home",
+            "item": "https://herdall.dev/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Changelog",
+            "item": "https://herdall.dev/changelog"
+          }
+        ]
+      },
+      {
+        "@type": "TechArticle",
+        "@id": "https://herdall.dev/changelog#article",
+        "headline": "Herdall Changelog",
+        "name": "Changelog & Release Notes | Herdall",
+        "description": "Version history and release notes for Herdall (v0.8.1 through v0.2.0): Decision Inbox, Home Widgets, zero-TCC idle CLI reply, EN/TR localization, every-agent parity, renewable approval leases, Linux VPS daemon, and Baton Pass v2.",
+        "url": "https://herdall.dev/changelog",
+        "datePublished": "2026-12-18",
+        "dateModified": "2026-12-22",
+        "author": {
+          "@id": "https://herdall.dev/#organization"
+        },
+        "publisher": {
+          "@id": "https://herdall.dev/#organization"
+        },
+        "about": {
+          "@id": "https://herdall.dev/#software"
+        },
+        "isPartOf": {
+          "@id": "https://herdall.dev/#website"
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <svg class="svg-defs" aria-hidden="true" focusable="false">
+    <symbol id="icon-copy" viewBox="0 0 24 24">
+      <rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24">
+      <path d="M20 6L9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-arrow" viewBox="0 0 24 24">
+      <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand">
+        <img src="/favicon.svg" alt="" width="28" height="28">
+        <span>Herdall</span>
+      </a>
+      <nav class="primary-nav" aria-label="Primary">
+        <ul>
+          <li><a href="/#capabilities">Features</a></li>
+          <li><a href="/agents">Agents</a></li>
+          <li><a href="/compare">Compare</a></li>
+          <li><a href="/guides" aria-current="page">Guides</a></li>
+          <li><a href="/support">Support</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="scroll-progress" aria-hidden="true"></div>
+  </header>
+
+  <main class="section">
+    <article class="container-prose prose">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <ol>
+          <li><a href="/">Home</a></li>
+          <li aria-current="page">Changelog</li>
+        </ol>
+      </nav>
+
+      <p class="eyebrow">Release History · MIT Open Source</p>
+      <h1 id="main-content" tabindex="-1">Herdall Changelog</h1>
+      <p class="meta-note">Latest release: v0.8.1 (December 22, 2026) · Downloads on GitHub Releases & Homebrew Cask</p>
+      <p class="hero-lead">Track every release across the Rust daemon, Cloudflare Durable Objects E2EE relay, macOS Menu Bar app, iOS Dynamic Island companion, and Android app.</p>
+
+      
+      <section class="changelog-entry">
+        <div class="changelog-head">
+          <h2>v0.8.1 &mdash; Decision Inbox Host Switcher, Swipe-to-Defer &amp; Data-Only A2UI</h2>
+          <span class="pill emerald">Dec 22, 2026</span>
+        </div>
+        <ul>
+          <li><strong>Decision Inbox Host Switcher &amp; Swipe-to-Defer:</strong> Switch across paired Macs and headless Linux VPS hosts directly inside the Inbox and defer non-urgent alerts cleanly with one swipe.</li>
+          <li><strong>Data-Only A2UI &amp; EN/TR Glossary:</strong> Formalized A2UI as a typed RFC 6901 data model over RPC and finished consistent English/Turkish terminology across iOS and Android.</li>
+          <li><strong>Mobile Card &amp; Workspace Polish:</strong> Unified rounded card geometry across banners, gates, and notices, and refined the Runway card, repository headers, and Now workspace layout.</li>
+        </ul>
+      </section>
+
+      <section class="changelog-entry">
+        <div class="changelog-head">
+          <h2>v0.8.0 &mdash; Decision Inbox, Home Widgets, EN/TR i18n &amp; Zero-TCC Idle CLI Reply</h2>
+          <span class="pill">Dec 21, 2026</span>
+        </div>
+        <ul>
+          <li><strong>Zero-TCC Idle CLI Reply:</strong> Reply cleanly to idle CLI agent sessions straight from your phone or macOS without intrusive accessibility permissions.</li>
+          <li><strong>iOS &amp; Android Home Screen Widgets:</strong> At-a-glance session status, runways, and waiting counts right on your mobile Home Screen alongside Dynamic Island and Android 16 Live Updates.</li>
+          <li><strong>3-Tab Decision Inbox Shell &amp; Guided Handoff:</strong> Rebuilt mobile navigation around <em>Inbox / Sessions / Activity</em> with Waiting, Errors &amp; Handoff, and Unseen Outcomes tiers, plus unified Steer (Now / After step / Pause / Hand off) and 4-step Guided Handoff with shared on-device voice dictation.</li>
+          <li><strong>Session Allow Rule Audit &amp; Revoke:</strong> Deep-link directly into waiting approval gates and audit or revoke 30-minute session allow rules on the fly.</li>
+          <li><strong>Full English &amp; Turkish Localization:</strong> Native EN/TR strings across Kotlin Multiplatform shared core, iOS (<code>Localizable.xcstrings</code>), and Android (<code>strings.xml</code>).</li>
+        </ul>
+      </section>
+
+      <section class="changelog-entry">
+        <div class="changelog-head">
+          <h2>v0.7.0 &mdash; Every Agent Catches Up: Codex, OpenCode, Gemini, Grok &amp; Cursor</h2>
+          <span class="pill">Dec 21, 2026</span>
+        </div>
+        <ul>
+          <li><strong>Phone Approvals That Work Everywhere:</strong> Fixed Codex <code>PermissionRequest</code> answers, Grok Build TUI Deny (it used to allow), OpenCode V1 replies, and the OpenCode V2 plugin. Codex approvals get the renewable lease with a &ldquo;Waiting for approval in Herdall&rdquo; status, and answering in OpenCode closes the card on your phone.</li>
+          <li><strong>Turn Endings for Every Agent:</strong> API errors, usage limits and cancels now end the turn correctly for Codex (including Esc), Cursor, Grok Build, Gemini CLI and Cline.</li>
+          <li><strong>Approval Mode, Titles, Line Totals &amp; Spend:</strong> Codex, Grok Build TUI and Antigravity show their approval mode; Antigravity and OpenCode show their own session titles (redacted); every agent shows <code>+added −removed</code> line totals; Codex shows its spend limit.</li>
+          <li><strong><code>herdall doctor</code> per Agent:</strong> Versions, stale hook paths, known limits, and a check that Codex <code>/hooks</code> trust was renewed after upgrading. Cline is now passive-only and Windsurf is labeled legacy Cascade.</li>
+        </ul>
+      </section>
+
+      <section class="changelog-entry">
+        <div class="changelog-head">
+          <h2>v0.6.0 &mdash; Claude Code Awareness, Renewable Approvals &amp; Dynamic Type</h2>
+          <span class="pill">Dec 18, 2026</span>
+        </div>
+        <ul>
+          <li><strong>Renewable Permission Gate Lease:</strong> Claude Code <code>PermissionRequest</code> / <code>Elicitation</code> gates now support renewable leases up to 9 minutes (tap <strong>More time</strong> for +60s) and automatically cancel as <code>answered_on_host</code> when answered in the terminal.</li>
+          <li><strong>Claude Code Version-Gated Hooks:</strong> Added <code>StopFailure</code> (API error), <code>Interrupt</code> (user/system cancel), and <code>TaskCreated</code>/<code>TaskCompleted</code> gated cleanly by measured Claude Code minimum versions so older installs never break.</li>
+          <li><strong>Session Titles, PR Chips, Spend Limits &amp; Worktree Grouping:</strong> Projected <code>statusLine</code> session names, PR/MR chips (URLs kept LAN-only), <code>+added −removed</code> line totals, daily/weekly/monthly spend windows, <code>quota_auto_resume</code> notices, and repository root grouping across git worktrees.</li>
+          <li><strong>Full Dynamic Type &amp; AX5 Scaling:</strong> Scaled typography across iOS and Live Activities with adaptive wrapping for large accessibility text sizes.</li>
+        </ul>
+      </section>
+
+      <section class="changelog-entry">
+        <div class="changelog-head">
+          <h2>v0.5.1 &mdash; Reliability &amp; Cross-Platform Polish</h2>
+          <span class="pill">Dec 17, 2026</span>
+        </div>
+        <ul>
+          <li>Hardened Antigravity passive <code>PreToolUse</code> enrichment, subagent ghost-folding gate resolution, and Dual-Anchor outcome card Markdown rendering across macOS, iOS, and Android.</li>
+          <li>Improved non-navigable Markdown link stripping and offline HTML prototype WebView sandboxing.</li>
+        </ul>
+      </section>
+
+      <section class="changelog-entry">
+        <div class="changelog-head">
+          <h2>v0.5.0 &mdash; Multi-Host Fleet, Linux VPS Daemon &amp; Baton Pass v2</h2>
+          <span class="pill">Dec 16, 2026</span>
+        </div>
+        <ul>
+          <li><strong>Headless Linux / VPS Daemon:</strong> Added SHA-256-verified <code>x86_64</code> and <code>aarch64</code> releases, <code>scripts/install-linux.sh</code>, <code>systemd --user</code> integration, container NIC filtering, and zero-port relay-only QR pairing.</li>
+          <li><strong>Multi-Host Mobile Fleet:</strong> Pair multiple Macs and Linux VPS servers to one iPhone or Android device with per-host notification scoping and deep-link routing.</li>
+          <li><strong>Baton Pass v2 &amp; Proactive Advisories:</strong> Added persistent session goal locking, multi-turn request arc, active plan + Git state packaging, Read-Only Plan Mode CLI launch, and proactive <code>QUOTA_EXHAUSTED</code> / <code>FIX_LOOP</code> / <code>TOOL_STALL</code> / <code>LOW_RUNWAY</code> / <code>CONTEXT_ROT</code> triggers.</li>
+          <li><strong>Agent Post-It &amp; Screenshot Markup:</strong> Live steering over E2EE + MCP (<code>herdall mcp</code> / <code>herdall channel</code>) and fail-closed on-device voice dictation.</li>
+        </ul>
+      </section>
+
+      <section class="changelog-entry">
+        <div class="changelog-head">
+          <h2>v0.4.0 &ndash; v0.4.1 &mdash; Opt-In Permission Gate &amp; Instrument UI</h2>
+          <span class="pill">Dec 15, 2026</span>
+        </div>
+        <ul>
+          <li>Launched opt-in Risk-Tiered Permission Approval Gate with diff/plan previews and 2-step High-Risk guard.</li>
+          <li>Shipped Instrument Hero Stage, Unified Live Mission Checklists (<code>plan_steps</code>), and hardened file preview RPC.</li>
+        </ul>
+      </section>
+
+      <section class="changelog-entry">
+        <div class="changelog-head">
+          <h2>v0.2.0 &ndash; v0.3.0 &mdash; Zero-Knowledge E2EE Relay &amp; Mobile Companions</h2>
+          <span class="pill">Dec 12, 2026</span>
+        </div>
+        <ul>
+          <li>Initial public release of the Rust daemon, macOS SwiftUI Menu Bar app, Cloudflare Workers Durable Objects E2EE relay, iPhone Dynamic Island Live Activities, and Android E2EE FCM companion.</li>
+        </ul>
+      </section>
+    
+      
+      <section aria-labelledby="related-heading" class="mt-md">
+        <h2 id="related-heading">Related guides</h2>
+        <ul class="related-links">
+          <li><a href="/agents/claude-code">Explore Claude Code features</a></li>
+          <li><a href="/docs/linux-vps">Headless Linux / VPS Guide</a></li>
+          <li><a href="/features/baton-pass">Baton Pass v2</a></li>
+        </ul>
+      </section>
+      <section class="cta-band" aria-labelledby="cta-band-heading">
+        <h2 id="cta-band-heading">Start monitoring in 60 seconds</h2>
+        <p>Install on Apple Silicon macOS 14+ or headless Linux / VPS, enable passive fail-open hooks, and pair iPhone or Android by QR &mdash; zero accounts, zero cloud database.</p>
+        <div class="actions">
+          <a href="https://github.com/Herdall-Dev/herdall-releases/releases/latest" class="btn primary btn-icon-end">
+            <span>Download for macOS</span>
+            <svg width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-arrow"></use></svg>
+          </a>
+          <a href="https://apps.apple.com/us/app/herdall/id6845359298" target="_blank" rel="noopener noreferrer" class="btn">iOS App Store</a>
+          <a href="/docs/linux-vps" class="btn">Linux / VPS Guide</a>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Herdall &mdash; Mission control for coding agents.</span>
+      <nav aria-label="Footer">
+        <ul class="footer-links">
+          <li><a href="/">Overview</a></li>
+          <li><a href="/agents">Agents</a></li>
+          <li><a href="/compare">Compare</a></li>
+          <li><a href="/guides">Guides</a></li>
+          <li><a href="/security">Security</a></li>
+          <li><a href="/changelog">Changelog</a></li>
+          <li><a href="/privacy">Privacy</a></li>
+          <li><a href="/support">Support</a></li>
+          <li><a href="https://github.com/Herdall-Dev/herdall-releases">GitHub</a></li>
+          <li><a href="/llms.txt">llms.txt</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

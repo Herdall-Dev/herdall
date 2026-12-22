@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#07090e" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6f8fb" media="(prefers-color-scheme: light)">
+  <meta name="apple-itunes-app" content="app-id=6845359298">
+  <title>Privacy Policy | Herdall</title>
+  <meta name="description" content="Herdall Privacy Policy: local-first collector on macOS and Linux, zero accounts, zero analytics, end-to-end encrypted relay, and App Store / Google Play Data Safety disclosures.">
+  <link rel="canonical" href="https://herdall.dev/privacy">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Herdall">
+  <meta property="og:title" content="Privacy Policy | Herdall">
+  <meta property="og:description" content="Zero accounts, zero analytics, strictly local hooks, and zero-knowledge AES-256-GCM E2EE relay for macOS, Linux, iOS, and Android.">
+  <meta property="og:url" content="https://herdall.dev/privacy">
+  <meta property="og:image" content="https://herdall.dev/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Privacy Policy | Herdall">
+  <meta name="twitter:description" content="Zero accounts, zero analytics, local-first hooks, and zero-knowledge E2EE relay across macOS, Linux, iOS, and Android.">
+  <meta name="twitter:image" content="https://herdall.dev/og-image.png">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" as="style" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "https://herdall.dev/privacy#webpage",
+        "name": "Herdall Privacy Policy",
+        "url": "https://herdall.dev/privacy",
+        "dateModified": "2026-12-18",
+        "isPartOf": { "@id": "https://herdall.dev/#website" }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://herdall.dev/" },
+          { "@type": "ListItem", "position": 2, "name": "Privacy Policy", "item": "https://herdall.dev/privacy" }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand">
+        <img src="/favicon.svg" alt="" width="28" height="28">
+        <span>Herdall</span>
+      </a>
+      <nav class="primary-nav" aria-label="Primary">
+        <ul>
+          <li><a href="/#capabilities">Features</a></li>
+          <li><a href="/agents">Agents</a></li>
+          <li><a href="/compare">Compare</a></li>
+          <li><a href="/guides">Guides</a></li>
+          <li><a href="/support">Support</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="scroll-progress" aria-hidden="true"></div>
+  </header>
+
+  <main class="section">
+    <article class="container-prose prose">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <ol>
+          <li><a href="/">Home</a></li>
+          <li aria-current="page">Privacy Policy</li>
+        </ol>
+      </nav>
+
+      <h1 id="main-content" tabindex="-1">Herdall Privacy Policy</h1>
+      <p class="meta-note">Last updated: December 18, 2026 &middot; Applies to Herdall for macOS, Linux, iOS, Android, and relay.herdall.dev</p>
+
+      <div class="callout">
+        <p>
+          <strong>Plain-language summary:</strong> Herdall requires no user account, collects zero
+          analytics or advertising identifiers, never reads or uploads your source code, and keeps
+          all live remote streams end-to-end encrypted with AES-256-GCM keys that never leave your
+          host machine (Mac or Linux VPS) and paired phone.
+        </p>
+      </div>
+
+      <h2>1. Zero Accounts, Zero Tracking, Zero Ads</h2>
+      <ul>
+        <li>Herdall does not require sign-up, login, email address, or profile creation.</li>
+        <li>Herdall does not integrate advertising SDKs, analytics SDKs, session recorders, or crash-reporting trackers.</li>
+        <li>Herdall never sells, rents, or shares user data with data brokers or third parties.</li>
+        <li>On macOS, Herdall never checks for updates automatically in the background; update checks occur only when you explicitly click <strong>Check for Updates</strong> in Settings.</li>
+      </ul>
+
+      <h2>2. Local-First Telemetry on Your Mac or Linux Host</h2>
+      <p>
+        All coding-agent observation happens locally on your Mac or Linux VPS inside the <code>herdall</code> daemon:
+      </p>
+      <ul>
+        <li>Passive hooks for supported agents send redacted status metadata (session phase, tool category, repository and branch name, concise progress summary, context/quota counters) over a local Unix Domain Socket (<code>~/.herdall/herdall.sock</code>).</li>
+        <li>API keys, bearer tokens, file contents, diffs, and raw conversation transcripts are stripped or redacted before local persistence.</li>
+        <li>Short-lived bounded session history is stored locally on your host in <code>~/.herdall/</code> with owner-only permissions (<code>0600</code> / <code>0700</code>).</li>
+        <li>Baton Pass session handoffs package repository, branch, and redacted progress context locally on your host to launch another installed agent — handoff prompts are never uploaded to a cloud database.</li>
+        <li>When your phone is on the same Wi-Fi network (or your own Tailscale tailnet), updates stream directly from your host over certificate-pinned <strong>TLS 1.3</strong> without touching any external server.</li>
+        <li>Pull request URLs remain on the local network and are stripped at the relay egress boundary before any remote relay frame is emitted.</li>
+      </ul>
+
+      <h2>3. Optional Remote E2EE Relay (<code>relay.herdall.dev</code>)</h2>
+      <p>
+        To monitor your Mac or Linux VPS when away from home Wi-Fi (for example on 5G), Herdall offers an optional
+        <strong>Remote E2EE Relay</strong> hosted on Cloudflare Workers and Durable Objects. You can
+        disable it at any time in macOS Settings or via <code>herdall relay disable</code>, or point
+        Herdall to your own self-hosted relay URL. See the <a href="/security">Security Architecture</a> page for cryptographic details.
+      </p>
+      <ul>
+        <li><strong>Live Session Streams (Zero-Knowledge):</strong> Your host and paired phone perform a 1-RTT ephemeral P-256 ECDH handshake authenticated by a per-device 256-bit key minted during pairing. All A2UI status updates, actions, opt-in permission approval decisions (disabled by default and individually authorized per device on your host), and push-token sync frames are encrypted with <strong>AES-256-GCM</strong>. The relay forwards opaque ciphertext in memory only and cannot decrypt, inspect, or log your session contents.</li>
+        <li><strong>Minimal Routing Metadata Stored:</strong> Each host derives an unlinkable cryptographic <code>room_id</code> hash. A room's Durable Object stores only its derived room verification gate key, monotonic connection counters, and cryptographic revocation proofs for devices you have revoked so revoked phones are blocked even while your Mac is asleep. Idle rooms are automatically purged after 30 days. No user names, emails, session titles, or plaintext telemetry are stored or logged.</li>
+        <li><strong>Rate Limiting:</strong> Temporary coarse network prefixes (IPv4 /24, IPv6 /48) and opaque token hashes are used strictly in-memory for abuse rate limiting and are not written to persistent analytics logs.</li>
+      </ul>
+
+      <h2>4. Push Notifications &amp; Live Activities</h2>
+      <p>
+        When you opt in to notifications so your phone alerts you while locked or in the background:
+      </p>
+      <ul>
+        <li><strong>Android (End-to-End Encrypted FCM):</strong> Your host encrypts notification title and body with your device's AES-256-GCM key before sending to <code>relay.herdall.dev</code> and Firebase Cloud Messaging (FCM). Neither Herdall's relay nor Google/FCM can read the notification text; your Android app decrypts it locally on-device.</li>
+        <li><strong>iOS (APNs &amp; Live Activities):</strong> Apple Push Notification service (APNs) requires structured alert and Live Activity payloads to render on the iOS Lock Screen and Dynamic Island. When using the Push Relay, <code>relay.herdall.dev</code> validates and forwards these fields directly to Apple APNs in memory without persisting or logging them.</li>
+        <li><strong>Hide Details on Lock Screen (iOS Privacy Mode):</strong> You can enable <strong>Hide Details on Lock Screen</strong> in macOS Settings (or via <code>herdall relay privacy on</code>) so that remote iOS push alerts contain only generic text (<em>"An agent needs your attention"</em> / <em>"An agent session finished"</em>) and Relay Live Activities are paused, keeping project names and summaries off APNs entirely.</li>
+        <li><strong>Direct Self-Hosted APNs:</strong> Power users can also configure their own Apple Developer <code>.p8</code> key locally so the host communicates directly with Apple APNs without using the Push Relay.</li>
+      </ul>
+
+      <h2>5. App Store &amp; Google Play Data Safety Summary</h2>
+      <div class="table-wrap">
+        <table>
+          <caption>Summary of data processed by Herdall mobile apps</caption>
+          <thead>
+            <tr>
+              <th scope="col">Data Category</th>
+              <th scope="col">Purpose</th>
+              <th scope="col">Encrypted in Transit</th>
+              <th scope="col">Linked to Identity / Sold</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Device Push Token (APNs / FCM)</td>
+              <td>Deliver agent alerts and Live Activities to your paired phone (App Functionality)</td>
+              <td>Yes (HTTPS / TLS 1.3 + E2EE on Android)</td>
+              <td>No &mdash; anonymous random device ID, never sold</td>
+            </tr>
+            <tr>
+              <td>Opaque E2EE Session Ciphertext</td>
+              <td>Forward real-time status between your host and phone when off-LAN (App Functionality)</td>
+              <td>Yes (TLS 1.3 + AES-256-GCM E2EE)</td>
+              <td>No &mdash; unreadable by relay, never stored</td>
+            </tr>
+            <tr>
+              <td>Camera Frames (QR Scan)</td>
+              <td>Read single-use pairing QR code on-device</td>
+              <td>N/A &mdash; never leaves device</td>
+              <td>No &mdash; discarded immediately after scan</td>
+            </tr>
+            <tr>
+              <td>Voice Dictation Audio (Optional)</td>
+              <td>Strictly on-device speech recognition for Deny &amp; Steer / Post-It captions</td>
+              <td>N/A &mdash; fails closed if offline recognition unavailable</td>
+              <td>No &mdash; zero audio uploaded to cloud</td>
+            </tr>
+            <tr>
+              <td>Analytics, Ads, Contacts, Location</td>
+              <td>Not collected</td>
+              <td>N/A</td>
+              <td>None collected</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>6. Device Permissions</h2>
+      <ul>
+        <li><strong>Camera (iOS &amp; Android):</strong> Used solely on-device to scan the pairing QR code displayed on your host. Camera frames are never saved or uploaded.</li>
+        <li><strong>Local Network / Bonjour (<code>_herdall._tcp</code>):</strong> Used solely to discover and upgrade to direct local Wi-Fi streaming with your paired Mac.</li>
+        <li><strong>Notifications:</strong> Requested only after pairing (or when you opt in) to show attention, approval, error, and completion alerts.</li>
+        <li><strong>Host Agent Config Files:</strong> Modified only when you explicitly enable an agent integration; automatic backups are written to <code>~/.herdall/backups</code>.</li>
+      </ul>
+
+      <h2>7. Interactive Demo Mode</h2>
+      <p>
+        The iOS and Android apps include an offline <strong>Preview Demo</strong> backed entirely by
+        static sample sessions bundled inside the app. Using Demo Mode makes zero network requests
+        and collects no data.
+      </p>
+
+      <h2>8. Deleting Your Data &amp; Revoking Access</h2>
+      <ul>
+        <li><strong>Unpair Mobile App:</strong> Tap <strong>Unpair</strong> in the iOS or Android app (or uninstall the app) to erase stored pairing tokens and E2EE keys from Apple Keychain / Android Keystore immediately.</li>
+        <li><strong>Revoke a Device from Host:</strong> Open <strong>Settings &rarr; Devices &rarr; Revoke</strong> (or run <code>herdall devices revoke &lt;id&gt;</code>) to invalidate the device token, clear push tokens, and permanently block that device at the relay.</li>
+        <li><strong>Rotate Relay Room:</strong> Open <strong>Settings &rarr; Network &amp; Health &rarr; Rotate Room&hellip;</strong> (or run <code>herdall relay rotate</code>) to generate a new cryptographic room ID and orphan all prior remote pairing credentials.</li>
+        <li><strong>Full Host Removal:</strong> Disable hooks via <strong>Settings &rarr; Agents</strong> (or <code>herdall uninstall-hooks</code>) and delete <code>~/.herdall</code> to remove all local state.</li>
+      </ul>
+
+      <h2>9. Contact</h2>
+      <p>
+        For privacy questions, data-deletion inquiries, or security reports, visit
+        <a href="/support">herdall.dev/support</a>, email
+        <a href="mailto:privacy@herdall.dev">privacy@herdall.dev</a>, or open an issue on the
+        <a href="https://github.com/Herdall-Dev/herdall-releases/issues">Herdall Support &amp; Issue Tracker</a>.
+      </p>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Herdall &mdash; Mission control for coding agents.</span>
+      <nav aria-label="Footer">
+        <ul class="footer-links">
+          <li><a href="/">Overview</a></li>
+          <li><a href="/agents">Agents</a></li>
+          <li><a href="/compare">Compare</a></li>
+          <li><a href="/guides">Guides</a></li>
+          <li><a href="/security">Security</a></li>
+          <li><a href="/changelog">Changelog</a></li>
+          <li><a href="/privacy" aria-current="page">Privacy</a></li>
+          <li><a href="/support">Support</a></li>
+          <li><a href="https://github.com/Herdall-Dev/herdall-releases">GitHub</a></li>
+          <li><a href="/llms.txt">llms.txt</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

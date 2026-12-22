@@ -1,0 +1,25 @@
+{
+  "clineVersion": "3.42.0",
+  "timestamp": "2026-12-20T12:00:00.000Z",
+  "taskId": "1766232000123",
+  "sessionContext": {
+    "rootSessionId": "1766232000123"
+  },
+  "workspaceRoots": [
+    "/Users/dev/herdall"
+  ],
+  "workspaceInfo": {
+    "rootPath": "/Users/dev/herdall",
+    "hint": "herdall",
+    "latestGitCommitHash": "27ac9db0c1a2b3c4d5e6f708192a3b4c5d6e7f80",
+    "latestGitBranchName": "main"
+  },
+  "userId": "CANARY_USER_ID",
+  "agent_id": "agent-1",
+  "parent_agent_id": null,
+  "hookName": "agent_resume",
+  "taskResume": {
+    "taskMetadata": {},
+    "previousState": {}
+  }
+}

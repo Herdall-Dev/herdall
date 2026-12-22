@@ -1,0 +1,15 @@
+{
+  "session_id": "01a29339-2ea7-7c51-9bfa-d1eff7d6b729",
+  "turn_id": "01a29339-2eb6-7702-bb62-0f3360fd55db",
+  "transcript_path": "/Users/me/.codex/sessions/2026/12/20/rollout-2026-12-20T14-32-07-01a29339-2ea7-7c51-9bfa-d1eff7d6b729.jsonl",
+  "cwd": "/Users/me/work/herdall",
+  "hook_event_name": "PermissionRequest",
+  "model": "gpt-5.1-codex",
+  "permission_mode": "default",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "touch sample.txt",
+    "description": "Create a marker file?",
+    "sandbox_permissions": "require_escalated"
+  }
+}

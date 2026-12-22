@@ -1,0 +1,14 @@
+{
+  "session_id": "01a29339-2ea7-7c51-9bfa-d1eff7d6b729",
+  "turn_id": "01a2933a-1c40-7f12-a3b1-2c9d8e7f6a03",
+  "transcript_path": "/Users/me/.codex/sessions/2026/12/20/rollout-2026-12-20T14-32-07-01a29339-2ea7-7c51-9bfa-d1eff7d6b729.jsonl",
+  "agent_transcript_path": "/Users/me/.codex/sessions/2026/12/20/rollout-2026-12-20T14-33-11-01a2933a-1c22-7e31-9d4f-6b2a1f7c8d02.jsonl",
+  "cwd": "/Users/me/work/herdall",
+  "hook_event_name": "SubagentStop",
+  "model": "gpt-5.1-codex",
+  "permission_mode": "default",
+  "stop_hook_active": false,
+  "agent_id": "01a2933a-1c22-7e31-9d4f-6b2a1f7c8d02",
+  "agent_type": "default",
+  "last_assistant_message": "All relay tests pass."
+}

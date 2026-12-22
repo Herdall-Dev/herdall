@@ -1,0 +1,72 @@
+{
+  "_source": "codex-cli 0.179.0 app-server hooks/list currentHash for this hooks.json (all untrusted, temp CODEX_HOME)",
+  "hooks_json": {
+    "hooks": {
+      "PermissionRequest": [
+        {
+          "hooks": [
+            {
+              "command": "'/Users/me/.herdall/bin/herdall' gate --agent codex --event PermissionRequest",
+              "statusMessage": "Waiting for approval in Herdall",
+              "timeout": 555,
+              "type": "command"
+            }
+          ],
+          "matcher": ""
+        }
+      ],
+      "PreToolUse": [
+        {
+          "hooks": [
+            {
+              "command": "'/Users/me/.herdall/bin/herdall' emit --agent codex --event PreToolUse",
+              "timeout": 5,
+              "type": "command"
+            }
+          ],
+          "matcher": ""
+        }
+      ],
+      "Stop": [
+        {
+          "hooks": [
+            {
+              "command": "'/Users/me/.herdall/bin/herdall' emit --agent codex --event Stop",
+              "timeout": 5,
+              "type": "command"
+            }
+          ]
+        }
+      ],
+      "SessionEnd": [
+        {
+          "hooks": [
+            {
+              "command": "'/Users/me/.herdall/bin/herdall' emit --agent codex --event SessionEnd",
+              "timeout": 3,
+              "type": "command"
+            }
+          ]
+        }
+      ],
+      "Interrupt": [
+        {
+          "hooks": [
+            {
+              "command": "'/Users/me/.herdall/bin/herdall' emit --agent codex --event Interrupt",
+              "timeout": 3,
+              "type": "command"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "current_hash": {
+    "interrupt:0:0": "sha256:220c6e689c2d3b2f83fafb314d33e22b9e704b14f1ca759a6878bdd48a404ee7",
+    "permission_request:0:0": "sha256:ff1851c7a97b8ce154b49c88581e8f5c2d9f310afb26d78fa5e0189a3aa25485",
+    "pre_tool_use:0:0": "sha256:b341fad31b246eed20fa29c6233ad370690de05d5b2a0f1f77ad7d1ec4be6630",
+    "session_end:0:0": "sha256:f4e5b62bf99c4166454407f345c39e546617b9d33e6f1d942072b2c094b554d0",
+    "stop:0:0": "sha256:20df92374ae8df5fa81eca6f0ef8009ad5fd7fbdb251b424d05a36366e7248d3"
+  }
+}

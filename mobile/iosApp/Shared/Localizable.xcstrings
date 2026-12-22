@@ -1,0 +1,2800 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "action.allow": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İzin ver"
+          }
+        }
+      }
+    },
+    "action.clear": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear session"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oturumu temizle"
+          }
+        }
+      }
+    },
+    "action.clear_all_errors": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear finished errors"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hataları temizle"
+          }
+        }
+      }
+    },
+    "action.deny": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deny"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reddet"
+          }
+        }
+      }
+    },
+    "action.handoff": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hand off"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Devret"
+          }
+        }
+      }
+    },
+    "action.log": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Günlük"
+          }
+        }
+      }
+    },
+    "action.more": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More actions"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diğer eylemler"
+          }
+        }
+      }
+    },
+    "action.mute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mute alerts"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirimleri sessize al"
+          }
+        }
+      }
+    },
+    "action.pin": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pin session"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oturumu sabitle"
+          }
+        }
+      }
+    },
+    "action.reply": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reply"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yanıtla"
+          }
+        }
+      }
+    },
+    "action.steer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Steer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yönlendir"
+          }
+        }
+      }
+    },
+    "action.unmute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unmute alerts"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirim sesini aç"
+          }
+        }
+      }
+    },
+    "action.unpin": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unpin session"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sabitlemeyi kaldır"
+          }
+        }
+      }
+    },
+    "action.unwatch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop watching turn"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tur izlemeyi kapat"
+          }
+        }
+      }
+    },
+    "action.watch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watch this turn"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu turu izle"
+          }
+        }
+      }
+    },
+    "common.cancel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vazgeç"
+          }
+        }
+      }
+    },
+    "common.close": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kapat"
+          }
+        }
+      }
+    },
+    "common.dismiss": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dismiss"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kapat"
+          }
+        }
+      }
+    },
+    "common.done": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bitti"
+          }
+        }
+      }
+    },
+    "common.retry": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekrar dene"
+          }
+        }
+      }
+    },
+    "decision.already_handled": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This approval request was already answered or moved back to your computer."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu onay isteği zaten yanıtlandı veya bilgisayarına devredildi."
+          }
+        }
+      }
+    },
+    "decision.next_request": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next request (%lld left)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sonraki istek (%lld kaldı)"
+          }
+        }
+      }
+    },
+    "detail.action_required_computer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Action required on your computer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilgisayarında işlem gerekiyor"
+          }
+        }
+      }
+    },
+    "detail.errors_only": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Errors only"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yalnızca hatalar"
+          }
+        }
+      }
+    },
+    "detail.loading_activity": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading activity…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etkinlik yükleniyor…"
+          }
+        }
+      }
+    },
+    "detail.subtab.events": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Olaylar"
+          }
+        }
+      }
+    },
+    "detail.subtab.files": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dosyalar"
+          }
+        }
+      }
+    },
+    "detail.subtab.steps": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Steps"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adımlar"
+          }
+        }
+      }
+    },
+    "detail.tab.log": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Günlük"
+          }
+        }
+      }
+    },
+    "detail.tab.now": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şimdi"
+          }
+        }
+      }
+    },
+    "detail.tab.outcome": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outcome"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sonuç"
+          }
+        }
+      }
+    },
+    "empty.connected.code_hint_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OPTIONAL · TRACK A SCRIPT OR LOOP"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İSTEĞE BAĞLI · BETİK VEYA DÖNGÜ İZLE"
+          }
+        }
+      }
+    },
+    "empty.connected.phase": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CONNECTED"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BAĞLI"
+          }
+        }
+      }
+    },
+    "empty.connected.subtitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start a session in Claude Code, Codex, Gemini, Cursor, OpenCode, or another supported agent and it will appear here."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Code, Codex, Gemini, Cursor, OpenCode veya desteklenen başka bir ajan başlattığında burada görünür."
+          }
+        }
+      }
+    },
+    "empty.connected.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All quiet on your computer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şu an çalışan ajan yok"
+          }
+        }
+      }
+    },
+    "empty.offline.phase": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OFFLINE"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ÇEVRİMDIŞI"
+          }
+        }
+      }
+    },
+    "empty.offline.retry": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry Now"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şimdi tekrar dene"
+          }
+        }
+      }
+    },
+    "empty.offline.subtitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herdall will reconnect automatically over encrypted Relay or Wi-Fi as soon as your computer wakes up."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilgisayarın uyandığında Herdall şifreli bağlantı veya Wi-Fi üzerinden otomatik olarak yeniden bağlanır."
+          }
+        }
+      }
+    },
+    "empty.offline.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is asleep or offline"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ uyku modunda veya çevrimdışı"
+          }
+        }
+      }
+    },
+    "empty.revoked.forget": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forget Computer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilgisayarı unut"
+          }
+        }
+      }
+    },
+    "empty.revoked.pair_again": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pair Again"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekrar eşleştir"
+          }
+        }
+      }
+    },
+    "empty.revoked.phase": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "REVOKED"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ERİŞİM KALDIRILDI"
+          }
+        }
+      }
+    },
+    "empty.revoked.subtitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device was revoked on your computer. Scan a fresh QR code to reconnect."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu cihazın erişimi bilgisayarında kaldırıldı. Yeniden bağlanmak için yeni bir QR kodu tara."
+          }
+        }
+      }
+    },
+    "empty.revoked.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access revoked"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erişim kaldırıldı"
+          }
+        }
+      }
+    },
+    "empty.syncing.phase": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SYNCING"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EŞİTLENİYOR"
+          }
+        }
+      }
+    },
+    "empty.syncing.subtitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Syncing live sessions from %@…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ üzerindeki canlı oturumlar eşitleniyor…"
+          }
+        }
+      }
+    },
+    "empty.syncing.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting to computer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilgisayara bağlanılıyor"
+          }
+        }
+      }
+    },
+    "empty.unpaired.found_wifi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Found %@ on Wi-Fi · Tap to pair"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi'da %@ bulundu · Eşleştirmek için dokun"
+          }
+        }
+      }
+    },
+    "empty.unpaired.phase": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "READY TO PAIR"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EŞLEŞTİRMEYE HAZIR"
+          }
+        }
+      }
+    },
+    "empty.unpaired.preview_demo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview Demo"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demoyu incele"
+          }
+        }
+      }
+    },
+    "empty.unpaired.scan_qr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan QR Code"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR Kodu Tara"
+          }
+        }
+      }
+    },
+    "empty.unpaired.step1": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install Herdall on your Mac or Linux computer (herdall.dev)."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac veya Linux bilgisayarına Herdall'ı kur (herdall.dev)."
+          }
+        }
+      }
+    },
+    "empty.unpaired.step2": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the Herdall app or run herdall pair in a terminal."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herdall uygulamasını aç veya terminalde herdall pair çalıştır."
+          }
+        }
+      }
+    },
+    "empty.unpaired.step3": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan the QR code below to connect."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bağlanmak için aşağıdaki düğmeyle QR kodunu tara."
+          }
+        }
+      }
+    },
+    "empty.unpaired.subtitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect your Mac or Linux computer to monitor live coding agents and respond from your phone."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canlı kodlama ajanlarını izlemek ve telefonundan yanıtlamak için Mac veya Linux bilgisayarını bağla."
+          }
+        }
+      }
+    },
+    "empty.unpaired.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pair your computer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilgisayarını eşleştir"
+          }
+        }
+      }
+    },
+    "gate.remote_off_notice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote approvals are off — approve on your computer or enable this device in Herdall settings."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uzaktan onay kapalı — bilgisayarında onayla veya Herdall ayarlarından bu cihaza izin ver."
+          }
+        }
+      }
+    },
+    "handoff.copied_brief": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied — paste on your computer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopyalandı — bilgisayarına yapıştır"
+          }
+        }
+      }
+    },
+    "handoff.copy_brief": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy brief"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Özeti kopyala"
+          }
+        }
+      }
+    },
+    "handoff.launch_plan_cta": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start %@ in read-only Plan Mode"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ajanını salt okunur Plan Modunda başlat"
+          }
+        }
+      }
+    },
+    "handoff.launch_plan_hint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts on your computer in read-only Plan Mode. No files are modified until you approve."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilgisayarında salt okunur Plan Modunda başlar. Sen onaylayana kadar hiçbir dosya değiştirilmez."
+          }
+        }
+      }
+    },
+    "handoff.preparing": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing redacted handoff brief…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gizli bilgileri çıkarılmış devir özeti hazırlanıyor…"
+          }
+        }
+      }
+    },
+    "handoff.share_brief": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share handoff brief"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Devir özetini paylaş"
+          }
+        }
+      }
+    },
+    "handoff.step1.pause_cta": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause %@ now"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ oturumunu şimdi duraklat"
+          }
+        }
+      }
+    },
+    "handoff.step1.paused_pending": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause requested — will stop cleanly before the next tool step."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duraklatma istendi — sonraki araç adımından önce güvenle duracak."
+          }
+        }
+      }
+    },
+    "handoff.step1.readonly_note": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copying the brief is read-only and always safe."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Özeti kopyalamak salt okunurdur ve her zaman güvenlidir."
+          }
+        }
+      }
+    },
+    "handoff.step1.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. Pause current agent"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. Mevcut ajanı duraklat"
+          }
+        }
+      }
+    },
+    "handoff.step1.warning": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause %@ before letting a backup agent edit the same files."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yedek ajanın aynı dosyaları düzenlemesinden önce %@ oturumunu duraklat."
+          }
+        }
+      }
+    },
+    "handoff.step2.exhausted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "0% · Exhausted"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%0 · Tükendi"
+          }
+        }
+      }
+    },
+    "handoff.step2.ready": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hazır"
+          }
+        }
+      }
+    },
+    "handoff.step2.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2. Choose backup agent"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2. Yedek ajanı seç"
+          }
+        }
+      }
+    },
+    "handoff.step3.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3. Review handoff brief"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3. Devir özetini gözden geçir"
+          }
+        }
+      }
+    },
+    "handoff.step4.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4. Start on your computer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4. Bilgisayarında başlat"
+          }
+        }
+      }
+    },
+    "handoff.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hand off to another agent"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başka ajana devret"
+          }
+        }
+      }
+    },
+    "inbox.clear.cta": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View running sessions"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çalışan oturumlara geç"
+          }
+        }
+      }
+    },
+    "inbox.clear.subtitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active agents are running normally."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktif ajanlar sorunsuz çalışıyor."
+          }
+        }
+      }
+    },
+    "inbox.clear.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pending decisions"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bekleyen karar kalmadı"
+          }
+        }
+      }
+    },
+    "inbox.low_risk_in_app_note": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In-app only · Lock Screen never shows 1-tap Allow"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yalnızca uygulama içi · Kilit ekranında tek dokunuşla izin olmaz"
+          }
+        }
+      }
+    },
+    "inbox.tier.errors": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Errors & handoff alerts"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hatalar ve devir uyarıları"
+          }
+        }
+      }
+    },
+    "inbox.tier.outcomes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New completed outcomes"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeni tamamlanan sonuçlar"
+          }
+        }
+      }
+    },
+    "inbox.tier.recent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent completed"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son tamamlananlar"
+          }
+        }
+      }
+    },
+    "inbox.tier.running": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Running now"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şu an çalışanlar"
+          }
+        }
+      }
+    },
+    "inbox.tier.waiting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs your decision"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onay ve soru bekleyenler"
+          }
+        }
+      }
+    },
+    "lock.agents_running_count": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld running"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ajan çalışıyor"
+          }
+        }
+      }
+    },
+    "lock.decide_on_computer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decide on computer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilgisayarda cevapla"
+          }
+        }
+      }
+    },
+    "lock.mute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mute"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessize al"
+          }
+        }
+      }
+    },
+    "lock.open_to_approve": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Herdall to approve"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onaylamak için Herdall'ı aç"
+          }
+        }
+      }
+    },
+    "lock.open_to_refresh": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open to refresh"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yenilemek için aç"
+          }
+        }
+      }
+    },
+    "lock.refresh": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yenile"
+          }
+        }
+      }
+    },
+    "lock.requests_waiting_count": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld waiting"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld istek bekliyor"
+          }
+        }
+      }
+    },
+    "notif.verb.approve": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approve"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onay bekliyor"
+          }
+        }
+      }
+    },
+    "notif.verb.attention": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs attention"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İlgini bekliyor"
+          }
+        }
+      }
+    },
+    "notif.verb.error": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Error"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hata"
+          }
+        }
+      }
+    },
+    "notif.verb.question": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Question"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soru"
+          }
+        }
+      }
+    },
+    "pair.approval_status.authorized": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authorized on computer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilgisayarda yetkilendirildi"
+          }
+        }
+      }
+    },
+    "pair.approval_status.demo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo active"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo etkin"
+          }
+        }
+      }
+    },
+    "pair.approval_status.enable_on_computer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable “Can approve” in Herdall settings on your computer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilgisayarındaki Herdall ayarlarında “Onaylayabilir” seçeneğini aç"
+          }
+        }
+      }
+    },
+    "pair.approval_status.off": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off on computer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilgisayarda kapalı"
+          }
+        }
+      }
+    },
+    "pair.camera_unavailable_hint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run `herdall pair` on your Mac or Linux computer and paste the `herdall://pair?...` link below."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac veya Linux bilgisayarında `herdall pair` çalıştırıp `herdall://pair?...` bağlantısını aşağıya yapıştır."
+          }
+        }
+      }
+    },
+    "pair.scanner_hint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Herdall on your Mac or run `herdall pair` on Mac or Linux, then point your camera at the QR code."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac'te Herdall'ı aç veya Mac/Linux terminalinde `herdall pair` çalıştırıp kamerayı QR koda tut."
+          }
+        }
+      }
+    },
+    "pair.title.paired": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Computer & Settings"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilgisayar ve Ayarlar"
+          }
+        }
+      }
+    },
+    "pair.title.unpaired": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pair Computer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilgisayarı Eşleştir"
+          }
+        }
+      }
+    },
+    "pair.use_copied_link": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use copied pairing link"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopyalanan eşleştirme bağlantısını kullan"
+          }
+        }
+      }
+    },
+    "rules.expires_min": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lldm left"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld dk kaldı"
+          }
+        }
+      }
+    },
+    "rules.gate_scope_hint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-allows matching calls in this session for 30 min · Revoke anytime"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu oturumda 30 dk boyunca eşleşen çağrıları otomatik onaylar · İstediğin an geri al"
+          }
+        }
+      }
+    },
+    "rules.revoke": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revoke"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geri al"
+          }
+        }
+      }
+    },
+    "rules.revoke_all": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revoke all"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tümünü geri al"
+          }
+        }
+      }
+    },
+    "rules.section_subtitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-allows matching low-risk calls for this session only (RAM-only)."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yalnızca bu oturumda eşleşen düşük riskli çağrıları otomatik onaylar (kalıcı değil)."
+          }
+        }
+      }
+    },
+    "rules.section_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active session rules"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktif oturum kuralları"
+          }
+        }
+      }
+    },
+    "screenshot.send_to_agent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send screenshot to agent"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajana ekran görüntüsü gönder"
+          }
+        }
+      }
+    },
+    "screenshot.send_to_computer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send screenshot to computer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilgisayara ekran görüntüsü gönder"
+          }
+        }
+      }
+    },
+    "screenshot.sending_to_computer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending screenshot to computer…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekran görüntüsü bilgisayara gönderiliyor…"
+          }
+        }
+      }
+    },
+    "sessions.empty_filter.cta": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear filter"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filtreyi temizle"
+          }
+        }
+      }
+    },
+    "sessions.empty_filter.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No sessions match this filter"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu filtrede oturum yok"
+          }
+        }
+      }
+    },
+    "sessions.filter.all": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tümü"
+          }
+        }
+      }
+    },
+    "sessions.filter.completed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completed"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Biten"
+          }
+        }
+      }
+    },
+    "sessions.filter.running": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Running"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çalışan"
+          }
+        }
+      }
+    },
+    "sessions.filter.waiting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bekleyen"
+          }
+        }
+      }
+    },
+    "settings.daily_activity.subtitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show daily mission time, 7-day cadence, and quotas when agents are quiet."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajanlar sessizken günlük görev süresi, 7 günlük ritim ve kotaları göster."
+          }
+        }
+      }
+    },
+    "settings.daily_activity.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily activity log"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Günlük etkinlik özeti"
+          }
+        }
+      }
+    },
+    "settings.handoff.subtitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show handoff button and low-quota nudges to copy a redacted handoff brief."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kota dolduğunda veya hata alındığında devir özetini öner."
+          }
+        }
+      }
+    },
+    "settings.handoff.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hand off to another agent"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başka ajana devret"
+          }
+        }
+      }
+    },
+    "settings.remote_approvals.subtitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Allow, Deny and Decide on computer cards when an agent asks for permission."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajan izin istediğinde telefondan İzin ver / Reddet kartlarını göster."
+          }
+        }
+      }
+    },
+    "settings.remote_approvals.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote approvals"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uzaktan onaylar"
+          }
+        }
+      }
+    },
+    "settings.section.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FEATURES & CONTROLS"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ÖZELLİKLER VE KONTROLLER"
+          }
+        }
+      }
+    },
+    "settings.usage_limits.subtitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show context window and 5h / 7d account quota bars."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bağlam penceresi ve 5s / 7g hesap kotalarını göster."
+          }
+        }
+      }
+    },
+    "settings.usage_limits.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usage limits"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kullanım limitleri"
+          }
+        }
+      }
+    },
+    "settings.view_activity": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View activity"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etkinliği gör"
+          }
+        }
+      }
+    },
+    "steer.chip.minimal_diff": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep diff minimal"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Değişikliği minimal tut"
+          }
+        }
+      }
+    },
+    "steer.chip.no_unrelated": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Don't touch unrelated files"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İlgisiz dosyalara dokunma"
+          }
+        }
+      }
+    },
+    "steer.chip.run_tests": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run tests next"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sonraki adımda testleri çalıştır"
+          }
+        }
+      }
+    },
+    "steer.chip.summarize": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summarize progress"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İlerlemeyi özetle"
+          }
+        }
+      }
+    },
+    "steer.clear_queued": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temizle"
+          }
+        }
+      }
+    },
+    "steer.deny_and_steer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deny & steer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reddet ve yönlendir"
+          }
+        }
+      }
+    },
+    "steer.deny_now": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deny now"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şimdi reddet"
+          }
+        }
+      }
+    },
+    "steer.deny_placeholder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optional reason to guide the agent…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajanı yönlendirmek için isteğe bağlı neden…"
+          }
+        }
+      }
+    },
+    "steer.idle_note_hint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes are delivered when this agent starts its next step on your computer. To continue immediately with another agent, switch to Hand off."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notlar, bu ajan bilgisayarında bir sonraki adımına başladığında iletilir. Hemen başka bir ajanla devam etmek için Devret sekmesine geç."
+          }
+        }
+      }
+    },
+    "steer.mode.after_step": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After step"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adım sonrası"
+          }
+        }
+      }
+    },
+    "steer.mode.handoff": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hand off"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Devret"
+          }
+        }
+      }
+    },
+    "steer.mode.now": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şimdi"
+          }
+        }
+      }
+    },
+    "steer.mode.pause": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duraklat"
+          }
+        }
+      }
+    },
+    "steer.pause_explain": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requests a clean pause before the agent's next tool step so you can inspect or hand off safely."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajanın bir sonraki araç adımından önce temiz bir duraklatma ister; güvenle inceleyebilir veya devredebilirsin."
+          }
+        }
+      }
+    },
+    "steer.pause_pending_banner": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clean pause pending at next tool step"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sonraki araç adımında temiz duraklatma bekleniyor"
+          }
+        }
+      }
+    },
+    "steer.pause_turn": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause turn safely"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turu güvenle duraklat"
+          }
+        }
+      }
+    },
+    "steer.placeholder.after_step": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queue a follow-up for after this turn…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu turdan sonra iletilecek not yaz…"
+          }
+        }
+      }
+    },
+    "steer.placeholder.now": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send a redirect for the next tool step…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sonraki adım için yönlendirme yaz…"
+          }
+        }
+      }
+    },
+    "steer.placeholder.pause_reason": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optional reason for pausing…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İsteğe bağlı duraklatma nedeni…"
+          }
+        }
+      }
+    },
+    "steer.queue_after_step": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queue for next step"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adım sonrasına sıraya al"
+          }
+        }
+      }
+    },
+    "steer.queued_notes_count": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld note(s) queued"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld not sırada"
+          }
+        }
+      }
+    },
+    "steer.send_now": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send note now"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şimdi not gönder"
+          }
+        }
+      }
+    },
+    "steer.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Steer session"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oturumu yönlendir"
+          }
+        }
+      }
+    },
+    "steer.voice_start": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictate note"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sesle yaz"
+          }
+        }
+      }
+    },
+    "steer.voice_stop": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop dictating"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dinlemeyi durdur"
+          }
+        }
+      }
+    },
+    "steering.off_notice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote steering is off. Enable steering and authorize this device in Herdall settings on your computer."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uzaktan yönlendirme kapalı. Bilgisayarındaki Herdall ayarlarından yönlendirmeyi aç ve bu cihaza izin ver."
+          }
+        }
+      }
+    },
+    "tab.activity": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activity"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etkinlik"
+          }
+        }
+      }
+    },
+    "tab.inbox": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inbox"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bekleyenler"
+          }
+        }
+      }
+    },
+    "tab.sessions": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessions"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oturumlar"
+          }
+        }
+      }
+    },
+    "steer.mode.reply_idle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reply"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yanıtla"
+          }
+        }
+      }
+    },
+    "steer.reply_idle_explain": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resumes this %@ CLI session on your computer (zero-TCC). Remote approvals stay active for write actions."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu %@ CLI oturumunu bilgisayarında sıfır-TCC ile devam ettirir. Yazma işlemleri için uzaktan onaylar etkin kalır."
+          }
+        }
+      }
+    },
+    "steer.reply_idle_off_notice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idle CLI replies are off on your Mac. Enable them in Herdall Settings → Baton Pass 2.0 & Protocol Bridges, or use Hand off."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boştaki CLI oturumlarına yanıt Mac'te kapalı. Herdall Ayarları → Baton Pass 2.0 ve Protokol Köprüleri'nden açabilir veya Devret'i kullanabilirsin."
+          }
+        }
+      }
+    },
+    "steer.placeholder.reply_idle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reply to continue this session…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu oturumu devam ettirmek için yanıt yaz…"
+          }
+        }
+      }
+    },
+    "steer.send_reply": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send reply"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yanıtı gönder"
+          }
+        }
+      }
+    },
+    "widget.home.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herdall Mission"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herdall Görevler"
+          }
+        }
+      }
+    },
+    "widget.home.description": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See sessions waiting on you and jump straight into any decision."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onay bekleyen oturumları gör ve doğrudan karara geç."
+          }
+        }
+      }
+    },
+    "widget.home.all_quiet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All quiet"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her şey yolunda"
+          }
+        }
+      }
+    },
+    "widget.home.open_app": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Herdall"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herdall'ı aç"
+          }
+        }
+      }
+    },
+    "widget.home.summary_waiting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld waiting"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld bekliyor"
+          }
+        }
+      }
+    },
+    "widget.home.summary_running": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld running"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld çalışıyor"
+          }
+        }
+      }
+    },
+    "widget.home.summary_error": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld error"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld hata"
+          }
+        }
+      }
+    },
+    "quota.limit_reached": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Usage limit reached" } },
+        "tr": { "stringUnit": { "state": "translated", "value": "Kullanım limiti doldu" } }
+      }
+    },
+    "advisory.inspect_other": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Inspect other" } },
+        "tr": { "stringUnit": { "state": "translated", "value": "Diğerini incele" } }
+      }
+    },
+    "advisory.pause_turn": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Pause turn" } },
+        "tr": { "stringUnit": { "state": "translated", "value": "Turu duraklat" } }
+      }
+    },
+    "activity.active_badge": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "ACTIVITY · %lld ACTIVE" } },
+        "tr": { "stringUnit": { "state": "translated", "value": "ETKİNLİK · %lld AKTİF" } }
+      }
+    },
+    "activity.all_quiet": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "CONNECTED · ALL QUIET" } },
+        "tr": { "stringUnit": { "state": "translated", "value": "BAĞLI · HER ŞEY SAKİN" } }
+      }
+    },
+    "activity.last_7_days": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "LAST 7 DAYS" } },
+        "tr": { "stringUnit": { "state": "translated", "value": "SON 7 GÜN" } }
+      }
+    },
+    "activity.usage_per_agent": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "USAGE PER AGENT" } },
+        "tr": { "stringUnit": { "state": "translated", "value": "AJAN BAŞINA KALAN KULLANIM" } }
+      }
+    },
+    "workspace.session_goal": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "SESSION GOAL" } },
+        "tr": { "stringUnit": { "state": "translated", "value": "OTURUM HEDEFİ" } }
+      }
+    },
+    "workspace.latest": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "LATEST" } },
+        "tr": { "stringUnit": { "state": "translated", "value": "SON İSTEK" } }
+      }
+    },
+    "workspace.recent_activity": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "RECENT ACTIVITY" } },
+        "tr": { "stringUnit": { "state": "translated", "value": "SON ETKİNLİKLER" } }
+      }
+    },
+    "workspace.stat_edits": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%lld edits" } },
+        "tr": { "stringUnit": { "state": "translated", "value": "%lld düzenleme" } }
+      }
+    },
+    "workspace.stat_reads": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%lld reads" } },
+        "tr": { "stringUnit": { "state": "translated", "value": "%lld okuma" } }
+      }
+    },
+    "workspace.stat_cmds": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%lld cmds" } },
+        "tr": { "stringUnit": { "state": "translated", "value": "%lld komut" } }
+      }
+    },
+    "screenshot.send_title": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "SEND SCREENSHOT" } },
+        "tr": { "stringUnit": { "state": "translated", "value": "EKRAN GÖRÜNTÜSÜ GÖNDER" } }
+      }
+    },
+    "inbox.switch_host_a11y": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Switch to %@" } },
+        "tr": { "stringUnit": { "state": "translated", "value": "%@ bilgisayarına geç" } }
+      }
+    }
+  },
+  "version": "1.0"
+}

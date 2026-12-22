@@ -1,0 +1,11 @@
+{"sessionId": "5f059fa9-a116-49a3-be7a-788d747f25a1", "projectHash": "[hash]", "startTime": "2026-12-20T11:50:56.132Z", "lastUpdated": "2026-12-20T11:50:56.132Z", "kind": "main"}
+{"id": "d04923d38bb0f6017037e74183378ef4", "timestamp": "2026-12-20T11:50:56.133Z", "type": "user", "content": [{"text": "[session_context redacted, len=638]"}]}
+{"$set": {"lastUpdated": "2026-12-20T11:50:56.133Z"}}
+{"id": "849edc41-8f51-4a7d-b81a-fbeedeb804a0", "timestamp": "2026-12-20T11:50:59.993Z", "type": "user", "content": [{"text": "say hello"}]}
+{"$set": {"lastUpdated": "2026-12-20T11:50:59.994Z"}}
+{"$rewindTo": "849edc41-8f51-4a7d-b81a-fbeedeb804a0"}
+{"$set": {"lastUpdated": "2026-12-20T11:51:03.487Z"}}
+{"id": "dec3c883-614b-49b5-8751-fb0e6e3a1ee9", "timestamp": "2026-12-20T11:51:03.515Z", "type": "error", "content": "[API Error: You have exhausted your daily quota on this model.]\nPlease wait and try again later. To increase your limits, request a quota increase through AI Studio, or switch to another /auth method"}
+{"$set": {"lastUpdated": "2026-12-20T11:51:03.515Z"}}
+{"id": "4b5e81d5-3738-409e-8735-ec578392fe92", "timestamp": "2026-12-20T11:51:03.515Z", "type": "info", "content": "This request failed. Press F12 for diagnostics, or run /settings and change \"Error Verbosity\" to full for full details."}
+{"$set": {"lastUpdated": "2026-12-20T11:51:03.515Z"}}

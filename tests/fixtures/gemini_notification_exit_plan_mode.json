@@ -1,0 +1,13 @@
+{
+  "session_id": "8f0c2b7e-3d41-4a9e-b6f5-2c1d9e7a4b30",
+  "transcript_path": "/Users/dev/.gemini/tmp/5d2c/chats/session-2026-12-20T12-00-8f0c2b7e.json",
+  "cwd": "/Users/dev/herdall",
+  "hook_event_name": "Notification",
+  "timestamp": "2026-12-20T12:00:00.000Z",
+  "notification_type": "ToolPermission",
+  "message": "Tool requires confirmation",
+  "details": {
+    "type": "exit_plan_mode",
+    "title": "Ready to implement the router refactor?"
+  }
+}

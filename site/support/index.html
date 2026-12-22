@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#07090e" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6f8fb" media="(prefers-color-scheme: light)">
+  <meta name="apple-itunes-app" content="app-id=6845359298">
+  <title>Support, CLI Diagnostics &amp; FAQ | Herdall</title>
+  <meta name="description" content="Setup help, herdall doctor diagnostics, Permission Gate, Baton Pass v2, Linux VPS setup, and troubleshooting FAQ for Herdall on macOS, Linux, iOS, and Android.">
+  <link rel="canonical" href="https://herdall.dev/support">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Herdall">
+  <meta property="og:title" content="Support, CLI Diagnostics &amp; FAQ | Herdall">
+  <meta property="og:description" content="Quick CLI diagnostics (herdall doctor, relay, pair), Permission Gate setup, Baton Pass v2, Linux VPS pairing, and troubleshooting answers.">
+  <meta property="og:url" content="https://herdall.dev/support">
+  <meta property="og:image" content="https://herdall.dev/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Support &amp; FAQ | Herdall">
+  <meta name="twitter:description" content="Setup help, CLI diagnostics, Permission Gate &amp; Baton Pass guides, and troubleshooting FAQ for Herdall.">
+  <meta name="twitter:image" content="https://herdall.dev/og-image.png">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" as="style" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://herdall.dev/" },
+          { "@type": "ListItem", "position": 2, "name": "Support & FAQ", "item": "https://herdall.dev/support" }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How does Herdall work when my phone leaves home Wi-Fi?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "When you open the mobile app, Herdall probes your Mac's direct LAN/Tailscale addresses in parallel for up to 2.5 seconds. If your Mac isn't directly reachable (for example on 5G), Herdall automatically connects through relay.herdall.dev using a fresh end-to-end encrypted P-256 ECDH + AES-256-GCM session. When you return to home Wi-Fi, Bonjour/NSD verifies your Mac's TLS certificate fingerprint and seamlessly upgrades back to direct LAN streaming."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does the opt-in Permission Approval Gate work?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Herdall is strictly passive by default. If you want to approve or deny Claude Code tool calls remotely, enable the Claude Code PermissionRequest hook in Settings -> Agents and explicitly authorize the specific paired phone under Settings -> Devices. Every approval decision travels over your pinned LAN TLS or E2EE relay channel, supports renewable leases up to 9 minutes with More Time extensions, automatically clears if answered in your terminal, and times out safely if unanswered."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does Baton Pass hand off a session when usage limits are near?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "When an active session's 5-hour or weekly usage runway approaches its cap, Herdall surfaces other coding agents installed on your host (for example Codex CLI or Gemini CLI). Triggering a handoff from the macOS Menu Bar or via herdall handoff packages your persistent session goal, multi-turn prompt arc, active plan, milestones, last outcome, and clean Git state locally into a redacted brief or launches a backup CLI in Read-Only Plan Mode."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I monitor coding agents on a headless Linux or VPS server?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Run the SHA-256-verified Linux installer (install-linux.sh) for x86_64 or aarch64, then run herdall setup --profile vps --pair and loginctl enable-linger \"$USER\". The systemd --user service connects outbound over zero-knowledge E2EE Relay with zero open inbound ports, and your iPhone or Android app can monitor multiple Macs and VPS hosts."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "My phone shows Mac offline on 5G — what should I check?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Host/Mac offline means your phone reached relay.herdall.dev, but your daemon is currently asleep, disconnected from the internet, or has Remote E2EE Relay disabled. Wake your Mac (or check systemd on Linux), run herdall relay status, and verify that Remote E2EE Relay is enabled and connected."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Why aren't iOS Live Activities or push notifications arriving?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Confirm Notifications and Live Activities are enabled for Herdall in iOS Settings, and open the app once while connected to your host so fresh APNs and push-to-start capability grants sync automatically. On macOS, check Settings -> Network & Health to confirm either Remote E2EE Relay or Direct APNs is active."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I self-host the E2EE Relay or use Direct APNs?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. You can deploy the open-source Cloudflare Worker relay from relay/ and point your host at it with herdall relay url https://your-relay.example. Power users who prefer zero relay involvement for iOS push alerts can also configure their own Apple Developer .p8 key locally via herdall apns configure."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I hide project names and prompts from iOS Lock-Screen notifications?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Open Herdall Settings -> Network & Health on your Mac and turn on Hide Details on Lock Screen (or run herdall relay privacy on). Remote iOS push alerts will only show generic copy such as An agent needs your attention and Relay Live Activities are paused. Android notifications are always end-to-end encrypted before leaving your host."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "I lost my phone — how do I immediately cut off access?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Open Herdall Settings -> Devices on your Mac and click Revoke next to the phone (or run herdall devices revoke <device_id>). Herdall immediately invalidates its token, clears its push registration, and sends a cryptographically signed revocation proof to the relay so the phone stays locked out even when your Mac sleeps."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I completely uninstall Herdall from my Mac?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "First disable agent hooks in Settings -> Agents (or run herdall uninstall-hooks && herdall service uninstall) so original agent configs are restored cleanly from backups. Then quit Herdall.app, move it to Trash, and remove ~/.herdall."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <svg class="svg-defs" aria-hidden="true" focusable="false">
+    <symbol id="icon-copy" viewBox="0 0 24 24">
+      <rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24">
+      <path d="M20 6L9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand">
+        <img src="/favicon.svg" alt="" width="28" height="28">
+        <span>Herdall</span>
+      </a>
+      <nav class="primary-nav" aria-label="Primary">
+        <ul>
+          <li><a href="/#capabilities">Features</a></li>
+          <li><a href="/agents">Agents</a></li>
+          <li><a href="/compare">Compare</a></li>
+          <li><a href="/guides">Guides</a></li>
+          <li><a href="/support" aria-current="page">Support</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="scroll-progress" aria-hidden="true"></div>
+  </header>
+
+  <main class="section">
+    <div class="container-prose prose">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <ol>
+          <li><a href="/">Home</a></li>
+          <li aria-current="page">Support &amp; FAQ</li>
+        </ol>
+      </nav>
+
+      <h1 id="main-content" tabindex="-1">Herdall Support &amp; Diagnostics</h1>
+      <p class="meta-note">Help for macOS Menu Bar app, Linux / VPS daemon, iOS Live Activities, Android companion, Permission Gate, Baton Pass v2, and Remote E2EE Relay</p>
+
+      <section aria-labelledby="contact-heading">
+        <h2 id="contact-heading" class="visually-hidden">Contact &amp; Issue Tracking</h2>
+        <div class="card-grid-2 mb-lg">
+          <article class="card">
+            <h3>Bug Reports &amp; Feature Requests</h3>
+            <p>
+              Open an issue on
+              <a href="https://github.com/Herdall-Dev/herdall-releases/issues">GitHub Issues</a>
+              with your macOS/Linux/iOS/Android version and the output of <code>herdall doctor</code>.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Direct Support &amp; Security</h3>
+            <p>
+              Email <a href="mailto:support@herdall.dev">support@herdall.dev</a> for general help or
+              <a href="mailto:security@herdall.dev">security@herdall.dev</a> for responsible
+              vulnerability disclosures.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <h2>Quick Diagnostics</h2>
+      <p>
+        Most setup issues can be diagnosed in seconds from the terminal on your Mac or Linux VPS:
+      </p>
+      <figure class="code-figure mb-lg">
+        <div class="code-figure-head">
+          <figcaption id="diag-commands-caption">Diagnostic CLI commands</figcaption>
+          <span class="copy-wrap">
+            <button
+              type="button"
+              class="copy-button"
+              command="--copy"
+              commandfor="diag-cli-code"
+              aria-label="Copy diagnostic CLI commands"
+            >
+              <span class="icon-swap" aria-hidden="true">
+                <svg class="icon-copy" width="14" height="14" focusable="false"><use href="#icon-copy"></use></svg>
+                <svg class="icon-check" width="14" height="14" focusable="false"><use href="#icon-check"></use></svg>
+              </span>
+              <span>Copy</span>
+            </button>
+            <span class="copy-tip" role="status"></span>
+          </span>
+        </div>
+        <pre role="region" aria-labelledby="diag-commands-caption" tabindex="0"><code id="diag-cli-code"># Check daemon health, agent hooks, LAN TLS bridge, and E2EE relay
+herdall doctor
+
+# Inspect or toggle Remote E2EE Relay &amp; Lock-Screen Privacy Mode
+herdall relay status
+herdall relay enable
+herdall relay privacy on
+
+# Generate a fresh single-use pairing QR code
+herdall pair</code></pre>
+      </figure>
+
+      <section class="accordion" aria-labelledby="faq-heading">
+        <h2 id="faq-heading">Frequently Asked Questions</h2>
+
+        <details>
+          <summary>How does Herdall work when my phone leaves home Wi-Fi?</summary>
+          <div class="faq-body">
+            <p>
+              When you open the mobile app, Herdall probes your Mac's direct LAN/Tailscale addresses
+              in parallel for up to 2.5 seconds. If your Mac isn't directly reachable (for example on
+              5G), Herdall automatically connects through <code>relay.herdall.dev</code> using a fresh
+              end-to-end encrypted P-256 ECDH + AES-256-GCM session. When you return to home Wi-Fi,
+              Bonjour/NSD verifies your Mac's TLS certificate fingerprint and seamlessly upgrades back
+              to direct LAN streaming.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>How does the opt-in Permission Approval Gate work?</summary>
+          <div class="faq-body">
+            <p>
+              Herdall is strictly passive by default. If you want to approve or deny Claude Code
+              tool calls remotely, enable the Claude Code <code>PermissionRequest</code> hook in
+              <strong>Settings &rarr; Agents</strong> and explicitly authorize the specific paired
+              phone under <strong>Settings &rarr; Devices</strong>. Every approval decision travels
+              over your pinned LAN TLS or E2EE relay channel, supports renewable leases up to 9 minutes
+              (tap <strong>More time</strong> to extend by 60 seconds), automatically cancels if you
+              answer on your host terminal, and times out safely if unanswered.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>How does Baton Pass hand off a session when usage limits are near?</summary>
+          <div class="faq-body">
+            <p>
+              When an active session's 5-hour or weekly usage runway approaches its cap, Herdall
+              surfaces other coding agents installed on your host (for example Codex CLI or Gemini
+              CLI). Triggering a handoff from the macOS Menu Bar or via <code>herdall handoff --copy</code>
+              packages your persistent session goal, multi-turn prompt arc, active plan, milestones,
+              last outcome, and clean Git state locally into a redacted brief — or launches a backup
+              CLI in opt-in Read-Only Plan Mode. <a href="/features/baton-pass">Read the Baton Pass v2 guide &rarr;</a>
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>How do I monitor coding agents on a headless Linux or VPS server?</summary>
+          <div class="faq-body">
+            <p>
+              Install the SHA-256-verified binary with <code>install-linux.sh</code> (supports
+              <code>x86_64</code> and <code>aarch64</code>), then run
+              <code>herdall setup --profile vps --pair</code> and
+              <code>loginctl enable-linger "$USER"</code>. Your VPS connects outbound over E2EE Relay
+              with zero open inbound firewall ports. <a href="/docs/linux-vps">Read the full Linux / VPS guide &rarr;</a>
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>My phone shows "Mac offline" on 5G — what should I check?</summary>
+          <div class="faq-body">
+            <p>
+              <strong>Mac offline</strong> means your phone reached <code>relay.herdall.dev</code>,
+              but your host daemon is currently asleep, disconnected from the internet, or has Remote
+              E2EE Relay disabled. Wake your Mac (or check <code>systemctl --user status herdall</code> on Linux),
+              open <strong>Herdall Settings &rarr; Network &amp; Health</strong> (or run
+              <code>herdall relay status</code>), and verify that Remote E2EE Relay is enabled and connected.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>Why aren't iOS Live Activities or push notifications arriving?</summary>
+          <div class="faq-body">
+            <p>
+              Confirm Notifications and Live Activities are enabled for Herdall in iOS Settings, and
+              open the app once while connected to your host so fresh APNs and push-to-start capability
+              grants sync automatically. On macOS, check <strong>Settings &rarr; Network &amp; Health</strong>
+              to confirm either Remote E2EE Relay or Direct APNs is active.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>Can I self-host the E2EE Relay or use Direct APNs?</summary>
+          <div class="faq-body">
+            <p>
+              Yes. You can deploy the open-source Cloudflare Worker relay from <code>relay/</code>
+              and point your host at it with <code>herdall relay url https://your-relay.example</code>.
+              Power users who prefer zero relay involvement for iOS push alerts can also configure
+              their own Apple Developer <code>.p8</code> key locally via <code>herdall apns configure</code>.
+              <a href="/security">See self-hosting &amp; security architecture &rarr;</a>
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>How do I hide project names and prompts from iOS Lock-Screen notifications?</summary>
+          <div class="faq-body">
+            <p>
+              Open <strong>Herdall Settings &rarr; Network &amp; Health</strong> on your Mac and turn
+              on <strong>Hide Details on Lock Screen</strong> (or run <code>herdall relay privacy on</code>).
+              Remote iOS push alerts will only show generic copy such as <em>"An agent needs your attention"</em>
+              and Relay Live Activities are paused. Android notifications are always end-to-end
+              encrypted before leaving your host.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>I lost my phone — how do I immediately cut off access?</summary>
+          <div class="faq-body">
+            <p>
+              Open <strong>Herdall Settings &rarr; Devices</strong> on your Mac and click
+              <strong>Revoke</strong> next to the phone (or run <code>herdall devices revoke &lt;device_id&gt;</code>).
+              Herdall immediately invalidates its token, clears its push registration, and sends a
+              cryptographically signed revocation proof to the relay so the phone stays locked out
+              even when your Mac sleeps. You can also click <strong>Rotate Room&hellip;</strong> in
+              Network &amp; Health to invalidate every prior remote room credential at once.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>How do I completely uninstall Herdall from my Mac?</summary>
+          <div class="faq-body">
+            <p>
+              First disable agent hooks in <strong>Settings &rarr; Agents</strong> (or run
+              <code>herdall uninstall-hooks</code> &amp;&amp; <code>herdall service uninstall</code>)
+              so original agent configs are restored cleanly from backups. Then quit
+              <strong>Herdall.app</strong>, move it to Trash, and remove <code>~/.herdall</code>.
+            </p>
+          </div>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Herdall &mdash; Mission control for coding agents.</span>
+      <nav aria-label="Footer">
+        <ul class="footer-links">
+          <li><a href="/">Overview</a></li>
+          <li><a href="/agents">Agents</a></li>
+          <li><a href="/compare">Compare</a></li>
+          <li><a href="/guides">Guides</a></li>
+          <li><a href="/security">Security</a></li>
+          <li><a href="/changelog">Changelog</a></li>
+          <li><a href="/privacy">Privacy</a></li>
+          <li><a href="/support" aria-current="page">Support</a></li>
+          <li><a href="https://github.com/Herdall-Dev/herdall-releases">GitHub</a></li>
+          <li><a href="/llms.txt">llms.txt</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

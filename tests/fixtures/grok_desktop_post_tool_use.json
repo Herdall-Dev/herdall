@@ -1,0 +1,17 @@
+{
+  "conversation_id": "17b81640-820b-4128-ab9d-4b61b1aa18ae",
+  "session_id": "17b81640-820b-4128-ab9d-4b61b1aa18ae",
+  "hook_event_name": "postToolUse",
+  "cursor_version": "3.33.23",
+  "workspace_roots": [
+    "/tmp/demo-repo"
+  ],
+  "model": "grok-4.7",
+  "tool_name": "Read",
+  "tool_input": {
+    "path": "/tmp/demo-repo/src/webhook-scan.ts"
+  },
+  "tool_output": "CANARY_SECRET_BODY_MUST_NEVER_LEAK",
+  "tool_use_id": "call-1",
+  "duration": 42
+}

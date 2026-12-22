@@ -1,0 +1,20 @@
+{
+  "clineVersion": "3.42.0",
+  "hookName": "PreToolUse",
+  "timestamp": "1766232000123",
+  "taskId": "1766232000123",
+  "workspaceRoots": [
+    "/Users/dev/herdall"
+  ],
+  "userId": "CANARY_USER_ID",
+  "model": {
+    "provider": "unknown",
+    "slug": "unknown"
+  },
+  "preToolUse": {
+    "toolName": "read_file",
+    "parameters": {
+      "path": "src/webhook.rs"
+    }
+  }
+}

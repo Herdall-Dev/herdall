@@ -1,0 +1,45 @@
+{
+  "_comment": "OpenCode 1.19.6 bus events that reach herdall.js's V1 `event` hook (spike 0.6 samples 08 and 11: permission.asked, question.asked, question.rejected). Used by tests/opencode_plugin_harness.mjs in the v1-gate modes.",
+  "location": {
+    "directory": "/Users/me/work/demo"
+  },
+  "events": [
+    {
+      "type": "permission.asked",
+      "properties": {
+        "id": "per_2933e7eb2001lp4mHzznY4vuQO",
+        "sessionID": "ses_d6cc1830cffe1H72iarMAAwb2e",
+        "permission": "bash",
+        "patterns": ["echo herdall-spike"],
+        "metadata": { "command": "echo herdall-spike" },
+        "always": ["echo *"],
+        "tool": { "messageID": "msg_2933e7e0f001ME5zJNlSe0krLJ", "callID": "call_fake_1" }
+      }
+    },
+    {
+      "type": "question.asked",
+      "properties": {
+        "id": "que_2933ff8700017SL75M7eDBdjoA",
+        "sessionID": "ses_d6cc00930ffeFGxMhmXkpKX1PN",
+        "questions": [
+          {
+            "question": "Proceed with the spike?",
+            "header": "Spike",
+            "options": [
+              { "label": "Yes", "description": "Go on" },
+              { "label": "No", "description": "Stop" }
+            ]
+          }
+        ],
+        "tool": { "messageID": "msg_2933ff7d8001m3ouby2U0p88yF", "callID": "call_fake_q" }
+      }
+    },
+    {
+      "type": "question.rejected",
+      "properties": {
+        "sessionID": "ses_d6cbf8fe1ffep04Vw0jXFtVZrQ",
+        "requestID": "que_293407043001S4g9n1LTafl1vF"
+      }
+    }
+  ]
+}

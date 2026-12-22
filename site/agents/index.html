@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#07090e" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6f8fb" media="(prefers-color-scheme: light)">
+  <meta name="apple-itunes-app" content="app-id=6845359298">
+  <title>Supported Coding Agents (9+ Harnesses) | Herdall</title>
+  <meta name="description" content="Herdall natively monitors 9+ AI coding agents — Antigravity, Claude Code, Codex CLI, Gemini CLI, Cursor / Grok Build, OpenCode, Windsurf, Cline, and ACP harnesses — in one zero-knowledge HUD.">
+  <link rel="canonical" href="https://herdall.dev/agents">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Herdall">
+  <meta property="og:title" content="Supported Coding Agents (9+ Harnesses) | Herdall">
+  <meta property="og:description" content="Herdall natively monitors 9+ AI coding agents — Antigravity, Claude Code, Codex CLI, Gemini CLI, Cursor / Grok Build, OpenCode, Windsurf, Cline, and ACP harnesses — in one zero-knowledge HUD.">
+  <meta property="og:url" content="https://herdall.dev/agents">
+  <meta property="og:image" content="https://herdall.dev/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Supported Coding Agents (9+ Harnesses) | Herdall">
+  <meta name="twitter:description" content="Herdall natively monitors 9+ AI coding agents — Antigravity, Claude Code, Codex CLI, Gemini CLI, Cursor / Grok Build, OpenCode, Windsurf, Cline, and ACP harnesses — in one zero-knowledge HUD.">
+  <meta name="twitter:image" content="https://herdall.dev/og-image.png">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" as="style" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Home",
+            "item": "https://herdall.dev/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Agents",
+            "item": "https://herdall.dev/agents"
+          }
+        ]
+      },
+      {
+        "@type": "CollectionPage",
+        "@id": "https://herdall.dev/agents#article",
+        "headline": "Supported Coding Agents & Telemetry Matrix",
+        "name": "Supported Coding Agents (9+ Harnesses) | Herdall",
+        "description": "Herdall natively monitors 9+ AI coding agents — Antigravity, Claude Code, Codex CLI, Gemini CLI, Cursor / Grok Build, OpenCode, Windsurf, Cline, and ACP harnesses — in one zero-knowledge HUD.",
+        "url": "https://herdall.dev/agents",
+        "datePublished": "2026-12-18",
+        "dateModified": "2026-12-22",
+        "author": {
+          "@id": "https://herdall.dev/#organization"
+        },
+        "publisher": {
+          "@id": "https://herdall.dev/#organization"
+        },
+        "about": {
+          "@id": "https://herdall.dev/#software"
+        },
+        "isPartOf": {
+          "@id": "https://herdall.dev/#website"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Why is the remote Permission Approval Gate only lease-enabled for Claude Code?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Claude Code keeps its own native terminal prompt live while a PermissionRequest hook waits, allowing safe fail-open deferral and terminal auto-cancellation. Herdall only enables remote interactive gating where that fail-open invariant is verified."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <svg class="svg-defs" aria-hidden="true" focusable="false">
+    <symbol id="icon-copy" viewBox="0 0 24 24">
+      <rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24">
+      <path d="M20 6L9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-arrow" viewBox="0 0 24 24">
+      <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand">
+        <img src="/favicon.svg" alt="" width="28" height="28">
+        <span>Herdall</span>
+      </a>
+      <nav class="primary-nav" aria-label="Primary">
+        <ul>
+          <li><a href="/#capabilities">Features</a></li>
+          <li><a href="/agents" aria-current="page">Agents</a></li>
+          <li><a href="/compare">Compare</a></li>
+          <li><a href="/guides">Guides</a></li>
+          <li><a href="/support">Support</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="scroll-progress" aria-hidden="true"></div>
+  </header>
+
+  <main class="section">
+    <article class="container prose">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <ol>
+          <li><a href="/">Home</a></li>
+          <li aria-current="page">Agents</li>
+        </ol>
+      </nav>
+
+      <p class="eyebrow">9+ Coding Harnesses · One Unified HUD</p>
+      <h1 id="main-content" tabindex="-1">Supported Coding Agents &amp; Telemetry Matrix</h1>
+      <p class="meta-note">Updated December 18, 2026 · Uniform Instrument UI across macOS, Linux VPS, iPhone Dynamic Island & Android</p>
+      <p class="hero-lead"><strong>Direct answer:</strong> Herdall normalizes <strong>9+ coding agents</strong> into a single canonical event engine — giving every harness consistent timers, 4-step phase strips (<code>Read · Edit · Build · Done</code>), live mission checklists, touched-file previews, Safety Radar diagnostics, and zero-knowledge mobile notifications.</p>
+
+      
+      <div class="agent-grid mb-lg">
+        <article class="card">
+          <span class="card-kicker">Deepest Integration · Renewable Approvals</span>
+          <h2><a href="/agents/claude-code">Claude Code &amp; Desktop</a></h2>
+          <p>Version-gated Claude hooks (2.1.0 baseline + TaskCreated/TaskCompleted, StopFailure, Interrupt), statusLine projection, optional PermissionRequest / Elicitation gate, and herdall channel Post-It bridge.</p>
+          <a href="/agents/claude-code" class="card-link">Open Claude Code guide &rarr;</a>
+        </article>
+        <article class="card">
+          <span class="card-kicker">Runway Tracking &amp; Baton Pass Target</span>
+          <h2><a href="/agents/codex-cli">Codex CLI</a></h2>
+          <p>Local fail-open (&lt;50ms) Codex CLI lifecycle observer with persistent goal locking, file preview, Safety Radar diagnostics, and Read-Only Plan Mode handoff launcher.</p>
+          <a href="/agents/codex-cli" class="card-link">Open Codex CLI guide &rarr;</a>
+        </article>
+        <article class="card">
+          <span class="card-kicker">Subagent Folding &amp; Dual-Anchor Outcomes</span>
+          <h2><a href="/agents/antigravity">Google Antigravity</a></h2>
+          <p>Strictly passive PreToolUse pass-through (never overrides native sandbox prompts), OS-ancestor (pid, start_time) subagent folding, live plan_steps checklist, and compact transcript outcome extraction.</p>
+          <a href="/agents/antigravity" class="card-link">Open Antigravity guide &rarr;</a>
+        </article>
+        <article class="card">
+          <span class="card-kicker">Multi-Turn Telemetry &amp; Plan Mode Handoff</span>
+          <h2><a href="/agents/gemini-cli">Gemini CLI</a></h2>
+          <p>Fail-open (&lt;50ms) local hooks capturing session phases, touched files, live checklists, and completion summaries across macOS and Linux hosts.</p>
+          <a href="/agents/gemini-cli" class="card-link">Open Gemini CLI guide &rarr;</a>
+        </article>
+        <article class="card">
+          <span class="card-kicker">IDE &amp; CLI Session Telemetry</span>
+          <h2><a href="/agents/cursor">Cursor / Grok Build</a></h2>
+          <p>Passive hook observer + Deep Session Teleport (Cmd+Shift+H) straight to Cursor IDE windows + Cross-Agent Safety Radar.</p>
+          <a href="/agents/cursor" class="card-link">Open Cursor / Grok Build guide &rarr;</a>
+        </article>
+        <article class="card">
+          <span class="card-kicker">Open-Source Terminal Agent Companion</span>
+          <h2><a href="/agents/opencode">OpenCode</a></h2>
+          <p>Passive local event collector (&lt;50ms fail-open) with repository grouping, file previews, and multi-host macOS + Linux VPS streaming.</p>
+          <a href="/agents/opencode" class="card-link">Open OpenCode guide &rarr;</a>
+        </article>
+        <article class="card">
+          <span class="card-kicker">Passive IDE Agent Telemetry</span>
+          <h2><a href="/agents/windsurf">Windsurf</a></h2>
+          <p>Local-first passive telemetry hooks with secret redaction, automatic config backups, and unified multi-agent timeline.</p>
+          <a href="/agents/windsurf" class="card-link">Open Windsurf guide &rarr;</a>
+        </article>
+        <article class="card">
+          <span class="card-kicker">Autonomous Task &amp; Diff Monitoring</span>
+          <h2><a href="/agents/cline">Cline</a></h2>
+          <p>Passive local hook collector capturing task milestones, touched files, and completion summaries without mutating prompts.</p>
+          <a href="/agents/cline" class="card-link">Open Cline guide &rarr;</a>
+        </article>
+        <article class="card">
+          <span class="card-kicker sky">Open Protocol</span>
+          <h2>ACP Harnesses &amp; Custom Webhooks</h2>
+          <p>Connect custom autonomous loops, internal CI agents, or ACP-compatible harnesses directly to Herdall’s local Unix Domain Socket collector.</p>
+          <a href="/support" class="card-link">CLI &amp; diagnostics docs &rarr;</a>
+        </article>
+      </div>
+
+      <h2>Cross-Agent Capability Matrix</h2>
+      <div class="table-wrap mb-lg">
+        <table>
+          <caption>Herdall telemetry and control capabilities across supported coding agents</caption>
+          <thead>
+            <tr>
+              <th scope="col">Coding Agent</th>
+              <th scope="col">Passive Hooks (&lt;50ms)</th>
+              <th scope="col">Runways &amp; Checklists</th>
+              <th scope="col">Baton Pass v2</th>
+              <th scope="col">Remote Approval Gate</th>
+              <th scope="col">Special Highlights</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a href="/agents/claude-code"><strong>Claude Code</strong></a></td>
+              <td><span class="badge-yes">Yes</span></td>
+              <td><span class="badge-yes">5h / 7d / Spend</span></td>
+              <td><span class="badge-yes">Source &amp; Target</span></td>
+              <td><span class="badge-yes">Opt-in Renewable (9m)</span></td>
+              <td>PR chips, worktree grouping, StopFailure/Interrupt, Channels</td>
+            </tr>
+            <tr>
+              <td><a href="/agents/codex-cli"><strong>Codex CLI</strong></a></td>
+              <td><span class="badge-yes">Yes</span></td>
+              <td><span class="badge-yes">Yes</span></td>
+              <td><span class="badge-yes">Primary Target</span></td>
+              <td><span class="badge-no">Passive only</span></td>
+              <td>Read-Only Plan Mode handoff launch, Linux VPS</td>
+            </tr>
+            <tr>
+              <td><a href="/agents/antigravity"><strong>Antigravity</strong></a></td>
+              <td><span class="badge-yes">Yes</span></td>
+              <td><span class="badge-yes">Yes</span></td>
+              <td><span class="badge-yes">Source</span></td>
+              <td><span class="badge-partial">Passive wait enrichment</span></td>
+              <td>Folded subagent trees, Dual-Anchor Markdown outcomes</td>
+            </tr>
+            <tr>
+              <td><a href="/agents/gemini-cli"><strong>Gemini CLI</strong></a></td>
+              <td><span class="badge-yes">Yes</span></td>
+              <td><span class="badge-yes">Yes</span></td>
+              <td><span class="badge-yes">Target &amp; Source</span></td>
+              <td><span class="badge-no">Passive only</span></td>
+              <td>Read-Only Plan Mode backup launch, Linux VPS</td>
+            </tr>
+            <tr>
+              <td><a href="/agents/cursor"><strong>Cursor / Grok</strong></a></td>
+              <td><span class="badge-yes">Yes</span></td>
+              <td><span class="badge-yes">Yes</span></td>
+              <td><span class="badge-yes">Clipboard brief</span></td>
+              <td><span class="badge-no">Passive only</span></td>
+              <td><code>⌘⇧H</code> Deep Session Teleport, File Collision Radar</td>
+            </tr>
+            <tr>
+              <td><a href="/agents/opencode"><strong>OpenCode</strong></a></td>
+              <td><span class="badge-yes">Yes</span></td>
+              <td><span class="badge-yes">Yes</span></td>
+              <td><span class="badge-yes">Clipboard brief</span></td>
+              <td><span class="badge-no">Passive only</span></td>
+              <td>100% open-source local &amp; VPS stack</td>
+            </tr>
+            <tr>
+              <td><a href="/agents/windsurf"><strong>Windsurf</strong></a></td>
+              <td><span class="badge-yes">Yes</span></td>
+              <td><span class="badge-yes">Yes</span></td>
+              <td><span class="badge-yes">Clipboard brief</span></td>
+              <td><span class="badge-no">Passive only</span></td>
+              <td>Touched-file &amp; offline HTML prototype previews</td>
+            </tr>
+            <tr>
+              <td><a href="/agents/cline"><strong>Cline</strong></a></td>
+              <td><span class="badge-yes">Yes</span></td>
+              <td><span class="badge-yes">Yes</span></td>
+              <td><span class="badge-yes">Clipboard brief</span></td>
+              <td><span class="badge-no">Passive only</span></td>
+              <td>Fix-Loop &amp; Context-Rot proactive advisories</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    
+      <section class="accordion" aria-labelledby="page-faq-heading">
+        <h2 id="page-faq-heading">Frequently Asked Questions</h2>
+        <details>
+          <summary>Why is the remote Permission Approval Gate only lease-enabled for Claude Code?</summary>
+          <div class="faq-body">
+            <p>Claude Code keeps its own native terminal prompt live while a PermissionRequest hook waits, allowing safe fail-open deferral and terminal auto-cancellation. Herdall only enables remote interactive gating where that fail-open invariant is verified.</p>
+          </div>
+        </details>
+      </section>
+      <section aria-labelledby="related-heading" class="mt-md">
+        <h2 id="related-heading">Related guides</h2>
+        <ul class="related-links">
+          <li><a href="/features/baton-pass">Baton Pass v2 Handoff</a></li>
+          <li><a href="/compare">Herdall vs Alternatives</a></li>
+          <li><a href="/docs/linux-vps">Headless Linux / VPS Setup</a></li>
+        </ul>
+      </section>
+      <section class="cta-band" aria-labelledby="cta-band-heading">
+        <h2 id="cta-band-heading">Start monitoring in 60 seconds</h2>
+        <p>Install on Apple Silicon macOS 14+ or headless Linux / VPS, enable passive fail-open hooks, and pair iPhone or Android by QR &mdash; zero accounts, zero cloud database.</p>
+        <div class="actions">
+          <a href="https://github.com/Herdall-Dev/herdall-releases/releases/latest" class="btn primary btn-icon-end">
+            <span>Download for macOS</span>
+            <svg width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-arrow"></use></svg>
+          </a>
+          <a href="https://apps.apple.com/us/app/herdall/id6845359298" target="_blank" rel="noopener noreferrer" class="btn">iOS App Store</a>
+          <a href="/docs/linux-vps" class="btn">Linux / VPS Guide</a>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Herdall &mdash; Mission control for coding agents.</span>
+      <nav aria-label="Footer">
+        <ul class="footer-links">
+          <li><a href="/">Overview</a></li>
+          <li><a href="/agents">Agents</a></li>
+          <li><a href="/compare">Compare</a></li>
+          <li><a href="/guides">Guides</a></li>
+          <li><a href="/security">Security</a></li>
+          <li><a href="/changelog">Changelog</a></li>
+          <li><a href="/privacy">Privacy</a></li>
+          <li><a href="/support">Support</a></li>
+          <li><a href="https://github.com/Herdall-Dev/herdall-releases">GitHub</a></li>
+          <li><a href="/llms.txt">llms.txt</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

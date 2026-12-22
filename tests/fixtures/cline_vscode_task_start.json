@@ -1,0 +1,21 @@
+{
+  "clineVersion": "3.42.0",
+  "hookName": "TaskStart",
+  "timestamp": "1766232000123",
+  "taskId": "1766232000123",
+  "workspaceRoots": [
+    "/Users/dev/herdall"
+  ],
+  "userId": "CANARY_USER_ID",
+  "model": {
+    "provider": "unknown",
+    "slug": "unknown"
+  },
+  "taskStart": {
+    "taskMetadata": {
+      "taskId": "1766232000123",
+      "ulid": "01JFQ8Z5K3M2N1P0R9S8T7V6W5",
+      "initialTask": "Add retry logic to the webhook client"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{"sessionId": "564581a5-878d-4fd0-bc32-fe838aec271d", "projectHash": "[hash]", "startTime": "2026-12-20T12:00:11.078Z", "lastUpdated": "2026-12-20T12:00:11.078Z", "kind": "main"}
+{"id": "d04923d38bb0f6017037e74183378ef4", "timestamp": "2026-12-20T12:00:11.078Z", "type": "user", "content": [{"text": "[session_context redacted, len=638]"}]}
+{"$set": {"lastUpdated": "2026-12-20T12:00:11.079Z"}}
+{"id": "0d8472ad-7b36-4b48-97d7-61ec78377c62", "timestamp": "2026-12-20T12:00:15.032Z", "type": "user", "content": [{"text": "say hello"}]}
+{"$set": {"lastUpdated": "2026-12-20T12:00:15.033Z"}}
+{"$rewindTo": "0d8472ad-7b36-4b48-97d7-61ec78377c62"}
+{"$set": {"lastUpdated": "2026-12-20T12:04:03.979Z"}}
+{"id": "005a153d-143c-43a2-b316-316d0dfe5cea", "timestamp": "2026-12-20T12:04:03.982Z", "type": "error", "content": "[API Error: {\"error\":{\"code\":500,\"message\":\"Internal error encountered.\",\"status\":\"INTERNAL\"}}]"}
+{"$set": {"lastUpdated": "2026-12-20T12:04:03.982Z"}}

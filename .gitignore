@@ -1,0 +1,24 @@
+/target
+.DS_Store
+**/.DS_Store
+mobile/.gradle/
+mobile/.kotlin/
+mobile/**/build/
+mobile/local.properties
+mobile/iosApp/DerivedData/
+*.xcuserstate
+dist/
+*.dmg
+mac/HerdallMac/.build/
+mobile/iosApp/Config/LocalSigning.xcconfig
+mobile/androidApp/google-services.json
+relay/node_modules/
+relay/.wrangler/
+relay/.dev.vars
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example

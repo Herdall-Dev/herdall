@@ -1,0 +1,11 @@
+{"sessionId": "3f53a8e1-16bb-4f18-b648-4ca39d36b262", "projectHash": "[hash]", "startTime": "2026-12-20T11:48:10.485Z", "lastUpdated": "2026-12-20T11:48:10.485Z", "kind": "main"}
+{"id": "d04923d38bb0f6017037e74183378ef4", "timestamp": "2026-12-20T11:48:10.486Z", "type": "user", "content": [{"text": "[session_context redacted, len=626]"}]}
+{"$set": {"lastUpdated": "2026-12-20T11:48:10.486Z"}}
+{"id": "17493539-cc1c-446b-a9d1-e32084b95dcb", "timestamp": "2026-12-20T11:48:14.405Z", "type": "user", "content": [{"text": "say hello"}]}
+{"$set": {"lastUpdated": "2026-12-20T11:48:14.405Z"}}
+{"$rewindTo": "17493539-cc1c-446b-a9d1-e32084b95dcb"}
+{"$set": {"lastUpdated": "2026-12-20T11:48:14.538Z"}}
+{"id": "58807d09-d494-4761-a38c-d1778f2ef082", "timestamp": "2026-12-20T11:48:14.551Z", "type": "error", "content": "[API Error: {\"error\":{\"code\":400,\"message\":\"Request contains an invalid argument.\",\"status\":\"INVALID_ARGUMENT\"}}]"}
+{"$set": {"lastUpdated": "2026-12-20T11:48:14.551Z"}}
+{"id": "a403d273-228d-4e45-b706-dd12079fc3b7", "timestamp": "2026-12-20T11:48:14.551Z", "type": "info", "content": "This request failed. Press F12 for diagnostics, or run /settings and change \"Error Verbosity\" to full for full details."}
+{"$set": {"lastUpdated": "2026-12-20T11:48:14.551Z"}}

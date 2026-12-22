@@ -1,0 +1,14 @@
+{
+  "event_type": "session.error",
+  "cwd": "/Users/dev/herdall",
+  "properties": {
+    "sessionID": "ses_7f3a9c21e5ffQm2K8vXr1bN4tD",
+    "error": {
+      "name": "ContextOverflowError",
+      "data": {
+        "message": "prompt is too long: 213456 tokens > 200000 maximum",
+        "responseBody": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"CANARY_RESPONSE_BODY\"}}"
+      }
+    }
+  }
+}

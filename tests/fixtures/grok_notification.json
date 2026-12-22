@@ -1,0 +1,18 @@
+{
+  "hookEventName": "notification",
+  "sessionId": "0199a7c2-5d1e-7f00-9c1a-3b2d4e5f6a7b",
+  "cwd": "/Users/dev/herdall",
+  "workspaceRoot": "/Users/dev/herdall",
+  "timestamp": "2026-12-20T12:00:00Z",
+  "transcriptPath": "/Users/dev/.grok/sessions/0199a7c2-5d1e-7f00-9c1a-3b2d4e5f6a7b.jsonl",
+  "promptId": "prompt-1",
+  "permissionMode": "default",
+  "notificationType": "permission_prompt",
+  "message": "grok needs your permission to use run_terminal_command",
+  "title": "Permission needed",
+  "level": "info",
+  "hook_event_name": "Notification",
+  "session_id": "0199a7c2-5d1e-7f00-9c1a-3b2d4e5f6a7b",
+  "transcript_path": "/Users/dev/.grok/sessions/0199a7c2-5d1e-7f00-9c1a-3b2d4e5f6a7b.jsonl",
+  "permission_mode": "default"
+}

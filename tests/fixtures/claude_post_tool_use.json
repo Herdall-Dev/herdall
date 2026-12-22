@@ -1,0 +1,23 @@
+{
+  "cwd": "/Users/dev/herdall",
+  "duration_ms": 139,
+  "effort": {
+    "level": "high"
+  },
+  "hook_event_name": "PostToolUse",
+  "permission_mode": "auto",
+  "prompt_id": "d44fdfc7-3d32-4dd0-84f6-15ecb37ed0ed",
+  "session_id": "78819cbf-58cf-4acb-abde-abd46212ec63",
+  "tool_input": {
+    "command": "cargo test --lib",
+    "description": "Run unit tests"
+  },
+  "tool_name": "Bash",
+  "tool_response": {
+    "interrupted": false,
+    "stderr": "",
+    "stdout": "HUGE_STDOUT_NEVER_STORED"
+  },
+  "tool_use_id": "toolu_01LnBuN9jrvFGvAGXvwjvEda",
+  "transcript_path": "/Users/dev/.claude/projects/herdall/78819cbf.jsonl"
+}

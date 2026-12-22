@@ -1,0 +1,10 @@
+{
+  "session_id": "5f059fa9-a116-49a3-be7a-788d747f25a1",
+  "transcript_path": "/Users/me/.gemini/tmp/proj/chats/session-2026-12-20T11-50-5f059fa9.jsonl",
+  "cwd": "/Users/me/work/proj",
+  "hook_event_name": "AfterAgent",
+  "timestamp": "2026-12-20T11:51:03.515Z",
+  "prompt": "say hello",
+  "prompt_response": "[no response text]",
+  "stop_hook_active": false
+}

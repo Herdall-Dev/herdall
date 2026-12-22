@@ -1,0 +1,8 @@
+{
+  "cwd": "/Users/dev/herdall",
+  "hook_event_name": "SessionStart",
+  "scratchpad_dir": "/tmp/claude-scratch",
+  "session_id": "78819cbf-58cf-4acb-abde-abd46212ec63",
+  "source": "startup",
+  "transcript_path": "/Users/dev/.claude/projects/herdall/78819cbf.jsonl"
+}

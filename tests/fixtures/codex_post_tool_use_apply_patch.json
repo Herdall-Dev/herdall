@@ -1,0 +1,15 @@
+{
+  "session_id": "01a29339-2ea7-7c51-9bfa-d1eff7d6b729",
+  "turn_id": "01a29339-2eb6-7702-bb62-0f3360fd55db",
+  "transcript_path": "/Users/me/.codex/sessions/2026/12/20/rollout-2026-12-20T14-32-07-01a29339-2ea7-7c51-9bfa-d1eff7d6b729.jsonl",
+  "cwd": "/Users/me/work/herdall",
+  "hook_event_name": "PostToolUse",
+  "model": "gpt-5.1-codex",
+  "permission_mode": "default",
+  "tool_name": "apply_patch",
+  "tool_input": {
+    "command": "*** Begin Patch\n*** Update File: src/engine.rs\n@@ fn record_file_touch_and_delta(\n-    let rel = raw_rel.to_string();\n+    let rel = relativize(raw_rel);\n+    debug_assert!(!rel.is_empty());\n*** Add File: src/line_totals.rs\n+pub fn add(a: u64, b: u64) -> u64 {\n+    a.saturating_add(b)\n+}\n*** End Patch\n"
+  },
+  "tool_response": "Success. Updated the following files:\nM src/engine.rs\nA src/line_totals.rs\n",
+  "tool_use_id": "call_5Qm2pYv8rTnW3kLx0aBc"
+}

@@ -1,0 +1,16 @@
+{
+  "kind": "sampling",
+  "request_id": "e11a9480-8b14-48d6-98c6-903395bf9d52",
+  "attempt_number": 1,
+  "session_id": "01a29337-28df-7c92-a53a-39c0eb4a0fe0",
+  "thread_id": "01a29337-28df-7c92-a53a-39c0eb4a0fe0",
+  "turn_id": "01a29337-28ef-7ea1-9252-0127710410d4",
+  "cwd": "/Users/dev/herdall-demo",
+  "transcript_path": "/Users/dev/.codex/sessions/2026/12/20/rollout-2026-12-20T14-29-55-01a29337-28df-7c92-a53a-39c0eb4a0fe0.jsonl",
+  "model": "gpt-5.1-codex",
+  "hook_event_name": "PostModelRequest",
+  "status": "failed",
+  "error": "You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 3:29 PM.",
+  "token_usage": null,
+  "response_id": null
+}

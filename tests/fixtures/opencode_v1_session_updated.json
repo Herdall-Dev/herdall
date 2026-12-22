@@ -1,0 +1,87 @@
+{
+  "_comment": "OpenCode 1.19.6 `session.updated` bus events ({sessionID, info: SessionInfo}, packages/schema/src/v1/session.ts:579-585) as they reach herdall.js's V1 `event` hook. Session.touch publishes one on every message (time.updated), so the plugin forwards only a changed root title. The default title is `New session - <ISO>` / `Child session - <ISO>` (packages/opencode/src/session/session.ts:48-55). Used by tests/opencode_plugin_harness.mjs in the v1-gate-sdk mode.",
+  "location": {
+    "directory": "/Users/me/work/demo"
+  },
+  "events": [
+    {
+      "type": "session.updated",
+      "properties": {
+        "sessionID": "ses_d6cc1830cffe1H72iarMAAwb2e",
+        "info": {
+          "id": "ses_d6cc1830cffe1H72iarMAAwb2e",
+          "slug": "brave-otter",
+          "projectID": "4b0ea68d7af9a6031a7ffda7ad66e0cb83315750",
+          "directory": "/Users/me/work/demo",
+          "title": "New session - 2026-12-20T14:32:07.512Z",
+          "version": "1.19.6",
+          "time": { "created": 1797777127512, "updated": 1797777127512 }
+        }
+      }
+    },
+    {
+      "type": "session.updated",
+      "properties": {
+        "sessionID": "ses_d6cc1830cffe1H72iarMAAwb2e",
+        "info": {
+          "id": "ses_d6cc1830cffe1H72iarMAAwb2e",
+          "slug": "brave-otter",
+          "projectID": "4b0ea68d7af9a6031a7ffda7ad66e0cb83315750",
+          "directory": "/Users/me/work/demo",
+          "title": "Fix the flaky login redirect test",
+          "version": "1.19.6",
+          "summary": { "additions": 12, "deletions": 3, "files": 2 },
+          "time": { "created": 1797777127512, "updated": 1797777131904 }
+        }
+      }
+    },
+    {
+      "type": "session.updated",
+      "properties": {
+        "sessionID": "ses_d6cc1830cffe1H72iarMAAwb2e",
+        "info": {
+          "id": "ses_d6cc1830cffe1H72iarMAAwb2e",
+          "slug": "brave-otter",
+          "projectID": "4b0ea68d7af9a6031a7ffda7ad66e0cb83315750",
+          "directory": "/Users/me/work/demo",
+          "title": "Fix the flaky login redirect test",
+          "version": "1.19.6",
+          "summary": { "additions": 12, "deletions": 3, "files": 2 },
+          "time": { "created": 1797777127512, "updated": 1797777140221 }
+        }
+      }
+    },
+    {
+      "type": "session.updated",
+      "properties": {
+        "sessionID": "ses_d6cc0b9f3fferAok2s3C9DHTLV",
+        "info": {
+          "id": "ses_d6cc0b9f3fferAok2s3C9DHTLV",
+          "slug": "quiet-heron",
+          "projectID": "4b0ea68d7af9a6031a7ffda7ad66e0cb83315750",
+          "directory": "/Users/me/work/demo",
+          "parentID": "ses_d6cc1830cffe1H72iarMAAwb2e",
+          "title": "Review the diff (@reviewer subagent)",
+          "version": "1.19.6",
+          "time": { "created": 1797777133001, "updated": 1797777133001 }
+        }
+      }
+    },
+    {
+      "type": "session.updated",
+      "properties": {
+        "sessionID": "ses_d6cc1830cffe1H72iarMAAwb2e",
+        "info": {
+          "id": "ses_d6cc1830cffe1H72iarMAAwb2e",
+          "slug": "brave-otter",
+          "projectID": "4b0ea68d7af9a6031a7ffda7ad66e0cb83315750",
+          "directory": "/Users/me/work/demo",
+          "title": "Rotate token ghp_0123456789abcdefghijABCDEFGHIJ012345",
+          "version": "1.19.6",
+          "share": { "url": "https://opncd.ai/s/brave-otter" },
+          "time": { "created": 1797777127512, "updated": 1797777150000 }
+        }
+      }
+    }
+  ]
+}

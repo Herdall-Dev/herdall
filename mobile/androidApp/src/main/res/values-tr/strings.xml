@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="common_cancel">Vazgeç</string>
+    <string name="common_close">Kapat</string>
+    <string name="common_dismiss">Kapat</string>
+    <string name="common_done">Bitti</string>
+    <string name="common_retry">Tekrar dene</string>
+
+    <string name="detail_action_required_computer">Bilgisayarında işlem gerekiyor</string>
+
+    <string name="empty_unpaired_phase">EŞLEŞTİRMEYE HAZIR</string>
+    <string name="empty_unpaired_title">Bilgisayarını eşleştir</string>
+    <string name="empty_unpaired_subtitle">Canlı kodlama ajanlarını izlemek ve telefonundan yanıtlamak için Mac veya Linux bilgisayarını bağla.</string>
+    <string name="empty_unpaired_step1">Mac veya Linux bilgisayarına Herdall\'ı kur (herdall.dev).</string>
+    <string name="empty_unpaired_step2">Herdall uygulamasını aç veya terminalde herdall pair çalıştır.</string>
+    <string name="empty_unpaired_step3">Bağlanmak için aşağıdaki düğmeyle QR kodunu tara.</string>
+    <string name="empty_unpaired_found_wifi">Wi-Fi\'da %1$s bulundu · Eşleştirmek için dokun</string>
+    <string name="empty_unpaired_scan_qr">QR Kodu Tara</string>
+    <string name="empty_unpaired_preview_demo">Demoyu incele</string>
+
+    <string name="empty_revoked_phase">ERİŞİM KALDIRILDI</string>
+    <string name="empty_revoked_title">Erişim kaldırıldı</string>
+    <string name="empty_revoked_subtitle">Bu cihazın erişimi bilgisayarında kaldırıldı. Yeniden bağlanmak için yeni bir QR kodu tara.</string>
+    <string name="empty_revoked_pair_again">Tekrar eşleştir</string>
+    <string name="empty_revoked_forget">Bilgisayarı unut</string>
+
+    <string name="empty_offline_phase">ÇEVRİMDIŞI</string>
+    <string name="empty_offline_title">%1$s uyku modunda veya çevrimdışı</string>
+    <string name="empty_offline_subtitle">Bilgisayarın uyandığında Herdall şifreli bağlantı veya Wi-Fi üzerinden otomatik olarak yeniden bağlanır.</string>
+    <string name="empty_offline_retry">Şimdi tekrar dene</string>
+
+    <string name="empty_connected_phase">BAĞLI</string>
+    <string name="empty_connected_title">Şu an çalışan ajan yok</string>
+    <string name="empty_connected_subtitle">Claude Code, Codex, Gemini, Cursor, OpenCode veya desteklenen başka bir ajan başlattığında burada görünür.</string>
+    <string name="empty_connected_code_hint_title">İSTEĞE BAĞLI · BETİK VEYA DÖNGÜ İZLE</string>
+
+    <string name="empty_syncing_phase">EŞİTLENİYOR</string>
+    <string name="empty_syncing_title">Bilgisayara bağlanılıyor</string>
+    <string name="empty_syncing_subtitle">%1$s üzerindeki canlı oturumlar eşitleniyor…</string>
+
+    <string name="gate_remote_off_notice">Uzaktan onay kapalı — bilgisayarında onayla veya Herdall ayarlarından bu cihaza izin ver.</string>
+    <string name="steering_off_notice">Uzaktan yönlendirme kapalı. Bilgisayarındaki Herdall ayarlarından yönlendirmeyi aç ve bu cihaza izin ver.</string>
+
+    <string name="send_screenshot_to_computer">Bilgisayara ekran görüntüsü gönder</string>
+    <string name="sending_screenshot_to_computer">Ekran görüntüsü bilgisayara gönderiliyor…</string>
+    <string name="send_screenshot_to_agent">Ajana ekran görüntüsü gönder</string>
+
+    <string name="pair_title_paired">Bilgisayar ve Ayarlar</string>
+    <string name="pair_title_unpaired">Bilgisayarı Eşleştir</string>
+    <string name="pair_use_copied_link">Kopyalanan eşleştirme bağlantısını kullan</string>
+    <string name="pair_scanner_hint">Mac\'te Herdall\'ı aç veya Mac/Linux terminalinde `herdall pair` çalıştırıp kamerayı QR koda tut.</string>
+    <string name="pair_camera_permission_hint">Mac veya Linux bilgisayarındaki QR kodunu taramak için kamera izni ver (`herdall pair`).</string>
+    <string name="pair_approval_demo">Demo etkin</string>
+    <string name="pair_approval_authorized">Bilgisayarda yetkilendirildi</string>
+    <string name="pair_approval_enable_on_computer">Bilgisayarındaki Herdall ayarlarında “Onaylayabilir” seçeneğini aç</string>
+    <string name="pair_approval_off">Bilgisayarda kapalı</string>
+
+    <string name="lock_decide_on_computer">Bilgisayarda cevapla</string>
+    <string name="lock_mute">Sessize al</string>
+    <string name="lock_dismiss">Kapat</string>
+    <string name="notif_verb_error">Hata</string>
+    <string name="notif_verb_question">Soru</string>
+    <string name="notif_verb_approve">Onay bekliyor</string>
+    <string name="notif_verb_attention">İlgini bekliyor</string>
+    <string name="notif_completed_suffix">Tamamlandı</string>
+
+    <string name="tab_inbox">Bekleyenler</string>
+    <string name="tab_sessions">Oturumlar</string>
+    <string name="tab_activity">Etkinlik</string>
+
+    <string name="inbox_tier_waiting">Onay ve soru bekleyenler</string>
+    <string name="inbox_tier_errors">Hatalar ve devir uyarıları</string>
+    <string name="inbox_tier_outcomes">Yeni tamamlanan sonuçlar</string>
+    <string name="inbox_tier_running">Şu an çalışanlar</string>
+    <string name="inbox_tier_recent">Son tamamlananlar</string>
+    <string name="inbox_clear_title">Bekleyen karar kalmadı</string>
+    <string name="inbox_clear_subtitle">Aktif ajanlar sorunsuz çalışıyor.</string>
+    <string name="inbox_clear_cta">Çalışan oturumlara geç</string>
+    <string name="inbox_low_risk_in_app_note">Yalnızca uygulama içi · Kilit ekranında tek dokunuşla izin olmaz</string>
+
+    <string name="decision_next_request">Sonraki istek (%1$d kaldı)</string>
+
+    <string name="action_allow">İzin ver</string>
+    <string name="action_deny">Reddet</string>
+    <string name="action_steer">Yönlendir</string>
+    <string name="action_reply">Yanıtla</string>
+    <string name="action_handoff">Devret</string>
+    <string name="action_log">Günlük</string>
+    <string name="action_more">Diğer eylemler</string>
+    <string name="action_pin">Oturumu sabitle</string>
+    <string name="action_unpin">Sabitlemeyi kaldır</string>
+    <string name="action_mute">Bildirimleri sessize al</string>
+    <string name="action_unmute">Bildirim sesini aç</string>
+    <string name="action_watch">Bu turu izle</string>
+    <string name="action_unwatch">Tur izlemeyi kapat</string>
+    <string name="action_clear">Oturumu temizle</string>
+    <string name="action_clear_all_errors">Hataları temizle</string>
+
+    <string name="sessions_filter_all">Tümü</string>
+    <string name="sessions_filter_waiting">Bekleyen</string>
+    <string name="sessions_filter_running">Çalışan</string>
+    <string name="sessions_filter_completed">Biten</string>
+    <string name="sessions_empty_filter_title">Bu filtrede oturum yok</string>
+    <string name="sessions_empty_filter_cta">Filtreyi temizle</string>
+
+    <string name="detail_tab_now">Şimdi</string>
+    <string name="detail_tab_outcome">Sonuç</string>
+    <string name="detail_tab_log">Günlük</string>
+
+    <string name="settings_section_title">ÖZELLİKLER VE KONTROLLER</string>
+    <string name="settings_usage_limits_title">Kullanım limitleri</string>
+    <string name="settings_usage_limits_subtitle">Bağlam penceresi ve 5s / 7g hesap kotalarını göster.</string>
+    <string name="settings_daily_activity_title">Günlük etkinlik özeti</string>
+    <string name="settings_daily_activity_subtitle">Ajanlar sessizken günlük görev süresi, 7 günlük ritim ve kotaları göster.</string>
+    <string name="settings_handoff_title">Başka ajana devret</string>
+    <string name="settings_handoff_subtitle">Kota dolduğunda veya hata alındığında devir özetini öner.</string>
+    <string name="settings_remote_approvals_title">Uzaktan onaylar</string>
+    <string name="settings_remote_approvals_subtitle">Ajan izin istediğinde telefondan İzin ver / Reddet kartlarını göster.</string>
+    <string name="settings_view_activity">Etkinliği gör</string>
+
+    <string name="steer_title">Oturumu yönlendir</string>
+    <string name="steer_mode_now">Şimdi</string>
+    <string name="steer_mode_after_step">Adım sonrası</string>
+    <string name="steer_mode_pause">Duraklat</string>
+    <string name="steer_mode_handoff">Devret</string>
+    <string name="steer_placeholder_now">Sonraki adım için yönlendirme yaz…</string>
+    <string name="steer_placeholder_after_step">Bu turdan sonra iletilecek not yaz…</string>
+    <string name="steer_placeholder_pause_reason">İsteğe bağlı duraklatma nedeni…</string>
+    <string name="steer_send_now">Şimdi not gönder</string>
+    <string name="steer_queue_after_step">Adım sonrasına sıraya al</string>
+    <string name="steer_pause_turn">Turu güvenle duraklat</string>
+    <string name="steer_pause_explain">Ajanın bir sonraki araç adımından önce temiz bir duraklatma ister; güvenle inceleyebilir veya devredebilirsin.</string>
+    <string name="steer_pause_pending_banner">Sonraki araç adımında temiz duraklatma bekleniyor</string>
+    <string name="steer_queued_notes_count">%1$d not sırada</string>
+    <string name="steer_clear_queued">Temizle</string>
+    <string name="steer_idle_note_hint">Notlar, bu ajan bilgisayarında bir sonraki adımına başladığında iletilir. Hemen başka bir ajanla devam etmek için Devret sekmesine geç.</string>
+    <string name="steer_chip_minimal_diff">Değişikliği minimal tut</string>
+    <string name="steer_chip_run_tests">Sonraki adımda testleri çalıştır</string>
+    <string name="steer_chip_no_unrelated">İlgisiz dosyalara dokunma</string>
+    <string name="steer_chip_summarize">İlerlemeyi özetle</string>
+    <string name="steer_voice_start">Sesle yaz</string>
+    <string name="steer_voice_stop">Dinlemeyi durdur</string>
+    <string name="steer_deny_placeholder">Ajanı yönlendirmek için isteğe bağlı neden…</string>
+    <string name="steer_deny_now">Şimdi reddet</string>
+    <string name="steer_deny_and_steer">Reddet ve yönlendir</string>
+
+    <string name="handoff_title">Başka ajana devret</string>
+    <string name="handoff_preparing">Gizli bilgileri çıkarılmış devir özeti hazırlanıyor…</string>
+    <string name="handoff_step1_title">1. Mevcut ajanı duraklat</string>
+    <string name="handoff_step1_warning">Yedek ajanın aynı dosyaları düzenlemesinden önce %1$s oturumunu duraklat.</string>
+    <string name="handoff_step1_pause_cta">%1$s oturumunu şimdi duraklat</string>
+    <string name="handoff_step1_paused_pending">Duraklatma istendi — sonraki araç adımından önce güvenle duracak.</string>
+    <string name="handoff_step1_readonly_note">Özeti kopyalamak salt okunurdur ve her zaman güvenlidir.</string>
+    <string name="handoff_step2_title">2. Yedek ajanı seç</string>
+    <string name="handoff_step2_ready">Hazır</string>
+    <string name="handoff_step2_exhausted">%0 · Tükendi</string>
+    <string name="handoff_step3_title">3. Devir özetini gözden geçir</string>
+    <string name="handoff_copy_brief">Özeti kopyala</string>
+    <string name="handoff_copied_brief">Kopyalandı — bilgisayarına yapıştır</string>
+    <string name="handoff_share_brief">Devir özetini paylaş</string>
+    <string name="handoff_step4_title">4. Bilgisayarında başlat</string>
+    <string name="handoff_launch_plan_cta">%1$s ajanını salt okunur Plan Modunda başlat</string>
+    <string name="handoff_launch_plan_hint">Bilgisayarında salt okunur Plan Modunda başlar. Sen onaylayana kadar hiçbir dosya değiştirilmez.</string>
+
+    <string name="detail_loading_activity">Etkinlik yükleniyor…</string>
+    <string name="detail_subtab_steps">Adımlar</string>
+    <string name="detail_subtab_events">Olaylar</string>
+    <string name="detail_subtab_files">Dosyalar</string>
+    <string name="detail_errors_only">Yalnızca hatalar</string>
+
+    <string name="lock_open_to_approve">Onaylamak için Herdall\'ı aç</string>
+    <string name="lock_agents_running_count">%1$d ajan çalışıyor</string>
+    <string name="lock_requests_waiting_count">%1$d istek bekliyor</string>
+    <string name="decision_already_handled">Bu onay isteği zaten yanıtlandı veya bilgisayarına devredildi.</string>
+    <string name="rules_section_title">Aktif oturum kuralları</string>
+    <string name="rules_section_subtitle">Yalnızca bu oturumda eşleşen düşük riskli çağrıları otomatik onaylar (kalıcı değil).</string>
+    <string name="rules_revoke">Geri al</string>
+    <string name="rules_revoke_all">Tümünü geri al</string>
+    <string name="rules_expires_min">%1$d dk kaldı</string>
+    <string name="rules_gate_scope_hint">Bu oturumda 30 dk boyunca eşleşen çağrıları otomatik onaylar · İstediğin an geri al</string>
+
+    <string name="steer_mode_reply_idle">Yanıtla</string>
+    <string name="steer_reply_idle_explain">Bu %1$s CLI oturumunu bilgisayarında sıfır-TCC ile devam ettirir. Yazma işlemleri için uzaktan onaylar etkin kalır.</string>
+    <string name="steer_reply_idle_off_notice">Boştaki CLI oturumlarına yanıt Mac\'te kapalı. Herdall Ayarları → Baton Pass 2.0 ve Protokol Köprüleri\'nden açabilir veya Devret\'i kullanabilirsin.</string>
+    <string name="steer_placeholder_reply_idle">Bu oturumu devam ettirmek için yanıt yaz…</string>
+    <string name="steer_send_reply">Yanıtı gönder</string>
+
+    <string name="widget_home_title">Herdall Görevler</string>
+    <string name="widget_home_description">Onay bekleyen oturumları gör ve doğrudan karara geç.</string>
+    <string name="widget_home_all_quiet">Her şey yolunda</string>
+    <string name="widget_home_open_app">Herdall\'ı aç</string>
+    <string name="widget_home_summary_waiting">%1$d bekliyor</string>
+    <string name="widget_home_summary_running">%1$d çalışıyor</string>
+    <string name="widget_home_summary_error">%1$d hata</string>
+
+    <string name="quota_limit_reached">Kullanım limiti doldu</string>
+    <string name="advisory_inspect_other">Diğerini incele</string>
+    <string name="advisory_pause_turn">Turu duraklat</string>
+    <string name="activity_active_badge">ETKİNLİK · %1$d AKTİF</string>
+    <string name="activity_all_quiet">BAĞLI · HER ŞEY SAKİN</string>
+    <string name="activity_last_7_days">SON 7 GÜN</string>
+    <string name="activity_usage_per_agent">AJAN BAŞINA KALAN KULLANIM</string>
+    <string name="workspace_session_goal">OTURUM HEDEFİ</string>
+    <string name="workspace_latest">SON İSTEK</string>
+    <string name="workspace_recent_activity">SON ETKİNLİKLER</string>
+    <string name="workspace_stat_edits">%1$d düzenleme</string>
+    <string name="workspace_stat_reads">%1$d okuma</string>
+    <string name="workspace_stat_cmds">%1$d komut</string>
+    <string name="screenshot_send_title">EKRAN GÖRÜNTÜSÜ GÖNDER</string>
+    <string name="inbox_switch_host_a11y">%1$s bilgisayarına geç</string>
+</resources>

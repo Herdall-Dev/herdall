@@ -1,0 +1,10 @@
+// Herdall iOS Signing Template
+// Copy to `LocalSigning.xcconfig` (gitignored) and fill in your Apple Developer Team ID
+// before building for physical iPhone devices or archiving for TestFlight / App Store:
+//
+//   DEVELOPMENT_TEAM = YOUR_TEAM_ID
+//   PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*] = dev.herdall.ios
+//
+// Or pass DEVELOPMENT_TEAM=YOUR_TEAM_ID directly to ./scripts/build-ios-archive.sh
+
+#include? "LocalSigning.xcconfig"

@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#07090e" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6f8fb" media="(prefers-color-scheme: light)">
+  <meta name="apple-itunes-app" content="app-id=6845359298">
+  <title>Zero-Knowledge E2EE Security Architecture &amp; Self-Hosting | Herdall</title>
+  <meta name="description" content="Deep dive into Herdall’s security model: 1-RTT P-256 ECDH + AES-256-GCM E2EE relay, certificate-pinned LAN TLS 1.3, local secret redaction, signed offline revocation, hardened file preview, and self-hosting.">
+  <link rel="canonical" href="https://herdall.dev/security">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Herdall">
+  <meta property="og:title" content="Zero-Knowledge E2EE Security Architecture &amp; Self-Hosting | Herdall">
+  <meta property="og:description" content="Deep dive into Herdall’s security model: 1-RTT P-256 ECDH + AES-256-GCM E2EE relay, certificate-pinned LAN TLS 1.3, local secret redaction, signed offline revocation, hardened file preview, and self-hosting.">
+  <meta property="og:url" content="https://herdall.dev/security">
+  <meta property="og:image" content="https://herdall.dev/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Zero-Knowledge E2EE Security Architecture &amp; Self-Hosting | Herdall">
+  <meta name="twitter:description" content="Deep dive into Herdall’s security model: 1-RTT P-256 ECDH + AES-256-GCM E2EE relay, certificate-pinned LAN TLS 1.3, local secret redaction, signed offline revocation, hardened file preview, and self-hosting.">
+  <meta name="twitter:image" content="https://herdall.dev/og-image.png">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" as="style" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Home",
+            "item": "https://herdall.dev/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Security Architecture",
+            "item": "https://herdall.dev/security"
+          }
+        ]
+      },
+      {
+        "@type": "TechArticle",
+        "@id": "https://herdall.dev/security#article",
+        "headline": "Zero-Knowledge Security by Design",
+        "name": "Zero-Knowledge E2EE Security Architecture & Self-Hosting | Herdall",
+        "description": "Deep dive into Herdall’s security model: 1-RTT P-256 ECDH + AES-256-GCM E2EE relay, certificate-pinned LAN TLS 1.3, local secret redaction, signed offline revocation, hardened file preview, and self-hosting.",
+        "url": "https://herdall.dev/security",
+        "datePublished": "2026-12-18",
+        "dateModified": "2026-12-22",
+        "author": {
+          "@id": "https://herdall.dev/#organization"
+        },
+        "publisher": {
+          "@id": "https://herdall.dev/#organization"
+        },
+        "about": {
+          "@id": "https://herdall.dev/#software"
+        },
+        "isPartOf": {
+          "@id": "https://herdall.dev/#website"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Can relay.herdall.dev read my prompts, file previews, or approval decisions?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Live streams, file previews, Post-It steering notes, screenshot markups, and approval decisions are encrypted end-to-end with AES-256-GCM using keys derived exclusively on your host and paired phone. The relay forwards opaque ciphertext in memory only."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I report a security vulnerability?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Email security@herdall.dev for responsible disclosure. We review all security reports promptly and publish fixes transparently."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <svg class="svg-defs" aria-hidden="true" focusable="false">
+    <symbol id="icon-copy" viewBox="0 0 24 24">
+      <rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24">
+      <path d="M20 6L9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-arrow" viewBox="0 0 24 24">
+      <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand">
+        <img src="/favicon.svg" alt="" width="28" height="28">
+        <span>Herdall</span>
+      </a>
+      <nav class="primary-nav" aria-label="Primary">
+        <ul>
+          <li><a href="/#capabilities">Features</a></li>
+          <li><a href="/agents">Agents</a></li>
+          <li><a href="/compare">Compare</a></li>
+          <li><a href="/guides" aria-current="page">Guides</a></li>
+          <li><a href="/support">Support</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="scroll-progress" aria-hidden="true"></div>
+  </header>
+
+  <main class="section">
+    <article class="container-prose prose">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <ol>
+          <li><a href="/">Home</a></li>
+          <li aria-current="page">Security Architecture</li>
+        </ol>
+      </nav>
+
+      <p class="eyebrow">Security &amp; Cryptography Architecture</p>
+      <h1 id="main-content" tabindex="-1">Zero-Knowledge Security by Design</h1>
+      <p class="meta-note">Updated December 18, 2026 · MIT Open Source · Verified bit-for-bit across Rust, Swift CryptoKit, Android javax.crypto & TypeScript</p>
+      <p class="hero-lead"><strong>Direct answer:</strong> Herdall is architected so neither our relay server nor any third-party push network needs to trust or read your engineering sessions. Hooks strip secrets locally, Wi-Fi streams directly over certificate-pinned TLS 1.3, and 5G remote traffic uses forward-secret 1-RTT P-256 ECDH + AES-256-GCM end-to-end encryption.</p>
+
+      
+      <h2>1. Cryptographic Transport Layers</h2>
+      <ul>
+        <li><strong>Local Unix Domain Socket:</strong> Agent hooks emit redacted metadata to <code>~/.herdall/herdall.sock</code> with owner-only permissions (<code>0600</code>/<code>0700</code>) and a <code>&lt;50ms</code> fail-open budget. Loopback admin routes (<code>/v1/admin/*</code>) bind exclusively to <code>127.0.0.1</code> and are never exposed to LAN or relay clients.</li>
+        <li><strong>Direct LAN / Tailscale (Pinned TLS 1.3):</strong> Your host mints a local ECDSA P-256 certificate whose SHA-256 fingerprint is embedded directly in the single-use pairing QR code. Mobile clients verify that pin before streaming.</li>
+        <li><strong>5G Zero-Knowledge E2EE Relay (<code>relay.herdall.dev</code>):</strong> When off-LAN for 2.5 seconds, host and phone establish an ephemeral 1-RTT P-256 ECDH handshake authenticated by the per-device 256-bit pairing key, encrypting every frame with AES-256-GCM and monotonic counter-nonce replay protection. Pull request URLs are stripped at the relay egress choke point so links never leave your local network.</li>
+      </ul>
+
+      <h2>2. Signed Offline Device Revocation</h2>
+      <p>If your phone is lost or stolen, running <code>herdall devices revoke &lt;id&gt;</code> (or clicking <strong>Revoke</strong> in macOS Settings) invalidates the local token, clears push registrations, and publishes a cryptographically signed HMAC revocation proof to your room’s Cloudflare Durable Object — keeping that device locked out even while your Mac is asleep. Idle relay rooms automatically delete all Durable Object storage after 30 days.</p>
+
+      <h2>3. Hardened File, Diff &amp; Offline HTML Previewer</h2>
+      <ul>
+        <li>Opens files read-only with <code>O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC</code> and verifies canonical containment (<code>F_GETPATH</code> on macOS; <code>/proc/self/fd</code> + <code>(st_dev, st_ino)</code> match rejecting <code>(deleted)</code> paths on Linux).</li>
+        <li>Enforces a strict <code>96 KiB</code> cap, sensitive-path blocking, and secret redaction before any preview leaves your host.</li>
+        <li>Uses a 60-second macOS TCC circuit breaker so the daemon never stalls or spams macOS privacy prompts in protected folders.</li>
+        <li>Renders HTML prototypes inside an offline sandboxed WebView with <strong>JavaScript OFF by default</strong> and a strict CSP blocking all external network requests.</li>
+      </ul>
+
+      <h2>4. Push Privacy &amp; Strictly On-Device Voice</h2>
+      <ul>
+        <li><strong>Android E2EE FCM:</strong> Notification titles and bodies are encrypted with AES-256-GCM on your host before reaching Firebase Cloud Messaging; only your Android device can decrypt them.</li>
+        <li><strong>iOS Lock-Screen Privacy Mode:</strong> Run <code>herdall relay privacy on</code> to replace remote APNs alert copy with generic text (<em>“An agent needs your attention”</em>) and pause Relay Live Activities, or configure your own direct Apple <code>.p8</code> key via <code>herdall apns configure</code>.</li>
+        <li><strong>Fail-Closed On-Device Voice:</strong> Deny &amp; Steer and screenshot markup voice dictation enforces <code>requiresOnDeviceRecognition = true</code> on iOS and API 31+ <code>createOnDeviceSpeechRecognizer</code> on Android — zero cloud audio uploads.</li>
+      </ul>
+
+      <h2>5. Self-Hosting the Cloudflare Workers Relay</h2>
+      <p>The entire zero-knowledge relay lives in <code>relay/</code> with zero runtime npm dependencies. Deploy to your own Cloudflare account in minutes and point your hosts at it:</p>
+      <figure class="code-figure mb-lg">
+        <div class="code-figure-head">
+          <figcaption id="self-host-relay-caption">Self-host the E2EE Relay</figcaption>
+          <span class="copy-wrap">
+            <button
+              type="button"
+              class="copy-button"
+              command="--copy"
+              commandfor="self-host-relay-code"
+              aria-label="Copy Self-host the E2EE Relay"
+            >
+              <span class="icon-swap" aria-hidden="true">
+                <svg class="icon-copy" width="14" height="14" focusable="false"><use href="#icon-copy"></use></svg>
+                <svg class="icon-check" width="14" height="14" focusable="false"><use href="#icon-check"></use></svg>
+              </span>
+              <span>Copy</span>
+            </button>
+            <span class="copy-tip" role="status"></span>
+          </span>
+        </div>
+        <pre role="region" aria-labelledby="self-host-relay-caption" tabindex="0"><code id="self-host-relay-code">npm --prefix relay test &amp;&amp; npm --prefix relay run typecheck
+npx --prefix relay wrangler deploy --config relay/wrangler.toml
+herdall relay url https://your-relay.example.com</code></pre>
+      </figure>
+    
+      <section class="accordion" aria-labelledby="page-faq-heading">
+        <h2 id="page-faq-heading">Frequently Asked Questions</h2>
+        <details>
+          <summary>Can relay.herdall.dev read my prompts, file previews, or approval decisions?</summary>
+          <div class="faq-body">
+            <p>No. Live streams, file previews, Post-It steering notes, screenshot markups, and approval decisions are encrypted end-to-end with AES-256-GCM using keys derived exclusively on your host and paired phone. The relay forwards opaque ciphertext in memory only.</p>
+          </div>
+        </details>
+        <details>
+          <summary>How do I report a security vulnerability?</summary>
+          <div class="faq-body">
+            <p>Email security@herdall.dev for responsible disclosure. We review all security reports promptly and publish fixes transparently.</p>
+          </div>
+        </details>
+      </section>
+      <section aria-labelledby="related-heading" class="mt-md">
+        <h2 id="related-heading">Related guides</h2>
+        <ul class="related-links">
+          <li><a href="/privacy">Privacy Policy &amp; Data Safety</a></li>
+          <li><a href="/docs/linux-vps">Linux / VPS Zero-Port Architecture</a></li>
+          <li><a href="/compare">Compare Security vs Alternatives</a></li>
+        </ul>
+      </section>
+      <section class="cta-band" aria-labelledby="cta-band-heading">
+        <h2 id="cta-band-heading">Start monitoring in 60 seconds</h2>
+        <p>Install on Apple Silicon macOS 14+ or headless Linux / VPS, enable passive fail-open hooks, and pair iPhone or Android by QR &mdash; zero accounts, zero cloud database.</p>
+        <div class="actions">
+          <a href="https://github.com/Herdall-Dev/herdall-releases/releases/latest" class="btn primary btn-icon-end">
+            <span>Download for macOS</span>
+            <svg width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-arrow"></use></svg>
+          </a>
+          <a href="https://apps.apple.com/us/app/herdall/id6845359298" target="_blank" rel="noopener noreferrer" class="btn">iOS App Store</a>
+          <a href="/docs/linux-vps" class="btn">Linux / VPS Guide</a>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Herdall &mdash; Mission control for coding agents.</span>
+      <nav aria-label="Footer">
+        <ul class="footer-links">
+          <li><a href="/">Overview</a></li>
+          <li><a href="/agents">Agents</a></li>
+          <li><a href="/compare">Compare</a></li>
+          <li><a href="/guides">Guides</a></li>
+          <li><a href="/security">Security</a></li>
+          <li><a href="/changelog">Changelog</a></li>
+          <li><a href="/privacy">Privacy</a></li>
+          <li><a href="/support">Support</a></li>
+          <li><a href="https://github.com/Herdall-Dev/herdall-releases">GitHub</a></li>
+          <li><a href="/llms.txt">llms.txt</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

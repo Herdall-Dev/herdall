@@ -1,0 +1,18 @@
+{
+  "conversation_id": "17b81640-820b-4128-ab9d-4b61b1aa18ae",
+  "session_id": "17b81640-820b-4128-ab9d-4b61b1aa18ae",
+  "hook_event_name": "postToolUseFailure",
+  "cursor_version": "3.33.23",
+  "workspace_roots": [
+    "/tmp/demo-repo"
+  ],
+  "model": "grok-4.7",
+  "tool_name": "Shell",
+  "tool_input": {
+    "command": "npm test"
+  },
+  "tool_use_id": "call-2",
+  "error_message": "command timed out",
+  "failure_type": "timeout",
+  "duration": 5000
+}

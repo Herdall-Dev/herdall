@@ -1,0 +1,18 @@
+{
+  "cwd": "/Users/dev/herdall",
+  "effort": {
+    "level": "high"
+  },
+  "hook_event_name": "PreToolUse",
+  "permission_mode": "auto",
+  "prompt_id": "d44fdfc7-3d32-4dd0-84f6-15ecb37ed0ed",
+  "session_id": "78819cbf-58cf-4acb-abde-abd46212ec63",
+  "tool_input": {
+    "file_path": "/Users/dev/herdall/src/server.rs",
+    "old_string": "SECRET_BODY",
+    "new_string": "NEW_SECRET_BODY"
+  },
+  "tool_name": "Edit",
+  "tool_use_id": "toolu_01LnBuN9jrvFGvAGXvwjvEda",
+  "transcript_path": "/Users/dev/.claude/projects/herdall/78819cbf.jsonl"
+}

@@ -1,0 +1,11 @@
+{
+  "event_type": "session.error",
+  "cwd": "/Users/dev/herdall",
+  "properties": {
+    "sessionID": "ses_7f3a9c21e5ffQm2K8vXr1bN4tD",
+    "error": {
+      "name": "MessageAbortedError",
+      "data": { "message": "The operation was aborted." }
+    }
+  }
+}

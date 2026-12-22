@@ -1,0 +1,18 @@
+{
+  "clineVersion": "3.42.0",
+  "hookName": "UserPromptSubmit",
+  "timestamp": "1766232000123",
+  "taskId": "1766232000123",
+  "workspaceRoots": [
+    "/Users/dev/herdall"
+  ],
+  "userId": "CANARY_USER_ID",
+  "model": {
+    "provider": "unknown",
+    "slug": "unknown"
+  },
+  "userPromptSubmit": {
+    "prompt": "Add retry logic to the webhook client",
+    "attachments": []
+  }
+}
