@@ -60,7 +60,7 @@ In Cloudflare Dashboard (`herdall.dev` zone):
 
 ---
 
-## 3. macOS Universal Signed & Notarized DMG + Homebrew Cask
+## 3. macOS (Apple Silicon) Signed & Notarized DMG + Homebrew Cask
 
 1. Store Notary credentials once in your macOS Keychain:
    ```bash
@@ -71,17 +71,17 @@ In Cloudflare Dashboard (`herdall.dev` zone):
    ```
 2. Build, inside-out codesign (Hardened Runtime), notarize, and staple:
    ```bash
-   UNIVERSAL=1 \
-   HERDALL_VERSION=0.1.0 \
+   UNIVERSAL=0 \
+   HERDALL_VERSION=<version> \
    APPLE_DEVELOPER_ID="Developer ID Application: Your Name (<TEAM_ID>)" \
    APPLE_NOTARY_PROFILE="herdall-notary" \
    ./scripts/package-mac-dmg.sh
    ```
 3. Verify Gatekeeper acceptance before upload:
    ```bash
-   spctl --assess --type open --context context:primary-signature --verbose dist/Herdall-0.1.0.dmg
+   spctl --assess --type open --context context:primary-signature --verbose dist/Herdall-<version>.dmg
    ```
-4. Update `packaging/homebrew/herdall.rb` with the version and SHA-256 from `dist/Herdall-0.1.0.dmg.sha256` and publish to your Homebrew tap (`homebrew-tap/Casks/herdall.rb`).
+4. Update `packaging/homebrew/herdall.rb` with the version and SHA-256 from `dist/Herdall-<version>.dmg.sha256` and publish to your Homebrew tap (`homebrew-tap/Casks/herdall.rb`).
 
 ---
 
@@ -110,8 +110,8 @@ In Cloudflare Dashboard (`herdall.dev` zone):
 1. Place your Firebase Android config at `mobile/androidApp/google-services.json` (gitignored; automatically picked up by `mobile/androidApp/build.gradle.kts` to activate E2EE FCM).
 2. Generate or reference your upload keystore and build signed R8-minified APK + Play Store AAB:
    ```bash
-   export HERDALL_VERSION=0.1.0
-   export HERDALL_ANDROID_VERSION_CODE=1
+   export HERDALL_VERSION=<version>
+   export HERDALL_ANDROID_VERSION_CODE=<next version code>
    export HERDALL_ANDROID_KEYSTORE_PATH=/path/to/herdall-release.jks
    export HERDALL_ANDROID_KEYSTORE_PASSWORD="..."
    export HERDALL_ANDROID_KEY_ALIAS="herdall"

@@ -1,6 +1,6 @@
 # Herdall Privacy Policy
 
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-22
 **Published URL:** `https://herdall.dev/privacy`
 
 Herdall is a **local-first, zero-account, zero-telemetry** mission control and companion app for coding agents running on your Mac.
@@ -19,6 +19,8 @@ All coding-agent observation happens locally inside the `herdall` daemon on your
 2. API keys, tokens, file bodies, diffs, and raw conversation transcripts are redacted or stripped before persistence. Bounded short-lived history lives locally in `~/.herdall/` with owner-only file permissions (`0600` / `0700`).
 3. Baton Pass session handoffs package repository, branch, and redacted progress context locally on your Mac to launch another installed agent — handoff context is never stored in a cloud database.
 4. On local Wi-Fi (or your own Tailscale tailnet), updates stream **directly** from your Mac to your paired phone over certificate-pinned **TLS 1.3** authenticated with a revocable **256-bit device token**, without touching any external server.
+5. **File preview (off by default):** When you turn it on and open a file or diff from a session on your phone, the daemon reads that file on your host, blocks sensitive paths, redacts secrets, limits it to 96 KB, and sends it only to your paired phone. Previews over the remote relay need a separate setting.
+6. **Remote approvals (off by default):** An approval request for an edit shows a short redacted excerpt of the proposed change on your paired phone. The excerpt is kept in `~/.herdall/` on your host until the request is resolved.
 
 ## 3. Optional Remote E2EE Relay (`relay.herdall.dev`)
 

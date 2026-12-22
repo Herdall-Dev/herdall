@@ -83,14 +83,16 @@
       </nav>
 
       <h1 id="main-content" tabindex="-1">Herdall Privacy Policy</h1>
-      <p class="meta-note">Last updated: December 18, 2026 &middot; Applies to Herdall for macOS, Linux, iOS, Android, and relay.herdall.dev</p>
+      <p class="meta-note">Last updated: December 22, 2026 &middot; Applies to Herdall for macOS, Linux, iOS, Android, and relay.herdall.dev</p>
 
       <div class="callout">
         <p>
           <strong>Plain-language summary:</strong> Herdall requires no user account, collects zero
-          analytics or advertising identifiers, never reads or uploads your source code, and keeps
-          all live remote streams end-to-end encrypted with AES-256-GCM keys that never leave your
-          host machine (Mac or Linux VPS) and paired phone.
+          analytics or advertising identifiers, and never collects your source code. If you turn on
+          file preview or remote approvals (both off by default), the file or change shown is
+          redacted and sent only to your paired phone. All live remote streams are end-to-end
+          encrypted with AES-256-GCM keys that never leave your host machine (Mac or Linux VPS) and
+          paired phone.
         </p>
       </div>
 
@@ -112,6 +114,8 @@
         <li>Short-lived bounded session history is stored locally on your host in <code>~/.herdall/</code> with owner-only permissions (<code>0600</code> / <code>0700</code>).</li>
         <li>Baton Pass session handoffs package repository, branch, and redacted progress context locally on your host to launch another installed agent — handoff prompts are never uploaded to a cloud database.</li>
         <li>When your phone is on the same Wi-Fi network (or your own Tailscale tailnet), updates stream directly from your host over certificate-pinned <strong>TLS 1.3</strong> without touching any external server.</li>
+        <li><strong>File preview (off by default):</strong> When you turn it on and open a file or diff from a session on your phone, the daemon reads that file on your host, blocks sensitive paths, redacts secrets, limits it to 96 KB, and sends it only to your paired phone. Previews over the remote relay need a separate setting.</li>
+        <li><strong>Remote approvals (off by default):</strong> An approval request for an edit shows a short redacted excerpt of the proposed change on your paired phone. The excerpt is kept in <code>~/.herdall/</code> on your host until the request is resolved.</li>
         <li>Pull request URLs remain on the local network and are stripped at the relay egress boundary before any remote relay frame is emitted.</li>
       </ul>
 

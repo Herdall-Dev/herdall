@@ -8,19 +8,19 @@
   <meta name="theme-color" content="#f6f8fb" media="(prefers-color-scheme: light)">
   <meta name="apple-itunes-app" content="app-id=6845359298">
   <title>Changelog &amp; Release Notes | Herdall</title>
-  <meta name="description" content="Version history and release notes for Herdall (v0.8.1 through v0.2.0): Decision Inbox, Home Widgets, zero-TCC idle CLI reply, EN/TR localization, every-agent parity, renewable approval leases, Linux VPS daemon, and Baton Pass v2.">
+  <meta name="description" content="Version history and release notes for Herdall (v0.8.2 through v0.2.0): Decision Inbox, Home Widgets, zero-TCC idle CLI reply, EN/TR localization, every-agent parity, renewable approval leases, Linux VPS daemon, and Baton Pass v2.">
   <link rel="canonical" href="https://herdall.dev/changelog">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Herdall">
   <meta property="og:title" content="Changelog &amp; Release Notes | Herdall">
-  <meta property="og:description" content="Version history and release notes for Herdall (v0.8.1 through v0.2.0): Decision Inbox, Home Widgets, zero-TCC idle CLI reply, EN/TR localization, every-agent parity, renewable approval leases, Linux VPS daemon, and Baton Pass v2.">
+  <meta property="og:description" content="Version history and release notes for Herdall (v0.8.2 through v0.2.0): Decision Inbox, Home Widgets, zero-TCC idle CLI reply, EN/TR localization, every-agent parity, renewable approval leases, Linux VPS daemon, and Baton Pass v2.">
   <meta property="og:url" content="https://herdall.dev/changelog">
   <meta property="og:image" content="https://herdall.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Changelog &amp; Release Notes | Herdall">
-  <meta name="twitter:description" content="Version history and release notes for Herdall (v0.8.1 through v0.2.0): Decision Inbox, Home Widgets, zero-TCC idle CLI reply, EN/TR localization, every-agent parity, renewable approval leases, Linux VPS daemon, and Baton Pass v2.">
+  <meta name="twitter:description" content="Version history and release notes for Herdall (v0.8.2 through v0.2.0): Decision Inbox, Home Widgets, zero-TCC idle CLI reply, EN/TR localization, every-agent parity, renewable approval leases, Linux VPS daemon, and Baton Pass v2.">
   <meta name="twitter:image" content="https://herdall.dev/og-image.png">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
@@ -55,7 +55,7 @@
         "@id": "https://herdall.dev/changelog#article",
         "headline": "Herdall Changelog",
         "name": "Changelog & Release Notes | Herdall",
-        "description": "Version history and release notes for Herdall (v0.8.1 through v0.2.0): Decision Inbox, Home Widgets, zero-TCC idle CLI reply, EN/TR localization, every-agent parity, renewable approval leases, Linux VPS daemon, and Baton Pass v2.",
+        "description": "Version history and release notes for Herdall (v0.8.2 through v0.2.0): Decision Inbox, Home Widgets, zero-TCC idle CLI reply, EN/TR localization, every-agent parity, renewable approval leases, Linux VPS daemon, and Baton Pass v2.",
         "url": "https://herdall.dev/changelog",
         "datePublished": "2026-12-18",
         "dateModified": "2026-12-22",
@@ -122,14 +122,26 @@
 
       <p class="eyebrow">Release History · MIT Open Source</p>
       <h1 id="main-content" tabindex="-1">Herdall Changelog</h1>
-      <p class="meta-note">Latest release: v0.8.1 (December 22, 2026) · Downloads on GitHub Releases & Homebrew Cask</p>
+      <p class="meta-note">Latest release: v0.8.2 (December 22, 2026) · Downloads on GitHub Releases & Homebrew Cask</p>
       <p class="hero-lead">Track every release across the Rust daemon, Cloudflare Durable Objects E2EE relay, macOS Menu Bar app, iOS Dynamic Island companion, and Android app.</p>
 
       
       <section class="changelog-entry">
         <div class="changelog-head">
-          <h2>v0.8.1 &mdash; Decision Inbox Host Switcher, Swipe-to-Defer &amp; Data-Only A2UI</h2>
+          <h2>v0.8.2 &mdash; Linux Packages &amp; Relay Access Through a Proxy</h2>
           <span class="pill emerald">Dec 22, 2026</span>
+        </div>
+        <ul>
+          <li><strong>Linux Packages:</strong> Static <code>x86_64</code> and <code>aarch64</code> builds that run on any distribution, with a one-line installer that verifies the SHA-256 checksum.</li>
+          <li><strong>Relay Through an HTTP Proxy:</strong> The daemon can reach the relay from networks whose only way out is an HTTP <code>CONNECT</code> proxy. A proxy that decrypts the traffic is refused.</li>
+          <li><strong>Proxy Variables Now Apply:</strong> The relay connection uses <code>HTTPS_PROXY</code>, <code>HTTP_PROXY</code> and <code>ALL_PROXY</code> when the daemon sees them. Set <code>NO_PROXY=relay.herdall.dev</code> to keep a direct connection.</li>
+        </ul>
+      </section>
+
+      <section class="changelog-entry">
+        <div class="changelog-head">
+          <h2>v0.8.1 &mdash; Decision Inbox Host Switcher, Swipe-to-Defer &amp; Data-Only A2UI</h2>
+          <span class="pill">Dec 22, 2026</span>
         </div>
         <ul>
           <li><strong>Decision Inbox Host Switcher &amp; Swipe-to-Defer:</strong> Switch across paired Macs and headless Linux VPS hosts directly inside the Inbox and defer non-urgent alerts cleanly with one swipe.</li>

@@ -549,10 +549,10 @@ const PAGES = [
     route: '/compare',
     title: 'Herdall vs Agentfy, ClaudeWatch, Claude Remote Control & Alternatives | Comparison',
     description:
-      'Factual comparison of Herdall v0.8.1 vs Claude Code Remote Control (/remote-control), Agentfy, ClaudeWatch (claude-island), AI Watchman / CC Monitor, agentproto, Mac notch apps, DIY ntfy/Telegram hooks, and tmux + SSH.',
+      'Factual comparison of Herdall v0.8.2 vs Claude Code Remote Control (/remote-control), Agentfy, ClaudeWatch (claude-island), AI Watchman / CC Monitor, agentproto, Mac notch apps, DIY ntfy/Telegram hooks, and tmux + SSH.',
     eyebrow: 'Honest Technical Comparison · 2026',
     h1: 'Herdall vs Coding Agent Monitoring Alternatives',
-    metaNote: 'Updated December 22, 2026 · Comparing Herdall v0.8.1 across multi-agent support, mobile E2EE, Baton Pass handoffs, and Linux VPS coverage',
+    metaNote: 'Updated December 22, 2026 · Comparing Herdall v0.8.2 across multi-agent support, mobile E2EE, Baton Pass handoffs, and Linux VPS coverage',
     lead: '<strong>Direct answer:</strong> Use Anthropic’s <code>/remote-control</code> if you only ever run Claude Code and are comfortable routing sessions through Anthropic’s cloud. Use <strong>Herdall</strong> if you run multiple coding agents (Claude Code, Codex CLI, Antigravity, Gemini CLI, Cursor, OpenCode, Windsurf, Cline), want zero-knowledge E2EE with zero accounts, need native iPhone Dynamic Island, Home Widgets &amp; Android 16 Live Updates, monitor headless Linux VPS hosts, or want 1-tap Baton Pass quota handoffs.',
     navActive: 'compare',
     breadcrumbs: [{ name: 'Compare', route: '/compare' }],
@@ -565,7 +565,7 @@ const PAGES = [
           <thead>
             <tr>
               <th scope="col">Capability</th>
-              <th scope="col">Herdall (v0.8.1)</th>
+              <th scope="col">Herdall (v0.8.2)</th>
               <th scope="col">Claude <code>/remote-control</code></th>
               <th scope="col">Mac Notch Apps (Claude Island / Vibe Island)</th>
               <th scope="col">DIY <code>ntfy.sh</code> / Telegram Hooks</th>
@@ -641,7 +641,7 @@ const PAGES = [
           <thead>
             <tr>
               <th scope="col">Capability</th>
-              <th scope="col">Herdall (v0.8.1)</th>
+              <th scope="col">Herdall (v0.8.2)</th>
               <th scope="col">Agentfy</th>
               <th scope="col">ClaudeWatch (<code>claude-island</code>)</th>
               <th scope="col">AI Watchman / CC Monitor</th>
@@ -1136,18 +1136,30 @@ herdall relay url https://your-relay.example.com`,
     route: '/changelog',
     title: 'Changelog & Release Notes | Herdall',
     description:
-      'Version history and release notes for Herdall (v0.8.1 through v0.2.0): Decision Inbox, Home Widgets, zero-TCC idle CLI reply, EN/TR localization, every-agent parity, renewable approval leases, Linux VPS daemon, and Baton Pass v2.',
+      'Version history and release notes for Herdall (v0.8.2 through v0.2.0): Decision Inbox, Home Widgets, zero-TCC idle CLI reply, EN/TR localization, every-agent parity, renewable approval leases, Linux VPS daemon, and Baton Pass v2.',
     eyebrow: 'Release History · MIT Open Source',
     h1: 'Herdall Changelog',
-    metaNote: 'Latest release: v0.8.1 (December 22, 2026) · Downloads on GitHub Releases & Homebrew Cask',
+    metaNote: 'Latest release: v0.8.2 (December 22, 2026) · Downloads on GitHub Releases & Homebrew Cask',
     lead: 'Track every release across the Rust daemon, Cloudflare Durable Objects E2EE relay, macOS Menu Bar app, iOS Dynamic Island companion, and Android app.',
     navActive: 'guides',
     breadcrumbs: [{ name: 'Changelog', route: '/changelog' }],
     bodyHtml: `
       <section class="changelog-entry">
         <div class="changelog-head">
-          <h2>v0.8.1 &mdash; Decision Inbox Host Switcher, Swipe-to-Defer &amp; Data-Only A2UI</h2>
+          <h2>v0.8.2 &mdash; Linux Packages &amp; Relay Access Through a Proxy</h2>
           <span class="pill emerald">Dec 22, 2026</span>
+        </div>
+        <ul>
+          <li><strong>Linux Packages:</strong> Static <code>x86_64</code> and <code>aarch64</code> builds that run on any distribution, with a one-line installer that verifies the SHA-256 checksum.</li>
+          <li><strong>Relay Through an HTTP Proxy:</strong> The daemon can reach the relay from networks whose only way out is an HTTP <code>CONNECT</code> proxy. A proxy that decrypts the traffic is refused.</li>
+          <li><strong>Proxy Variables Now Apply:</strong> The relay connection uses <code>HTTPS_PROXY</code>, <code>HTTP_PROXY</code> and <code>ALL_PROXY</code> when the daemon sees them. Set <code>NO_PROXY=relay.herdall.dev</code> to keep a direct connection.</li>
+        </ul>
+      </section>
+
+      <section class="changelog-entry">
+        <div class="changelog-head">
+          <h2>v0.8.1 &mdash; Decision Inbox Host Switcher, Swipe-to-Defer &amp; Data-Only A2UI</h2>
+          <span class="pill">Dec 22, 2026</span>
         </div>
         <ul>
           <li><strong>Decision Inbox Host Switcher &amp; Swipe-to-Defer:</strong> Switch across paired Macs and headless Linux VPS hosts directly inside the Inbox and defer non-urgent alerts cleanly with one swipe.</li>
@@ -1255,7 +1267,7 @@ herdall relay url https://your-relay.example.com`,
     description: agent.description,
     eyebrow: `${agent.shortName} · ${agent.kicker}`,
     h1: agent.h1,
-    metaNote: `Updated December 22, 2026 · Herdall v0.8.1 · Works on macOS 14+, Linux VPS, iOS & Android`,
+    metaNote: `Updated December 22, 2026 · Herdall v0.8.2 · Works on macOS 14+, Linux VPS, iOS & Android`,
     lead: agent.lead,
     navActive: 'agents',
     breadcrumbs: [
@@ -1300,7 +1312,7 @@ herdall relay url https://your-relay.example.com`,
     eyebrow: 'Guides & Tutorials · Practical Workflows',
     h1: 'Coding Agent Guides & Tutorials',
     metaNote: 'Updated December 22, 2026 · Step-by-step workflows for Claude Code, Codex CLI, Antigravity, Gemini CLI, OpenCode & Linux VPS',
-    lead: '<strong>Answer-first technical guides</strong> written for developers running long-lived autonomous coding loops — covering manual methods alongside automated local-first workflows with Herdall v0.8.1.',
+    lead: '<strong>Answer-first technical guides</strong> written for developers running long-lived autonomous coding loops — covering manual methods alongside automated local-first workflows with Herdall v0.8.2.',
     navActive: 'guides',
     datePublished: '2026-12-22',
     breadcrumbs: [{ name: 'Guides', route: '/guides' }],
@@ -1352,7 +1364,7 @@ herdall relay url https://your-relay.example.com`,
       { href: '/agents', label: 'All 9+ Supported Agents' },
       { href: '/features/baton-pass', label: 'Baton Pass v2 Overview' },
       { href: '/docs/linux-vps', label: 'Linux / VPS Reference' },
-      { href: '/changelog', label: 'v0.8.1 Changelog' },
+      { href: '/changelog', label: 'v0.8.2 Changelog' },
     ],
   },
 
@@ -1364,7 +1376,7 @@ herdall relay url https://your-relay.example.com`,
       'Step-by-step guide to handing off a Claude Code session to Codex CLI or Gemini CLI when hitting the rolling 5-hour limit: manual HANDOFF.md + Git checkpoint vs automated secret-redacted Baton Pass v2.',
     eyebrow: 'Guide · Quota Continuity',
     h1: 'How to Hand Off Claude Code to Codex CLI at the 5-Hour Limit',
-    metaNote: 'Published December 22, 2026 · Works standalone with manual HANDOFF.md or automated locally with Herdall v0.8.1 Baton Pass v2',
+    metaNote: 'Published December 22, 2026 · Works standalone with manual HANDOFF.md or automated locally with Herdall v0.8.2 Baton Pass v2',
     lead: '<strong>Direct answer:</strong> Because both Claude Code and Codex CLI operate directly inside your local Git repository, you can continue mid-refactor without losing work by writing a structured state checkpoint (manual <code>HANDOFF.md</code> + WIP commit) before the rolling 5-hour cap locks out — or by letting <strong>Herdall Baton Pass v2</strong> continuously capture your goal, prompt arc, active plan, Turn N-1 outcome, and secret-redacted Git state locally for a 1-tap handoff even after a sudden HTTP 429.',
     navActive: 'guides',
     datePublished: '2026-12-22',
@@ -1559,7 +1571,7 @@ herdall handoff --copy  # Copy secret-redacted Baton Pass v2 brief locally`,
           </thead>
           <tbody>
             <tr>
-              <td><strong>Herdall (v0.8.1)</strong></td>
+              <td><strong>Herdall (v0.8.2)</strong></td>
               <td><span class="badge-yes">Yes + Home Widgets</span></td>
               <td><span class="badge-yes">LAN TLS 1.3 &rarr; 5G E2EE</span> (0 accounts)</td>
               <td><span class="badge-yes">9+ harnesses</span></td>
@@ -1678,7 +1690,7 @@ herdall relay privacy on`,
       <h2>Security Layers Inside Herdall’s Approval Gate</h2>
       <div class="table-wrap mb-lg">
         <table>
-          <caption>Defense-in-depth safeguards in Herdall v0.8.1 remote approvals</caption>
+          <caption>Defense-in-depth safeguards in Herdall v0.8.2 remote approvals</caption>
           <thead>
             <tr>
               <th scope="col">Safeguard</th>
@@ -1816,7 +1828,7 @@ systemctl --user status herdall`,
       </ul>
 
       <h2>Managing a Mac + VPS Fleet from One Phone</h2>
-      <p>With Herdall v0.8.1, one iPhone or Android device pairs with multiple hosts (<code>paired_hosts_v2</code>). Use the <strong>Decision Inbox host switcher</strong> to jump straight from your MacBook Pro to your production build VPS whenever an agent finishes or waits for input.</p>
+      <p>With Herdall v0.8.2, one iPhone or Android device pairs with multiple hosts (<code>paired_hosts_v2</code>). Use the <strong>Decision Inbox host switcher</strong> to jump straight from your MacBook Pro to your production build VPS whenever an agent finishes or waits for input.</p>
     `,
     faqs: [
       {

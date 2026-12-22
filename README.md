@@ -24,7 +24,7 @@ Herdall observes your local coding agents passively on macOS and streams glancea
 | **Shared Mobile Core** | `mobile/shared/` | Kotlin Multiplatform (`A2uiStore`, `HerdallController`, cross-platform P-256/AES-GCM crypto, 2.5s parallel LAN probe → E2EE Relay failover, probe-before-switch LAN upgrade, 15d push capability cache, Demo Mode) |
 | **iOS Companion** | `mobile/iosApp/` | SwiftUI + CryptoKit + AVFoundation QR + Bonjour + Dynamic Island Live Activity (`HerdallWidgetExtension`) + Rich Push Agent Badges (`HerdallNotificationService`) |
 | **Android Companion** | `mobile/androidApp/` | Jetpack Compose + CameraX/ML Kit QR + NSD + E2EE `HerdallMessagingService` + FCM Standby + Android 16 Promoted Ongoing Live Updates + R8/AAB release config |
-| **Public Web & Store Compliance Site** | `site/` | Lightweight zero-dependency static site for `herdall.dev` (`/`, `/privacy`, `/support`, Cloudflare Pages `_headers`) |
+| **Public Web & Store Compliance Site** | `site/` | Lightweight zero-dependency static site for `herdall.dev` (`/`, `/privacy`, `/support`, Cloudflare Workers Static Assets, `_headers`) |
 
 ---
 
@@ -107,7 +107,7 @@ xcodebuild -project mobile/iosApp/Herdall.xcodeproj -scheme Herdall \
 ### Packaging & Store Distribution
 See [docs/RELEASE.md](docs/RELEASE.md) for the complete end-to-end production release runbook covering:
 - Deploying `relay.herdall.dev` (Cloudflare Worker + Durable Objects + Wrangler secrets)
-- Deploying `herdall.dev` (`/`, `/privacy`, `/support` on Cloudflare Pages from `site/`)
+- Deploying `herdall.dev` (`/`, `/privacy`, `/support` on Cloudflare Workers Static Assets from `site/`)
 - Building & notarizing the Apple Silicon (`aarch64-apple-darwin`, `UNIVERSAL=0`) macOS DMG + Homebrew Cask
 - Archiving & submitting iOS (`Herdall`, `HerdallWidgetExtension`, `HerdallNotificationService`) to TestFlight / App Store Connect
 - Signing & publishing the Android R8 Play Store AAB with Firebase E2EE FCM
