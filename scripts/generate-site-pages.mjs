@@ -292,7 +292,7 @@ ${breadcrumbHtml}
           <li><a href="/changelog">Changelog</a></li>
           <li><a href="/privacy">Privacy</a></li>
           <li><a href="/support">Support</a></li>
-          <li><a href="https://github.com/Herdall-Dev/herdall-releases">GitHub</a></li>
+          <li><a href="https://github.com/Herdall-Dev/herdall">GitHub</a></li>
           <li><a href="/llms.txt">llms.txt</a></li>
         </ul>
       </nav>
@@ -1105,7 +1105,7 @@ herdall devices list`,
       </ul>
 
       <h2>5. Self-Hosting the Cloudflare Workers Relay</h2>
-      <p>The entire zero-knowledge relay lives in <code>relay/</code> with zero runtime npm dependencies. Deploy to your own Cloudflare account in minutes and point your hosts at it:</p>
+      <p>The entire zero-knowledge relay lives in <a href="https://github.com/Herdall-Dev/herdall/tree/main/relay"><code>relay/</code></a> with zero runtime npm dependencies. Deploy to your own Cloudflare account in minutes and point your hosts at it:</p>
       ${renderCodeBlock(
         'self-host-relay',
         'Self-host the E2EE Relay',
@@ -1824,7 +1824,7 @@ systemctl --user status herdall`,
         <li><strong>Automatic Virtual NIC Filtering:</strong> Ignores <code>docker*</code>, <code>br-*</code>, <code>veth*</code>, <code>virbr*</code>, <code>cni*</code>, <code>flannel*</code>, <code>cali*</code>, <code>cilium*</code>, <code>podman*</code>, and <code>wg*</code> interfaces automatically.</li>
         <li><strong><code>KillMode=process</code> Safety:</strong> Upgrading or restarting the Herdall daemon never sends SIGTERM to your active Claude Code, Codex CLI, or <code>tmux</code> child processes.</li>
         <li><strong>Inode-Verified File Previews:</strong> Linux previews check <code>/proc/self/fd</code> canonical paths and <code>(st_dev, st_ino)</code> identity (rejecting unlinked <code>(deleted)</code> paths), redact secrets, and cap reads at 96 KiB.</li>
-        <li><strong>Optional Self-Hosted Relay:</strong> Prefer your own infrastructure? Deploy <code>relay/</code> to your own Cloudflare account and run <code>herdall relay url https://your-relay.example.com</code>.</li>
+        <li><strong>Optional Self-Hosted Relay:</strong> Prefer your own infrastructure? Deploy <a href="https://github.com/Herdall-Dev/herdall/tree/main/relay"><code>relay/</code></a> to your own Cloudflare account and run <code>herdall relay url https://your-relay.example.com</code>.</li>
       </ul>
 
       <h2>Managing a Mac + VPS Fleet from One Phone</h2>

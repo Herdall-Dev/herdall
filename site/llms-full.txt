@@ -3,6 +3,7 @@
 Canonical Website: https://herdall.dev
 Current Release: v0.8.2 (December 22, 2026)
 License: MIT Open Source
+Source Code (MIT): https://github.com/Herdall-Dev/herdall
 GitHub Releases: https://github.com/Herdall-Dev/herdall-releases
 Homebrew Cask: `brew install --cask herdall-dev/tap/herdall`
 iOS App Store: https://apps.apple.com/us/app/herdall/id6845359298

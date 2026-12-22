@@ -36,6 +36,7 @@ Direct Wi-Fi/Tailscale sessions stream over certificate-pinned TLS 1.3; off-netw
 
 ## Installation
 - macOS Homebrew Cask: `brew install --cask herdall-dev/tap/herdall`
+- Source Code (MIT): https://github.com/Herdall-Dev/herdall
 - macOS Signed & Notarized DMG: https://github.com/Herdall-Dev/herdall-releases/releases/latest
 - Linux / Headless VPS (`x86_64` / `aarch64`): `curl -fsSL https://raw.githubusercontent.com/Herdall-Dev/herdall-releases/main/scripts/install-linux.sh | sh` then `herdall setup --profile vps --pair`
 - iOS App Store: https://apps.apple.com/us/app/herdall/id6845359298
