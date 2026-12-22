@@ -2,7 +2,7 @@
 
 **Passive Mission Control, Baton Pass Handoffs & Mobile Companion for Long-Running Coding Agents**
 
-Herdall observes your local coding agents passively on macOS and streams glanceable mission status to your **macOS Menu Bar**, **iPhone (with Dynamic Island Live Activities)**, and **Android (with Android 16 Promoted Ongoing Live Updates)** — directly over certificate-pinned **TLS 1.3 on Wi-Fi/Tailscale**, with automatic **zero-knowledge E2EE failover over 5G (`relay.herdall.dev`)**.
+Herdall observes your local coding agents passively on macOS and streams glanceable mission status to your **macOS Menu Bar**, **iPhone (with Dynamic Island Live Activities)**, and **Android (with Android 16 Promoted Ongoing Live Updates)** — directly over certificate-pinned **TLS 1.3 on Wi-Fi/Tailscale**, with automatic **end-to-end encrypted failover over 5G (`relay.herdall.dev`)**.
 
 - **9+ coding harnesses supported:** **Antigravity**, **Claude Code & Desktop**, **Codex CLI**, **Gemini CLI**, **Grok Build / Cursor**, **OpenCode**, **Windsurf**, **Cline**, and **ACP** harnesses — plus custom autonomous loops and webhooks.
 - **Baton Pass v2 & Dual-Rail Quota Runways:** Track live 5-hour burst, 7-day weekly quotas, and 7-day flight logs. Nearing a limit? Package persistent session goals, multi-turn prompt history, active plan paths, milestones, last outcome, and clean Git state into a secret-redacted handoff brief — or launch a backup CLI agent in opt-in Read-Only Plan Mode.
@@ -10,7 +10,7 @@ Herdall observes your local coding agents passively on macOS and streams glancea
 - **Opt-In Safe Remote Control (OFF by default):** Per-device authorized **Permission Approval Gate** (unified Diff & Plan previews, Low/Medium/High Risk Classifier, 2-step High-Risk guard, 30-minute session rules, interactive Questions / MCP Elicitation, Deny & Steer with strictly on-device voice dictation, and safe lock-screen `On Mac`/`Mute` triage), **Agent Post-It** live steering & Safe Brake (`herdall mcp` / `herdall channel`), and **AirDrop-to-Agent Screenshot Markup** (red-pen annotator + voice captions over E2EE).
 - **Hardened File, Markdown, Diff & Offline HTML Previewer:** Inspect touched files, plans, diffs, and sandboxed offline HTML prototypes (JS off by default, strict CSP) directly from your phone with `O_NOFOLLOW`/`F_GETPATH` containment, TCC circuit breakers, and secret redaction.
 - **Zero-TCC macOS Power Ergonomics:** Native SwiftUI Menu Bar app (`Herdall.app`), 3-step onboarding wizard, **Deep Session Teleport** (`⌘⇧H` global hotkey to `tmux`, Kitty, WezTerm, Ghostty, Warp, VS Code, Cursor, Zed, and opt-in iTerm2/Terminal tabs), detachable **Floating Mini HUD**, **Smart Awake Guard**, and While You Were Away catch-up digests.
-- **Zero-knowledge privacy:** Strictly passive hooks (<50ms fail-open, zero prompt mutation), no user accounts, zero analytics, 1-RTT P-256 ECDH + AES-256-GCM relay encryption, E2EE Android FCM push, strictly on-device voice dictation (fail-closed, zero cloud audio), and optional iOS Lock-Screen Privacy Mode. See [PRIVACY.md](PRIVACY.md).
+- **Private by design:** Strictly passive hooks (<50ms fail-open, zero prompt mutation), no user accounts, zero analytics, 1-RTT P-256 ECDH + AES-256-GCM encryption for live sessions over the relay, E2EE Android FCM push, and strictly on-device voice dictation (fail-closed, zero cloud audio). iPhone alerts and Live Activities are not end-to-end encrypted; `herdall relay privacy on` hides their details (see [Security Model](#security-model)). See [PRIVACY.md](PRIVACY.md).
 
 ---
 
@@ -19,7 +19,7 @@ Herdall observes your local coding agents passively on macOS and streams glancea
 | Component | Path | Stack |
 |---|---|---|
 | **Local Collector, TLS Bridge & E2EE Relay Client** | `src/` | Rust (`axum`, `rustls` TLS 1.3, `ring` P-256 ECDH / AES-256-GCM, `rusqlite` WAL v4, UDS, Bonjour `_herdall._tcp`, A2UI v1.0 SSE & WS, dual APNs/FCM push engine) |
-| **Zero-Knowledge E2EE & Push Relay** | `relay/` | Cloudflare Worker + SQLite Durable Objects (`RelayRoom` Hibernation WS + global `PushAuthCache`, typed APNs/Live Activity & E2EE FCM pass-through, zero runtime npm deps) |
+| **E2EE & Push Relay** | `relay/` | Cloudflare Worker + SQLite Durable Objects (`RelayRoom` Hibernation WS + global `PushAuthCache`, typed APNs/Live Activity & E2EE FCM pass-through, zero runtime npm deps) |
 | **macOS Menu Bar App** | `mac/HerdallMac/` | Native SwiftUI (`MenuBarExtra`, Instrument HUD, Onboarding Wizard, 4-tab Settings with Remote E2EE Relay controls, lock-race-safe `DaemonLifecycleCoordinator`, embedded `Contents/Helpers/herdall`) |
 | **Shared Mobile Core** | `mobile/shared/` | Kotlin Multiplatform (`A2uiStore`, `HerdallController`, cross-platform P-256/AES-GCM crypto, 2.5s parallel LAN probe → E2EE Relay failover, probe-before-switch LAN upgrade, 15d push capability cache, Demo Mode) |
 | **iOS Companion** | `mobile/iosApp/` | SwiftUI + CryptoKit + AVFoundation QR + Bonjour + Dynamic Island Live Activity (`HerdallWidgetExtension`) + Rich Push Agent Badges (`HerdallNotificationService`) |
@@ -72,7 +72,8 @@ herdall devices revoke <id>  # Revoke a device immediately (local + signed relay
 - **Strictly passive hooks:** Emitters fail open under 50ms, strip source code bodies and secrets, and never block your coding agent.
 - **Loopback-only admin APIs:** `/v1/admin/*` routes (`setup-status`, `hooks/sync`, `bridge/config`, `relay`, `pair/status`) bind exclusively to `127.0.0.1` and are never exposed on the LAN/TLS listener or relay.
 - **Direct pinned TLS 1.3 on LAN/Tailscale:** Owner-only (`0600`) ECDSA P-256 cert pinned by SHA-256 fingerprint in the QR code.
-- **Zero-knowledge E2EE over 5G (`relay.herdall.dev`):** Forward-secret 1-RTT P-256 ECDH + AES-256-GCM session framing with counter-nonce replay protection, verified bit-for-bit across TypeScript, Rust `ring`, Android `javax.crypto`, and Apple `CryptoKit`.
+- **End-to-end encrypted sessions over 5G (`relay.herdall.dev`):** Forward-secret 1-RTT P-256 ECDH + AES-256-GCM session framing with counter-nonce replay protection, verified bit-for-bit across TypeScript, Rust `ring`, Android `javax.crypto`, and Apple `CryptoKit`. The relay cannot read live sessions, approval decisions, or file previews.
+- **iPhone alerts and Live Activities are not end-to-end encrypted:** Apple needs readable fields to draw the Lock Screen and Dynamic Island, so the session title, status, host name, and a short summary such as the current step, command, or question pass through the relay to Apple as text both can read. The relay does not store or log them. `herdall relay privacy on` replaces alert text with generic copy and stops pushed Live Activities; `herdall apns configure` sends pushes straight to Apple with your own `.p8` key, bypassing the relay.
 - **Signed offline revocation:** Revoking a lost device publishes an HMAC revocation proof to `RelayRoom` so the device stays locked out even while your Mac is asleep.
 
 ---

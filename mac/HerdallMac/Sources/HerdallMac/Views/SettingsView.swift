@@ -326,7 +326,7 @@ struct SettingsView: View {
                         Text("Remote E2EE Relay (5G / Off-Network)")
                             .font(.system(size: 13.5, weight: .semibold))
                             .foregroundStyle(palette.textPrimary)
-                        Text("Monitor sessions from anywhere with zero-knowledge AES-256-GCM encryption.")
+                        Text("Monitor sessions from anywhere. Live sessions are end-to-end encrypted.")
                             .font(.system(size: 11.5))
                             .foregroundStyle(palette.textSecondary)
                     }
@@ -352,7 +352,7 @@ struct SettingsView: View {
                             Text("Hide Details on Lock Screen")
                                 .font(.system(size: 12.5, weight: .medium))
                                 .foregroundStyle(palette.textPrimary)
-                            Text("Sends generic iOS alerts and disables Relay Live Activities. Android FCM is always E2EE.")
+                            Text("iPhone alerts pass through the relay and Apple as readable text. Turn this on to send generic alerts and stop Live Activities. Android alerts are always encrypted.")
                                 .font(.system(size: 11))
                                 .foregroundStyle(palette.textSecondary)
                         }
