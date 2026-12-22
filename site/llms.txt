@@ -1,46 +1,47 @@
 # Herdall
 
-> Local-first mission control and mobile companion for long-running AI coding agents across macOS, headless Linux/VPS, iPhone Dynamic Island, and Android.
+> See which coding agent is waiting on you: Claude Code, Codex CLI, Gemini CLI and six more, on a Mac or a Linux server, with an iPhone and Android app.
 
-Herdall (`https://herdall.dev`, current release `v0.8.2`, December 22, 2026, MIT open source) observes 9+ coding agents via passive `<50ms` fail-open local hooks and streams live session runs, dual-rail usage runways (5h burst, 7d weekly, spend limits), folded subagent trees, unified live mission checklists, pull request chips, approval posture badges, and opt-in remote tool approvals to your macOS Menu Bar, iPhone (Dynamic Island Live Activities + Home Screen Widgets), and Android (Android 16 Promoted Live Updates + Home Screen Widgets). Includes Decision Inbox (with host switcher & swipe-to-defer), zero-TCC idle CLI reply, and full English/Turkish localization.
+Herdall watches coding agents in the terminals you already use, on a Mac or a Linux server. The Mac menu bar, `herdall watch` and a paired phone show which agent is waiting for you, which is done and which is close to a usage limit. It listens to the hooks the agents already have, so nothing is wrapped and you start agents as before. MIT licensed, no account, no analytics. Current release: 0.8.2 (December 22, 2026).
 
-Direct Wi-Fi/Tailscale sessions stream over certificate-pinned TLS 1.3; off-network 5G sessions fail over in 2.5 seconds through an optional, self-hostable Cloudflare Durable Objects relay (`relay.herdall.dev`) using 1-RTT P-256 ECDH + AES-256-GCM end-to-end encryption. iPhone lock-screen alerts and Live Activities pass through the relay to Apple as readable text (session title, status, host name, and a short summary such as the current step, command, or question) and are not stored or logged. Run `herdall relay privacy on` to send generic text only. Zero user accounts, zero analytics SDKs, zero cloud session database.
+By default it only watches. Answering permission prompts, sending notes to an agent and launching one from a phone are extras, and all start off.
 
-## Supported Coding Agents (9+ Harnesses)
-- [All Agent Integrations](https://herdall.dev/agents): Unified overview and telemetry matrix for all 9 harnesses.
-- [Claude Code & Desktop](https://herdall.dev/agents/claude-code): Renewable PermissionRequest approval gates, StopFailure/Interrupt awareness, statusLine session titles, PR chips, spend limits, worktree grouping, and Baton Pass handoffs.
-- [Codex CLI](https://herdall.dev/agents/codex-cli): Renewable PermissionRequest approval gates, spend limit tracking, approval posture, and 1-tap Baton Pass handoff target from Claude Code.
-- [Google Antigravity](https://herdall.dev/agents/antigravity): Passive PreToolUse enrichment, folded subagent hierarchies, Dual-Anchor outcome cards, approval posture, session titles, and live plan checklists.
-- [Gemini CLI](https://herdall.dev/agents/gemini-cli): Multi-turn session tracking, turn-ending accuracy, mobile alerts, and Read-Only Plan Mode handoff target.
-- [Cursor / Grok Build](https://herdall.dev/agents/cursor): IDE and CLI session telemetry, Grok Build TUI Deny fix, file collision safety radar, and mobile companion.
-- [OpenCode](https://herdall.dev/agents/opencode): V1/V2 plugin support, terminal-answer auto-cancel by requestID, session titles, line totals, and quota runway visibility.
-- [Windsurf](https://herdall.dev/agents/windsurf): Legacy Cascade passive session status, file diffs, and mobile notifications.
-- [Cline](https://herdall.dev/agents/cline): Passive autonomous task phase tracking and completion digests.
-- ACP Harnesses & Custom Webhooks: Open integration surface for custom autonomous loops.
+Live sessions, approvals and file previews are end-to-end encrypted between the computer and the phone. iPhone alerts and Live Activities are the exception: the session title, status, computer name and a short summary, such as the current command, pass through the relay and Apple as readable text. The relay does not store or log them. `herdall relay privacy on` hides the details.
 
-## Step-by-Step Guides & Tutorials
-- [All Guides & Tutorials](https://herdall.dev/guides): Practical answer-first guides for developers running long coding-agent loops.
-- [How to Hand Off Claude Code to Codex CLI at the 5-Hour Limit](https://herdall.dev/guides/claude-code-5-hour-limit-handoff): Manual `HANDOFF.md` + Git checkpoint vs automated secret-redacted 1-tap Baton Pass v2.
-- [How to Monitor Claude Code & Codex on iPhone Dynamic Island](https://herdall.dev/guides/monitor-claude-code-iphone-dynamic-island): Wi-Fi TLS 1.3 + 5G E2EE Live Activities, Home Screen Widgets, and Android 16 Promoted Live Updates.
-- [How to Safely Approve Claude Code Tool Calls from Your Phone](https://herdall.dev/guides/remote-approve-claude-code-from-phone): Opt-in renewable leases, diff previews, 2-step High-Risk guard, terminal auto-cancel, and zero cloud accounts.
-- [How to Monitor Remote Linux VPS Coding Agents (Zero Open Ports)](https://herdall.dev/guides/monitor-vps-coding-agents-zero-open-ports): Ubuntu/Debian/ARM64 `systemd --user` setup with zero open inbound firewall ports.
+## Agents
+- [What works with each agent](https://herdall.dev/agents): live limits, context use, handoff and answering, for all nine
+- [Claude Code](https://herdall.dev/agents/claude-code)
+- [Codex CLI](https://herdall.dev/agents/codex-cli)
+- [Antigravity](https://herdall.dev/agents/antigravity)
+- [Gemini CLI](https://herdall.dev/agents/gemini-cli)
+- [Cursor and Grok Build](https://herdall.dev/agents/cursor)
+- [OpenCode](https://herdall.dev/agents/opencode)
+- [Windsurf](https://herdall.dev/agents/windsurf): the older Cascade agent only
+- [Cline](https://herdall.dev/agents/cline)
 
-## Core Guides & Comparisons
-- [Baton Pass v2 — Quota Limit Handoff](https://herdall.dev/features/baton-pass): Hand off live context, persistent session goal, multi-turn arc, active plan, milestones, and Git state from Claude Code to Codex CLI or Gemini CLI in one tap when hitting 5-hour or weekly limits.
-- [Herdall vs Alternatives](https://herdall.dev/compare): Factual feature comparison against Claude Code Remote Control (`/remote-control`), Agentfy, ClaudeWatch (`claude-island`), AI Watchman / CC Monitor, `agentproto`, macOS notch utilities (Claude Island / Vibe Island), DIY `ntfy.sh` / Telegram webhooks, and `tmux` + SSH.
-- [Headless Linux & VPS Daemon Guide](https://herdall.dev/docs/linux-vps): Monitor remote Ubuntu/Debian/ARM64 VPS coding agents from iPhone or Android with zero open inbound ports using `install-linux.sh`, `systemd --user`, and E2EE Relay pairing.
-- [Security & E2EE Architecture](https://herdall.dev/security): P-256 ECDH + AES-256-GCM framing, local secret redaction, TCC circuit breakers, signed offline device revocation, and self-hosting the Cloudflare Worker relay.
-- [Support, CLI Diagnostics & FAQ](https://herdall.dev/support): `herdall doctor`, `herdall relay`, `herdall pair`, and troubleshooting guide.
-- [Changelog](https://herdall.dev/changelog): Release history (`v0.8.2` through `v0.2.0`).
-- [Privacy Policy](https://herdall.dev/privacy): Zero accounts, zero analytics, App Store & Google Play Data Safety disclosures.
+## Guides
+- [When Claude Code hits its 5-hour limit](https://herdall.dev/guides/claude-code-5-hour-limit-handoff): hand the task to another agent, with or without Herdall
+- [Claude Code in the Dynamic Island](https://herdall.dev/guides/monitor-claude-code-iphone-dynamic-island)
+- [Approve Claude Code from your phone](https://herdall.dev/guides/remote-approve-claude-code-from-phone)
+- [Follow agents on a Linux server without opening a port](https://herdall.dev/guides/monitor-vps-coding-agents-zero-open-ports)
+- [All guides](https://herdall.dev/guides)
 
-## Installation
-- macOS Homebrew Cask: `brew install --cask herdall-dev/tap/herdall`
-- Source Code (MIT): https://github.com/Herdall-Dev/herdall
-- macOS Signed & Notarized DMG: https://github.com/Herdall-Dev/herdall-releases/releases/latest
-- Linux / Headless VPS (`x86_64` / `aarch64`): `curl -fsSL https://raw.githubusercontent.com/Herdall-Dev/herdall-releases/main/scripts/install-linux.sh | sh`, add `~/.herdall/bin` to PATH in `~/.bashrc`, then `loginctl enable-linger "$USER"` and `herdall setup --profile vps --pair` (needs Herdall 0.5 or later on the phone)
-- iOS App Store: https://apps.apple.com/us/app/herdall/id6845359298
-- Android Google Play (Early Access): https://play.google.com/store/apps/details?id=dev.herdall.android
+## Reference
+- [How the handoff works](https://herdall.dev/features/baton-pass)
+- [Herdall on a Linux server](https://herdall.dev/docs/linux-vps)
+- [How Herdall compares](https://herdall.dev/compare): Claude Code Remote Control, Mac notch apps, your own webhook, tmux over SSH
+- [What Herdall can see, and what it can't](https://herdall.dev/security)
+- [Support](https://herdall.dev/support)
+- [Changelog](https://herdall.dev/changelog)
+- [Privacy policy](https://herdall.dev/privacy)
+- [Source code](https://github.com/Herdall-Dev/herdall)
 
-## Extended Reference
-- [Full Technical Reference (llms-full.txt)](https://herdall.dev/llms-full.txt): Complete architecture, cryptography, CLI commands, comparisons, and FAQ in a single Markdown document.
+## Install
+- macOS 14 or later on Apple Silicon: `brew install --cask herdall-dev/tap/herdall`, or the notarized DMG from https://github.com/Herdall-Dev/herdall-releases/releases/latest
+- Linux (x86_64 and arm64): see https://herdall.dev/docs/linux-vps
+- iPhone: https://apps.apple.com/us/app/herdall/id6845359298
+- Android (closed beta on Google Play, or a signed APK): https://herdall.dev/support#android-beta
+- Not supported: Windows and Intel Macs
+
+## Optional
+- [Longer reference in one file](https://herdall.dev/llms-full.txt)

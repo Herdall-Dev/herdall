@@ -65,6 +65,20 @@
     if (/Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)) pickOs('linux');
   }
 
+  // --- Links that open a dialog here and lead to a page without JavaScript ---
+  document.querySelectorAll('[data-dialog]').forEach((link) => {
+    const dialog = document.getElementById(link.dataset.dialog);
+    if (!dialog || !dialog.showModal) return;
+    link.addEventListener('click', (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+      event.preventDefault();
+      dialog.showModal();
+    });
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+  });
+
   // --- Hero: answer the waiting agent ---
   const hero = document.getElementById('hero');
   if (hero) {

@@ -123,7 +123,14 @@ In Cloudflare Dashboard (`herdall.dev` zone):
 3. Real-device R8 QA checklist (before uploading `.aab` to Internal Testing):
    - Install signed `mobile/androidApp/build/outputs/apk/release/androidApp-release.apk` on a physical Android device
    - Verify QR scan, 2.5s LAN → 5G E2EE Relay failover, subagent folding, E2EE FCM background wake, and FCM Standby (no persistent FGS on 5G once FCM token synced)
-4. **Google Play Console Metadata:**
+4. **Signed APK for the site:** the home page and `/support` link to `Herdall-<ver>.apk` in the `Herdall-Dev/herdall-releases` release (the generator fills in `VERSION`). Upload it with its checksum **before** deploying the site, or the button leads to a 404:
+   ```bash
+   cp mobile/androidApp/build/outputs/apk/release/androidApp-release.apk dist/Herdall-<ver>.apk
+   (cd dist && shasum -a 256 Herdall-<ver>.apk > Herdall-<ver>.apk.sha256)
+   gh release upload v<ver> dist/Herdall-<ver>.apk dist/Herdall-<ver>.apk.sha256 -R Herdall-Dev/herdall-releases
+   ```
+   Check `versionName` with `aapt2 dump badging` first: a failed build leaves the previous APK in the output folder.
+5. **Google Play Console Metadata:**
    - Upload `mobile/androidApp/build/outputs/bundle/release/androidApp-release.aab`
    - **Privacy Policy URL:** `https://herdall.dev/privacy`
    - **Data Safety Form:** Device or other IDs (FCM push token, App Functionality, encrypted in transit, not shared, user can delete via Unpair/Revoke).

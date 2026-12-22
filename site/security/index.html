@@ -6,28 +6,28 @@
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#e4eae7">
   <meta name="apple-itunes-app" content="app-id=6845359298">
-  <title>E2EE Security Architecture &amp; Self-Hosting | Herdall</title>
-  <meta name="description" content="Deep dive into Herdall’s security model: 1-RTT P-256 ECDH + AES-256-GCM E2EE relay, certificate-pinned LAN TLS 1.3, local secret redaction, signed offline revocation, hardened file preview, and self-hosting.">
+  <title>Security: end-to-end encryption and self-hosting | Herdall</title>
+  <meta name="description" content="What Herdall encrypts, what it can’t, and what leaves your machine. Covers the relay, pairing, lost phones, file previews and running your own relay.">
   <link rel="canonical" href="https://herdall.dev/security">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Herdall">
-  <meta property="og:title" content="E2EE Security Architecture &amp; Self-Hosting | Herdall">
-  <meta property="og:description" content="Deep dive into Herdall’s security model: 1-RTT P-256 ECDH + AES-256-GCM E2EE relay, certificate-pinned LAN TLS 1.3, local secret redaction, signed offline revocation, hardened file preview, and self-hosting.">
+  <meta property="og:title" content="Security: end-to-end encryption and self-hosting | Herdall">
+  <meta property="og:description" content="What Herdall encrypts, what it can’t, and what leaves your machine. Covers the relay, pairing, lost phones, file previews and running your own relay.">
   <meta property="og:url" content="https://herdall.dev/security">
   <meta property="og:image" content="https://herdall.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="E2EE Security Architecture &amp; Self-Hosting | Herdall">
-  <meta name="twitter:description" content="Deep dive into Herdall’s security model: 1-RTT P-256 ECDH + AES-256-GCM E2EE relay, certificate-pinned LAN TLS 1.3, local secret redaction, signed offline revocation, hardened file preview, and self-hosting.">
+  <meta name="twitter:title" content="Security: end-to-end encryption and self-hosting | Herdall">
+  <meta name="twitter:description" content="What Herdall encrypts, what it can’t, and what leaves your machine. Covers the relay, pairing, lost phones, file previews and running your own relay.">
   <meta name="twitter:image" content="https://herdall.dev/og-image.png">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/schibsted-grotesk.woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=9e426da080">
-  <script src="/app.js?v=190c5c40f8" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=7fb217ad27">
+  <script src="/app.js?v=216521a377" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -44,7 +44,7 @@
           {
             "@type": "ListItem",
             "position": 2,
-            "name": "Security Architecture",
+            "name": "Security",
             "item": "https://herdall.dev/security"
           }
         ]
@@ -52,12 +52,12 @@
       {
         "@type": "TechArticle",
         "@id": "https://herdall.dev/security#article",
-        "headline": "Security & Privacy by Design",
-        "name": "E2EE Security Architecture & Self-Hosting | Herdall",
-        "description": "Deep dive into Herdall’s security model: 1-RTT P-256 ECDH + AES-256-GCM E2EE relay, certificate-pinned LAN TLS 1.3, local secret redaction, signed offline revocation, hardened file preview, and self-hosting.",
+        "headline": "What Herdall can see, and what it can’t",
+        "name": "Security: end-to-end encryption and self-hosting | Herdall",
+        "description": "What Herdall encrypts, what it can’t, and what leaves your machine. Covers the relay, pairing, lost phones, file previews and running your own relay.",
         "url": "https://herdall.dev/security",
         "datePublished": "2026-12-18",
-        "dateModified": "2026-12-22",
+        "dateModified": "2026-12-23",
         "author": {
           "@id": "https://herdall.dev/#organization"
         },
@@ -76,18 +76,18 @@
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "Can relay.herdall.dev read my prompts, file previews, or approval decisions?",
+            "name": "Can the relay read my live sessions, file previews or approvals?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Not in your live sessions. Live streams, file previews, Post-It steering notes, screenshot markups, and approval decisions are encrypted end-to-end with AES-256-GCM using keys derived exclusively on your host and paired phone. The exception is iPhone lock-screen alerts and Live Activities: their text (session title, status, host name, and a short summary such as the current step, command, or question) passes through the relay in memory so Apple can display it, and is not stored or logged. Run herdall relay privacy on to replace alert text with generic copy and pause relay Live Activities."
+              "text": "No. It can read the text of iPhone alerts and Live Activities, but it doesn’t store or log it. Run herdall relay privacy on to hide the details."
             }
           },
           {
             "@type": "Question",
-            "name": "How do I report a security vulnerability?",
+            "name": "How do I report a security problem?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Email security@herdall.dev for responsible disclosure. We review all security reports promptly and publish fixes transparently."
+              "text": "Email security@herdall.dev. Please give us a chance to fix it before you publish the details."
             }
           }
         ]
@@ -117,74 +117,79 @@
       <nav class="breadcrumbs" aria-label="Breadcrumb">
         <ol>
           <li><a href="/">Home</a></li>
-          <li aria-current="page">Security Architecture</li>
+          <li aria-current="page">Security</li>
         </ol>
       </nav>
 
-      <h1 id="main-content" tabindex="-1">Security &amp; Privacy by Design</h1>
-      <p class="page-lead"><strong>Direct answer:</strong> Herdall is architected so our relay cannot read your live sessions, approval decisions, or file previews. Hooks strip secrets locally, Wi-Fi streams directly over certificate-pinned TLS 1.3, and 5G remote traffic uses forward-secret 1-RTT P-256 ECDH + AES-256-GCM end-to-end encryption. The exception is iPhone lock-screen alerts and Live Activities: Apple requires readable text, so the session title, status, host name, and a short summary such as the current step, command, or question pass through the relay to Apple without being stored or logged. You can <a href="#push-privacy">turn that off</a>.</p>
-      <p class="meta-note">Updated December 18, 2026 · MIT Open Source · Verified bit-for-bit across Rust, Swift CryptoKit, Android javax.crypto & TypeScript</p>
+      <h1 id="main-content" tabindex="-1">What Herdall can see, and what it can’t</h1>
+      <p class="page-lead">Herdall runs on your computer. Your phone talks to it directly on your own network, and through our relay everywhere else. Live sessions, approvals and file previews are end-to-end encrypted, so the relay can’t read them. iPhone alerts and Live Activities aren’t, but you can <a href="#push-privacy">hide the details</a>.</p>
+      <p class="meta-note">Updated December 23, 2026. The <a href="https://github.com/Herdall-Dev/herdall">source is on GitHub</a>, MIT licensed.</p>
 
       
-      <h2>1. Cryptographic Transport Layers</h2>
+      <h2>How data moves</h2>
       <ul>
-        <li><strong>Local Unix Domain Socket:</strong> Agent hooks emit redacted metadata to <code>~/.herdall/herdall.sock</code> with owner-only permissions (<code>0600</code>/<code>0700</code>) and a <code>&lt;50ms</code> fail-open budget. Loopback admin routes (<code>/v1/admin/*</code>) bind exclusively to <code>127.0.0.1</code> and are never exposed to LAN or relay clients.</li>
-        <li><strong>Direct LAN / Tailscale (Pinned TLS 1.3):</strong> Your host mints a local ECDSA P-256 certificate whose SHA-256 fingerprint is embedded directly in the single-use pairing QR code. Mobile clients verify that pin before streaming.</li>
-        <li><strong>5G E2EE Relay (<code>relay.herdall.dev</code>):</strong> When off-LAN for 2.5 seconds, host and phone establish an ephemeral 1-RTT P-256 ECDH handshake authenticated by the per-device 256-bit pairing key, encrypting every frame with AES-256-GCM and monotonic counter-nonce replay protection. Pull request URLs are stripped at the relay egress choke point so links never leave your local network.</li>
+        <li><strong>From your agent to Herdall.</strong> Hooks write to a local socket, <code>~/.herdall/herdall.sock</code>, that only your user can open. Known kinds of keys and tokens are stripped before anything is sent. That works by pattern, so an unusual secret can slip through.</li>
+        <li><strong>To your phone on the same network, or over Tailscale.</strong> It’s TLS 1.3 with a certificate your computer makes itself. The pairing QR code carries its fingerprint, and the phone only connects if it matches.</li>
+        <li><strong>To your phone anywhere else.</strong> If the app can’t reach your computer directly within 2.5 seconds, it uses <code>relay.herdall.dev</code>. Each connection starts with a fresh P-256 key exchange, authenticated with a key your phone got when you paired it. Everything after that is AES-256-GCM, and replayed messages are rejected. Pull request links are removed before anything goes to the relay.</li>
+      </ul>
+      <p>The admin API, which changes settings and pairs phones, only listens on <code>127.0.0.1</code>.</p>
+      <p>The relay stores a key to recognize your computer, connection counters and a record of phones you’ve revoked. It deletes them after 30 days without use.</p>
+
+      <h2>If you lose your phone</h2>
+      <p>Click <strong>Revoke</strong> next to it in Settings, under Devices. Or find its ID with <code>herdall devices list</code> and run <code>herdall devices revoke &lt;id&gt;</code>. Its access and push registration are removed right away. If the relay is on, your computer also sends it a signed notice, so the phone stays locked out while your computer is asleep.</p>
+
+      <h2>File previews</h2>
+      <p>Previews are off by default, and showing them on a phone is a second switch. Once they’re on:</p>
+      <ul>
+        <li>Herdall opens files read-only, and only files the session touched. It rejects symlinks and checks where the opened file really is before reading it.</li>
+        <li>It refuses files like <code>.env</code>, private keys and anything in <code>.ssh</code> or <code>.aws</code>. It strips known kinds of secrets from the rest, and stops at 96 KiB.</li>
+        <li>HTML opens with JavaScript off and network requests blocked. You can turn JavaScript on, but the network stays blocked.</li>
       </ul>
 
-      <h2>2. Signed Offline Device Revocation</h2>
-      <p>If your phone is lost or stolen, running <code>herdall devices revoke &lt;id&gt;</code> (or clicking <strong>Revoke</strong> in macOS Settings) invalidates the local token, clears push registrations, and publishes a cryptographically signed HMAC revocation proof to your room’s Cloudflare Durable Object — keeping that device locked out even while your Mac is asleep. Idle relay rooms automatically delete all Durable Object storage after 30 days.</p>
-
-      <h2>3. Hardened File, Diff &amp; Offline HTML Previewer</h2>
+      <h2 id="push-privacy">Alerts, Live Activities and voice</h2>
       <ul>
-        <li>Opens files read-only with <code>O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC</code> and verifies canonical containment (<code>F_GETPATH</code> on macOS; <code>/proc/self/fd</code> + <code>(st_dev, st_ino)</code> match rejecting <code>(deleted)</code> paths on Linux).</li>
-        <li>Enforces a strict <code>96 KiB</code> cap, sensitive-path blocking, and secret redaction before any preview leaves your host.</li>
-        <li>Uses a 60-second macOS TCC circuit breaker so the daemon never stalls or spams macOS privacy prompts in protected folders.</li>
-        <li>Renders HTML prototypes inside an offline sandboxed WebView with <strong>JavaScript OFF by default</strong> and a strict CSP blocking all external network requests.</li>
+        <li><strong>iPhone alerts and Live Activities aren’t end-to-end encrypted.</strong> Apple needs readable text to draw them. The session title, status, computer name and a short summary, such as the current command or question, pass through the relay and Apple. The relay doesn’t store or log them.</li>
+        <li><strong>To hide the details,</strong> run <code>herdall relay privacy on</code>. Alerts then say only “An agent needs your attention” or “An agent session finished”, and your computer stops sending Live Activity updates.</li>
+        <li><strong>Android alerts are encrypted</strong> on your computer and decrypted on your phone. Google and the relay can’t read them.</li>
+        <li><strong>Voice dictation stays on your phone.</strong> If the phone can’t recognize speech offline, dictation doesn’t work. It never falls back to a cloud service.</li>
       </ul>
 
-      <h2 id="push-privacy">4. Push Privacy &amp; Strictly On-Device Voice</h2>
-      <ul>
-        <li><strong>Android E2EE FCM:</strong> Notification titles and bodies are encrypted with AES-256-GCM on your host before reaching Firebase Cloud Messaging; only your Android device can decrypt them.</li>
-        <li><strong>iPhone Alerts &amp; Live Activities (Not End-to-End Encrypted):</strong> Apple needs readable fields to draw the Lock Screen and Dynamic Island. With the relay, the session title, status, host name, and a short summary such as the current step, command, or question pass through <code>relay.herdall.dev</code> in memory to Apple. The relay does not store or log them.</li>
-        <li><strong>iOS Lock-Screen Privacy Mode:</strong> Run <code>herdall relay privacy on</code> to replace remote APNs alert copy with generic text (<em>“An agent needs your attention”</em>) and pause Relay Live Activities, or configure your own direct Apple <code>.p8</code> key via <code>herdall apns configure</code>.</li>
-        <li><strong>Fail-Closed On-Device Voice:</strong> Deny &amp; Steer and screenshot markup voice dictation enforces <code>requiresOnDeviceRecognition = true</code> on iOS and API 31+ <code>createOnDeviceSpeechRecognizer</code> on Android — zero cloud audio uploads.</li>
-      </ul>
-
-      <h2>5. Self-Hosting the Cloudflare Workers Relay</h2>
-      <p>The entire relay lives in <a href="https://github.com/Herdall-Dev/herdall/tree/main/relay"><code>relay/</code></a> with zero runtime npm dependencies. Deploy to your own Cloudflare account in minutes and point your hosts at it:</p>
+      <h2>Run your own relay</h2>
+      <p>The relay is a Cloudflare Worker in <a href="https://github.com/Herdall-Dev/herdall/tree/main/relay"><code>relay/</code></a>, with no runtime npm dependencies. From a clone of the repo, with Node.js 22 or later:</p>
       <figure class="code-figure">
         <div class="code-figure-head">
-          <figcaption id="self-host-relay-caption">Self-host the E2EE Relay</figcaption>
-          <button type="button" class="copy-button" command="--copy" commandfor="self-host-relay-code" aria-label="Copy Self-host the E2EE Relay"><span data-copy-label>Copy</span></button><span class="visually-hidden" role="status"></span>
+          <figcaption id="self-host-relay-caption">Deploy your own relay</figcaption>
+          <button type="button" class="copy-button" command="--copy" commandfor="self-host-relay-code" aria-label="Copy Deploy your own relay"><span data-copy-label>Copy</span></button><span class="visually-hidden" role="status"></span>
         </div>
-        <pre role="region" aria-labelledby="self-host-relay-caption" tabindex="0"><code id="self-host-relay-code">npm --prefix relay test &amp;&amp; npm --prefix relay run typecheck
+        <pre role="region" aria-labelledby="self-host-relay-caption" tabindex="0"><code id="self-host-relay-code">npm --prefix relay install
+npm --prefix relay test &amp;&amp; npm --prefix relay run typecheck
 npx --prefix relay wrangler deploy --config relay/wrangler.toml
 herdall relay url https://your-relay.example.com</code></pre>
       </figure>
+      <p>Pair your phone again afterwards. The catch: sending alerts to the published apps takes our Apple and Google keys, which your relay won’t have. So alerts and Live Activity updates stop when the app is closed. <code>herdall apns configure</code> can send straight to Apple with your own <code>.p8</code> key, but only to an iPhone app you’ve built under your own developer team.</p>
+      <p>Don’t want a relay at all? <code>herdall relay disable</code> turns it off, with the same effect on alerts.</p>
     
       <section class="accordion" aria-labelledby="page-faq-heading">
-        <h2 id="page-faq-heading">Frequently Asked Questions</h2>
+        <h2 id="page-faq-heading">Questions</h2>
         <details>
-          <summary>Can relay.herdall.dev read my prompts, file previews, or approval decisions?</summary>
+          <summary>Can the relay read my live sessions, file previews or approvals?</summary>
           <div class="faq-body">
-            <p>Not in your live sessions. Live streams, file previews, Post-It steering notes, screenshot markups, and approval decisions are encrypted end-to-end with AES-256-GCM using keys derived exclusively on your host and paired phone. The exception is iPhone lock-screen alerts and Live Activities: their text (session title, status, host name, and a short summary such as the current step, command, or question) passes through the relay in memory so Apple can display it, and is not stored or logged. Run herdall relay privacy on to replace alert text with generic copy and pause relay Live Activities.</p>
+            <p>No. It can read the text of iPhone alerts and Live Activities, but it doesn’t store or log it. Run herdall relay privacy on to hide the details.</p>
           </div>
         </details>
         <details>
-          <summary>How do I report a security vulnerability?</summary>
+          <summary>How do I report a security problem?</summary>
           <div class="faq-body">
-            <p>Email security@herdall.dev for responsible disclosure. We review all security reports promptly and publish fixes transparently.</p>
+            <p>Email security@herdall.dev. Please give us a chance to fix it before you publish the details.</p>
           </div>
         </details>
       </section>
       <section aria-labelledby="related-heading">
-        <h2 id="related-heading">Related guides</h2>
+        <h2 id="related-heading">Read next</h2>
         <ul class="related-links">
-          <li><a href="/privacy">Privacy Policy &amp; Data Safety</a></li>
-          <li><a href="/docs/linux-vps">Linux / VPS Zero-Port Architecture</a></li>
-          <li><a href="/compare">Compare Security vs Alternatives</a></li>
+          <li><a href="/privacy">Privacy policy</a></li>
+          <li><a href="/docs/linux-vps">Herdall on a Linux server</a></li>
+          <li><a href="/compare">How Herdall compares</a></li>
         </ul>
       </section>
       </div>

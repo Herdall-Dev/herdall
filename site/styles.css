@@ -1116,6 +1116,99 @@
     padding-block-end: clamp(0px, 3vw, 40px);
   }
 
+  .stores {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .store {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    min-block-size: 60px;
+    padding: 8px 20px 8px 16px;
+    border: 2px solid #fff;
+    border-radius: var(--radius);
+    background-color: #fff;
+    color: var(--ink);
+    font-weight: 600;
+    line-height: 1.25;
+    text-decoration: none;
+  }
+
+  @media (max-width: 480px) {
+    .store { inline-size: 100%; }
+  }
+
+  .store small {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  .store-line {
+    background-color: transparent;
+    color: #fff;
+  }
+
+  @media (hover: hover) {
+    .store:hover { background-color: var(--ground); }
+    .store-line:hover { background-color: rgb(255 255 255 / 0.12); }
+  }
+
+  /* ---------- Dialog ---------- */
+  .sheet {
+    inline-size: min(600px, calc(100vw - 32px));
+    max-block-size: calc(100dvh - 32px);
+    margin: auto;
+    padding: clamp(20px, 4vw, 36px);
+    overflow-y: auto;
+    border: 0;
+    border-radius: 20px;
+    background-color: var(--paper);
+    color: var(--text);
+  }
+
+  .sheet::backdrop { background-color: rgb(18 22 26 / 0.6); }
+
+  .sheet-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-block-end: 8px;
+    color: var(--ink);
+  }
+
+  .sheet-head h2 {
+    font-size: 1.75rem;
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+  }
+
+  .sheet-close {
+    display: grid;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 44px;
+    margin-inline-end: -10px;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .sheet .install-steps { margin-block: 24px; }
+  .sheet .btn-ink { min-block-size: 48px; margin-block-start: 12px; align-self: start; }
+
+  .sheet-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 4px 20px;
+  }
+
   .phones {
     flex: 1 1 620px;
     align-self: flex-end;

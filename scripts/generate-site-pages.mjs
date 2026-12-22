@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_DIR = path.resolve(__dirname, '..', 'site');
 const ORIGIN = 'https://herdall.dev';
-const LASTMOD = '2026-12-22';
+const LASTMOD = '2026-12-23';
 const VERSION = '0.8.2';
 const RELEASE_DATE = '22 December 2026';
 const BREW_COMMAND = 'brew install --cask herdall-dev/tap/herdall';
@@ -100,7 +100,7 @@ function renderCodeBlock(id, caption, code) {
       </figure>`;
 }
 
-function renderFaqSection(faqs, heading = 'Frequently Asked Questions') {
+function renderFaqSection(faqs, heading = 'Questions') {
   const items = faqs
     .map(
       (f) => `        <details>
@@ -208,7 +208,7 @@ function renderPage({
   const relatedHtml =
     related.length > 0
       ? `<section aria-labelledby="related-heading">
-        <h2 id="related-heading">Related guides</h2>
+        <h2 id="related-heading">Read next</h2>
         <ul class="related-links">
 ${related.map((r) => `          <li><a href="${r.href}">${esc(r.label)}</a></li>`).join('\n')}
         </ul>
@@ -289,39 +289,32 @@ ${ldJson}
 const AGENT_DEFINITIONS = [
   {
     slug: 'claude-code',
-    name: 'Claude Code & Desktop',
+    name: 'Claude Code',
     shortName: 'Claude Code',
-    title: 'Monitor & Remotely Approve Claude Code from iPhone Dynamic Island & Android | Herdall',
+    title: 'Claude Code monitor for iPhone, Android and Mac | Herdall',
     description:
-      'Track Claude Code 5h burst, 7d weekly & spend limits, PR chips, worktree groups, StopFailure/Interrupt alerts, and opt-in renewable PermissionRequest approvals on iPhone, Android, macOS & Linux.',
-    h1: 'Claude Code Mission Control & Mobile Companion',
-    lead: 'Herdall connects to Claude Code via version-gated passive hooks and statusLine telemetry — giving you live 5-hour burst, 7-day weekly, and spend runways, PR review chips, git worktree grouping, opt-in renewable remote approvals, and 1-tap Baton Pass handoffs to Codex CLI or Gemini CLI.',
-    hookSummary: 'Version-gated Claude hooks (2.1.0 baseline + TaskCreated/TaskCompleted, StopFailure, Interrupt), statusLine projection, optional PermissionRequest / Elicitation gate, and herdall channel Post-It bridge.',
+      'See when Claude Code needs approval, finishes or nears its 5-hour limit, from your menu bar or phone. You can also answer its permission prompts there.',
+    h1: 'Know when Claude Code needs you',
+    lead: 'Claude Code stops to ask something while you’re in another window or another room. Herdall shows you in the menu bar and on your phone, along with what’s left of your 5-hour and weekly limits.',
+    hookSummary: 'Hooks in ~/.claude/settings.json, plus the status line, which is where your limits come from. Your own status line keeps running.',
     highlights: [
-      ['Renewable PermissionRequest Gate (Opt-In)', 'Off by default. Authorize a specific paired phone on your host to inspect diffs, extend leases up to 9 minutes (+60s per tap), guard High-Risk commands with 2-step confirmation, or answer on your terminal and watch the mobile gate auto-cancel.'],
-      ['5h Burst, 7d Weekly & Spend Runways', 'See rolling 5-hour limits, 7-day weekly usage, and daily/weekly/monthly spend bars alongside quota_auto_resume notices before you hit a wall.'],
-      ['PR Chips, Line Totals & Worktree Grouping', 'View open PR/MR numbers and review states (PR URLs stay strictly LAN-only), live +added / -removed line totals, agent session titles, and parallel worktrees folded under their main repository root.'],
-      ['StopFailure & Interrupt Awareness', 'Cleanly distinguishes API failures (StopFailure) from manual Esc cancellations (Interrupt) so you never get false error alarms when you cancel a turn yourself.'],
-      ['1-Tap Baton Pass v2 Handoff', 'At 90%+ burst usage, package your persistent session goal, multi-turn arc, active plan, milestones, and Git state locally and hand off straight into Codex CLI or Gemini CLI.'],
-      ['Live Agent Post-It Steering', 'Send non-blocking redirect notes or Pause Turn signals from your phone via herdall channel and herdall mcp.'],
+      ['Answer permission prompts', 'Off until you turn it on, one phone at a time. You see the command or the diff first. The prompt stays open in your terminal, so you can answer in either place.'],
+      ['See your limits before you hit them', '5-hour, weekly and, if you have one, your spend limit. At 25% left, Herdall suggests another agent.'],
+      ['Hand the task to another agent', 'Herdall writes a brief: the goal, the plan, the branch, uncommitted files. Paste it into any agent, or start Codex or Gemini CLI read-only. The app calls this Baton Pass.'],
+      ['Tell sessions apart', 'Each shows its title, pull request and lines changed. Git worktrees are grouped under their main repository.'],
+      ['Errors look different from Esc', 'A turn that dies on an API error sends an alert. Pressing Esc doesn’t.'],
+      ['Send a note or pause a turn', 'Also off by default. A note reaches Claude after its current tool call or at the end of the turn.'],
     ],
     setupCode: `brew install --cask herdall-dev/tap/herdall
-herdall setup --pair
-
-# Optional: enable Claude Code Channels bridge for live Post-It steering
-herdall channel`,
+herdall setup --pair`,
     faqs: [
       {
-        q: 'Does Herdall break older Claude Code settings.json files with unknown hooks?',
-        a: 'No. Herdall probes your installed Claude Code version and persists it in ~/.herdall/claude_version. Version-gated events (StopFailure on 2.1.78+, TaskCreated/TaskCompleted on 2.1.84+, Interrupt on 2.1.335+) are only registered when your Claude Code version supports them, preventing older versions from disabling all hooks.',
+        q: 'Can Herdall break an older Claude Code?',
+        a: 'It’s built not to. Up to version 2.1.83, one unknown hook name turns off every hook in the file, yours included. So Herdall checks your version and only adds hooks it supports.',
       },
       {
-        q: 'What happens if I answer a Claude Code permission prompt in my terminal instead of my phone?',
-        a: 'Herdall automatically cancels the pending mobile gate as answered_on_host when the matching tool completion or turn boundary arrives, keeping your phone and terminal synchronized.',
-      },
-      {
-        q: 'How long can a remote Claude Code approval wait before timing out?',
-        a: 'On lease-capable Claude Code installs, Herdall starts a renewable gate lease and lets you tap More Time (+60 seconds per tap) up to 9 minutes (540 seconds) while keeping the terminal dialog live and fail-open.',
+        q: 'How long does Claude Code wait for my answer?',
+        a: 'One minute by default. You can add a minute at a time, up to nine in total. After that, answer in your terminal. If you answer there first, the request disappears from your phone.',
       },
     ],
   },
@@ -329,31 +322,31 @@ herdall channel`,
     slug: 'codex-cli',
     name: 'Codex CLI',
     shortName: 'Codex CLI',
-    title: 'Codex CLI Mission Control, Usage Runway & Mobile Companion | Herdall',
+    title: 'Codex CLI monitor for Mac, Linux and your phone | Herdall',
     description:
-      'Monitor OpenAI Codex CLI sessions on macOS, Linux VPS, iPhone Dynamic Island, and Android. Track live phases, context windows, and receive 1-tap Baton Pass handoffs from Claude Code.',
-    h1: 'Codex CLI Mission Control & Mobile Alerts',
-    lead: 'Herdall passively observes local and remote Linux VPS Codex CLI sessions, streams live Read/Edit/Build/Done phases to your macOS Menu Bar and phone over end-to-end encryption, and makes Codex CLI a first-class 1-tap Baton Pass handoff target when Claude Code approaches its 5-hour cap.',
-    hookSummary: 'Local fail-open (<50ms) Codex CLI lifecycle observer with persistent goal locking, file preview, Safety Radar diagnostics, and Read-Only Plan Mode handoff launcher.',
+      'See what Codex CLI is doing, when it needs approval and how much of your limit is left, from your Mac menu bar, a Linux terminal or your phone.',
+    h1: 'Keep an eye on Codex CLI',
+    lead: 'See what each Codex session is working on, whether it’s waiting for you, and what’s left of your 5-hour and weekly limits. It’s also a good place to send a task when Claude Code runs out.',
+    hookSummary: 'Hooks in ~/.codex/hooks.json. Codex skips new hooks until you trust them, so type /hooks once and trust Herdall’s.',
     highlights: [
-      ['Primary Baton Pass v2 Destination', 'When Claude Code approaches its 5-hour burst limit, Herdall packages your goal, multi-turn arc, active plan, milestones, and Git state into a secret-redacted brief and opens Codex CLI in Read-Only Plan Mode or copies the handoff brief locally.'],
-      ['iPhone Dynamic Island & Android Live Updates', 'Track elapsed run time, active repository/branch, touched files, and completion summaries without babysitting your terminal.'],
-      ['Cross-Agent File Collision Radar', 'Running Codex CLI and Claude Code in the same repository? Herdall warns you immediately if two agents edit overlapping files (while isolating separate git worktrees cleanly).'],
-      ['Headless Linux / VPS Support', 'Run Codex CLI on remote Ubuntu/Debian servers and monitor runs on 5G with zero open inbound ports via herdall setup --profile vps --pair.'],
+      ['Limits and context', '5-hour, weekly and, if you have one, your spend limit. Also how full the context window is.'],
+      ['Answer approval requests', 'Off until you turn it on in the Mac app. Codex asks Herdall first and waits. If you don’t answer, it shows its own prompt. Pressing Esc in the terminal cancels the turn.'],
+      ['Pick up where another agent stopped', 'Paste the handoff brief into Codex, or start it in a read-only sandbox so it only proposes a plan.'],
+      ['Two agents, one file', 'If Codex and another agent both edit the same file within five minutes, Herdall flags it and alerts your phone. Separate git worktrees don’t count.'],
     ],
     setupCode: `brew install --cask herdall-dev/tap/herdall
 herdall setup --pair
 
-# Hand off an active Claude Code session directly into Codex CLI
-herdall handoff --copy`,
+# Then, inside Codex, trust Herdall's hooks:
+# /hooks`,
     faqs: [
       {
-        q: 'Can I hand off a mid-refactor Claude Code session directly to Codex CLI?',
-        a: 'Yes. Herdall Baton Pass v2 packages your locked session goal, up to 4 substantive prompts, active plan file, checklist progress, last outcome, Safety Radar diagnostics, and clean Git status locally so Codex CLI resumes with full context and zero leaked secrets.',
+        q: 'I installed Herdall but Codex doesn’t show up. Why?',
+        a: 'Most likely the hooks aren’t trusted yet. Type /hooks in Codex and trust Herdall’s. You need to do this again when an update changes them. herdall doctor tells you if Codex is still skipping any.',
       },
       {
-        q: 'Does Herdall modify Codex CLI prompts or upload my code?',
-        a: 'No. Herdall hooks fail open under 50ms, strip API keys and tokens locally, and stream encrypted status metadata directly over LAN TLS 1.3 or an end-to-end encrypted (P-256 ECDH + AES-256-GCM) 5G relay.',
+        q: 'Can I move a half-finished Claude Code task to Codex?',
+        a: 'Yes. Run herdall handoff --to codex --copy and paste the result into Codex. It’s a summary, not a transcript, so Codex is told to check git status and git diff first.',
       },
     ],
   },
@@ -361,28 +354,28 @@ herdall handoff --copy`,
     slug: 'antigravity',
     name: 'Google Antigravity',
     shortName: 'Antigravity',
-    title: 'Google Antigravity Mission Control, Subagent Trees & Mobile Companion | Herdall',
+    title: 'Google Antigravity monitor for Mac and phone | Herdall',
     description:
-      'Monitor Google Antigravity autonomous runs, folded subagent hierarchies, live plan_steps checklists, Dual-Anchor Markdown outcome cards, and passive PreToolUse waits on macOS, iPhone & Android.',
-    h1: 'Google Antigravity Mission Control & Subagent Folding',
-    lead: 'Herdall provides first-class passive telemetry for Google Antigravity — automatically folding child subagents beneath their delegating parent session, extracting Dual-Anchor Markdown outcomes with closing-question strips, and enriching native confirmation waits without ever overriding sandbox protections.',
-    hookSummary: 'Strictly passive PreToolUse pass-through (never overrides native sandbox prompts), OS-ancestor (pid, start_time) subagent folding, live plan_steps checklist, and compact transcript outcome extraction.',
+      'See what Google Antigravity and its subagents are doing, what it’s asking to run, and how much of your limit is left. You approve in Antigravity itself.',
+    h1: 'Follow Google Antigravity and its subagents',
+    lead: 'Herdall shows what Antigravity is doing and tells you when it needs you. You can’t approve from Herdall here. You do that in Antigravity.',
+    hookSummary: 'Hooks in ~/.gemini/config/hooks.json, plus the Antigravity CLI status line, which is where limits and context use come from. Your own status line keeps running.',
     highlights: [
-      ['OS-Ancestor Subagent Folding', 'Automatically groups parallel Antigravity subagents and grandchildren under their parent mission card with zero extra process spawning — eliminating notification spam.'],
-      ['Dual-Anchor Outcome Cards', 'Extracts the terminal response on clean Stop turns into a glanceable plain-text lead plus an optional non-blocking closing-question strip, while preserving full secret-redacted Markdown on expand.'],
-      ['Unified Live Mission Checklist', 'Streams live plan_steps progress and active plan file paths directly to macOS, iPhone, and Android — tap any plan chip to preview the Markdown file or offline HTML prototype safely.'],
-      ['Respects Native Antigravity Sandbox Controls', 'Herdall keeps Antigravity PreToolUse strictly neutral pass-through so native out-of-workspace and sandbox-escape prompts always remain enforced.'],
+      ['Subagents stay with their parent', 'You see one session with a count of running subagents, not a separate entry for each.'],
+      ['See what it’s asking for', 'When Antigravity waits for confirmation, Herdall shows the tool and the command or file. You answer in Antigravity.'],
+      ['Read the result', 'You get Antigravity’s closing message. If it ends with a question, that’s shown separately.'],
+      ['Limits, context and plan', 'The 5-hour and weekly limits, context use, and the plan’s steps as they’re ticked off.'],
     ],
     setupCode: `brew install --cask herdall-dev/tap/herdall
 herdall setup --pair`,
     faqs: [
       {
-        q: 'Why does Herdall keep Antigravity PreToolUse strictly passive?',
-        a: 'Antigravity enforces strict local sandbox-escape and out-of-workspace approval boundaries. Herdall installs a neutral pass-through PreToolUse observer to display the exact pending tool, command, or file path on your phone without ever bypassing Antigravity native security prompts.',
+        q: 'Why can’t I approve Antigravity from my phone?',
+        a: 'Antigravity has no hook for answering its permission prompts, and it doesn’t let hooks skip its sandbox checks. So Herdall only shows you what it’s waiting for.',
       },
       {
-        q: 'How does Herdall show Antigravity subagents without flooding my phone?',
-        a: 'Herdall traces OS ancestor process lineage to fold spawned child sessions atomically beneath their active parent mission, showing a clean subagent counter and expandable drawer.',
+        q: 'Can I hand an Antigravity task to another agent?',
+        a: 'Yes. Herdall writes a brief you paste into the next agent. It works the other way too, but Herdall can’t start Antigravity for you in read-only mode.',
       },
     ],
   },
@@ -390,47 +383,49 @@ herdall setup --pair`,
     slug: 'gemini-cli',
     name: 'Gemini CLI',
     shortName: 'Gemini CLI',
-    title: 'Gemini CLI Mission Control & Mobile Companion | Herdall',
+    title: 'Gemini CLI monitor and alerts for Mac and phone | Herdall',
     description:
-      'Track Google Gemini CLI coding sessions on macOS, Linux VPS, iPhone Dynamic Island, and Android. Get completion alerts, file previews, and 1-tap Baton Pass handoffs.',
-    h1: 'Gemini CLI Mission Control & Mobile Notifications',
-    lead: 'Monitor long-running Google Gemini CLI refactors, test runs, and multi-file edits from your macOS Menu Bar, iPhone Dynamic Island, or Android phone — and use Gemini CLI as a fast backup agent via Baton Pass v2.',
-    hookSummary: 'Fail-open (<50ms) local hooks capturing session phases, touched files, live checklists, and completion summaries across macOS and Linux hosts.',
+      'Get an alert on your phone when Gemini CLI finishes, fails or needs an answer. Works on Mac and Linux. Herdall can’t show how much of your Gemini limit is left.',
+    h1: 'Get told when Gemini CLI is done',
+    lead: 'Start a long run and go do something else. Your phone tells you when it finishes, fails or asks a question. Herdall can’t show how much of your limit or context is left, because Gemini CLI doesn’t tell its hooks.',
+    hookSummary: 'Hooks in ~/.gemini/settings.json. In a folder Gemini doesn’t trust, they stay silent.',
     highlights: [
-      ['Zero-Babysitting Long Runs', 'Step away from your desk while Gemini CLI runs workspace test suites or refactors; receive instant encrypted push alerts on completion, errors, or waiting states.'],
-      ['Baton Pass v2 Backup Target', 'Switch smoothly from a quota-capped Claude Code or Codex CLI session into Gemini CLI with persistent session goal, active plan, and Git status intact.'],
-      ['Hardened File & Diff Preview', 'Inspect touched files, Markdown plans, and diffs from your phone with O_NOFOLLOW containment, secret redaction, and 96 KiB safety caps.'],
+      ['Alerts worth getting', 'Your phone alerts you to questions, errors and turns that took longer than a minute. Your Mac only notifies you about the first two.'],
+      ['Deny is final, allow isn’t', 'With approvals on, you can answer for shell commands and file edits. Deny blocks the tool. After Allow, Gemini may still ask in the terminal.'],
+      ['A backup when another agent runs out', 'Paste the handoff brief into Gemini CLI, or start it in plan mode so it only proposes next steps.'],
+      ['Limits, after the fact', 'No live number. Once Gemini stops on a limit, Herdall says so and offers a handoff.'],
     ],
     setupCode: `brew install --cask herdall-dev/tap/herdall
 herdall setup --pair`,
     faqs: [
       {
-        q: 'Can I monitor Gemini CLI running on both my MacBook and a Linux VPS?',
-        a: 'Yes. Herdall supports multi-host mobile fleets, letting one iPhone or Android device switch cleanly between your Mac and headless Linux servers over E2EE Relay.',
+        q: 'Gemini CLI doesn’t show up. What should I check?',
+        a: 'Restart Gemini if it was already open, and make sure it trusts the folder. Then run herdall doctor, which tells you if hooks are turned off or your version is too old.',
       },
     ],
   },
   {
     slug: 'cursor',
-    name: 'Cursor / Grok Build',
-    shortName: 'Cursor / Grok Build',
-    title: 'Cursor & Grok Build Mobile Monitor and Safety Radar | Herdall',
+    name: 'Cursor and Grok Build',
+    shortName: 'Cursor and Grok Build',
+    title: 'Cursor and Grok Build monitor for Mac and phone | Herdall',
     description:
-      'Monitor Cursor and Grok Build coding agent loops on macOS Menu Bar, iPhone Dynamic Island, and Android. Prevent file collisions across parallel agents and teleport straight back with Cmd+Shift+H.',
-    h1: 'Cursor & Grok Build Mission Control',
-    lead: 'Track autonomous Cursor and Grok Build agent loops alongside terminal CLIs like Claude Code and Codex CLI — with cross-agent File Collision Radar, live mobile notifications, and Cmd+Shift+H Deep Session Teleport right back into Cursor.',
-    hookSummary: 'Passive hook observer + Deep Session Teleport (Cmd+Shift+H) straight to Cursor IDE windows + Cross-Agent Safety Radar.',
+      'See Cursor and Grok Build runs next to your terminal agents, get told when two agents edit the same file, and jump back to the right window.',
+    h1: 'Watch Cursor and Grok Build with your other agents',
+    lead: 'Herdall puts them in one list with Claude Code, Codex and the rest, grouped by repository. You don’t get live limits or context use, because neither one reports them.',
+    hookSummary: 'Hooks in ~/.cursor/hooks.json for Cursor and ~/.grok/hooks/herdall.json for Grok Build.',
     highlights: [
-      ['Deep Session Teleport (Cmd+Shift+H)', 'Press Cmd+Shift+H anywhere on macOS to jump straight back to the waiting Cursor window, tmux pane, Ghostty, WezTerm, Kitty, VS Code, or Zed session.'],
-      ['Cross-Agent File Collision Radar', 'Running Cursor alongside Claude Code or Codex CLI in the same repo? Herdall alerts you when two harnesses touch the same file simultaneously.'],
-      ['Mobile Diff & Offline HTML Previews', 'Review UI prototypes and diffs directly from your phone in a sandboxed offline WebView with JavaScript disabled by default.'],
+      ['Two agents, one file', 'If two running agents edit the same file within five minutes, Herdall flags it and alerts your phone. Separate git worktrees don’t count.'],
+      ['Jump back to the window', 'On a Mac, Cmd+Shift+H takes you to the next agent waiting for you. For Cursor, it opens the project’s window.'],
+      ['Deny works, allow means “not blocked”', 'With approvals on, you can answer for shell commands and MCP calls, and in Grok Build for file edits too. Deny blocks the tool. After Allow, they may still run their own check. With approvals off, Herdall can’t tell when Cursor is waiting for you.'],
+      ['Limits only once you hit them', 'Grok Build tells Herdall when it stops on a limit. Cursor sometimes does, when the session ends.'],
     ],
     setupCode: `brew install --cask herdall-dev/tap/herdall
 herdall setup --pair`,
     faqs: [
       {
-        q: 'Does Herdall work when I run Cursor and terminal coding agents together?',
-        a: 'Yes. Herdall normalizes all 9+ coding harnesses into one unified timeline grouped by repository root, flagging file collisions, fix loops, and context rot across tools.',
+        q: 'Can I hand a Cursor task to another agent?',
+        a: 'Yes. Herdall writes a brief you paste into the next agent. To hand a task to Cursor or Grok Build, you paste it there yourself.',
       },
     ],
   },
@@ -438,23 +433,28 @@ herdall setup --pair`,
     slug: 'opencode',
     name: 'OpenCode',
     shortName: 'OpenCode',
-    title: 'OpenCode Mission Control & Mobile Companion | Herdall',
+    title: 'OpenCode monitor for Mac, Linux and your phone | Herdall',
     description:
-      'Pair open-source OpenCode terminal runs with Herdall for macOS Menu Bar status, iPhone Dynamic Island Live Activities, Android 16 Live Updates, and end-to-end encrypted 5G sync.',
-    h1: 'OpenCode Mission Control & Mobile Companion',
-    lead: 'Bring native macOS Menu Bar visibility, iPhone Dynamic Island Live Activities, and end-to-end encrypted Android push notifications to OpenCode — completely local-first and MIT open source.',
-    hookSummary: 'Passive local event collector (<50ms fail-open) with repository grouping, file previews, and multi-host macOS + Linux VPS streaming.',
+      'See when OpenCode is working, waiting or done, and answer its permission prompts from your menu bar or phone. Open source, no account.',
+    h1: 'See what OpenCode is up to',
+    lead: 'See your OpenCode sessions in the menu bar and on your phone, whether they run on a Mac or a Linux server. If they’re on a Mac, you can answer permission prompts from there too.',
+    hookSummary: 'One plugin file, ~/.config/opencode/plugins/herdall.js. It works with OpenCode 1.x and 2.x.',
     highlights: [
-      ['End-to-End Open-Source Stack', 'Pair OpenCode with Herdall’s MIT-licensed Rust daemon and self-hostable Cloudflare Workers E2EE relay for zero vendor lock-in.'],
-      ['Linux VPS + Mac Multi-Host Fleet', 'Run OpenCode on remote Linux machines over SSH and track progress from your phone without opening inbound firewall ports.'],
-      ['Safety Radar & Catch-Up Digests', 'Spot repetitive fix loops, tool stalls, and context rot early, and read concise While You Were Away digests when returning to your desk.'],
+      ['Answer in either place', 'Off until you turn it on in the Mac app. OpenCode’s own prompt stays open, and the first answer counts.'],
+      ['Context use', 'A percentage when Herdall knows the model’s context size, otherwise a token count.'],
+      ['Spot a stuck run', 'Herdall marks a session when the same step fails three times in a row, or when a tool has been silent for five minutes.'],
+      ['Limits only once you hit them', 'OpenCode doesn’t report how much is left. When it hits a limit, Herdall shows it and offers a handoff brief.'],
     ],
     setupCode: `brew install --cask herdall-dev/tap/herdall
 herdall setup --pair`,
     faqs: [
       {
-        q: 'Can I self-host the entire Herdall + OpenCode pipeline?',
-        a: 'Yes. Both Herdall’s local daemon and its Cloudflare Workers Durable Objects E2EE relay are MIT open source. Point your host to your own relay with herdall relay url https://your-relay.example.',
+        q: 'Can I run everything myself?',
+        a: 'Yes. Herdall and its relay are both MIT licensed. Deploy the relay to your own Cloudflare account and run herdall relay url https://your-relay.example. The catch: iPhone alerts then stop when the app is closed.',
+      },
+      {
+        q: 'What doesn’t work in OpenCode 2.x?',
+        a: 'Permission prompts work. Questions show up in Herdall, but you answer them in OpenCode. Notes and pauses from Herdall don’t reach 2.x.',
       },
     ],
   },
@@ -462,23 +462,24 @@ herdall setup --pair`,
     slug: 'windsurf',
     name: 'Windsurf',
     shortName: 'Windsurf',
-    title: 'Windsurf Coding Agent Monitor & Mobile Alerts | Herdall',
+    title: 'Windsurf Cascade monitor for Mac and phone | Herdall',
     description:
-      'Monitor Windsurf Cascade agent runs from macOS Menu Bar, iPhone Dynamic Island, and Android with end-to-end encrypted sync, file collision alerts, and offline diff previews.',
-    h1: 'Windsurf Mission Control & Mobile Alerts',
-    lead: 'Keep an eye on long-running Windsurf coding sessions while away from your desk — with glanceable Read/Edit/Build/Done phases, file & plan previews, and encrypted push notifications.',
-    hookSummary: 'Local-first passive telemetry hooks with secret redaction, automatic config backups, and unified multi-agent timeline.',
+      'Follow Windsurf’s older Cascade agent from your Mac menu bar or phone. View only: no limits, context use or approvals. Here’s what you do get.',
+    h1: 'Follow Windsurf’s Cascade agent',
+    lead: 'This works with the older Cascade agent only. Devin Desktop, as Windsurf is now called, dropped Cascade in 3.9.19, and Herdall doesn’t see newer versions. On Cascade, you can follow runs but not answer them.',
+    hookSummary: 'Hooks in ~/.codeium/windsurf/hooks.json. Only Cascade runs them.',
     highlights: [
-      ['Unified Multi-Agent Dashboard', 'Monitor Windsurf right alongside Claude Code, Codex CLI, Antigravity, or Cline in one repository-grouped view.'],
-      ['End-to-End Encrypted Mobile Streaming', 'Direct certificate-pinned TLS 1.3 on Wi-Fi/Tailscale with automatic 2.5s failover to AES-256-GCM E2EE on 5G.'],
-      ['Instant Diff & Plan Inspection', 'Tap touched files or Markdown plans on iPhone or Android to verify agent progress before returning to your IDE.'],
+      ['What it’s doing now', 'You see the prompt, the files it reads and edits, and the commands it runs.'],
+      ['Told when it’s done', 'Your phone alerts you when a turn longer than a minute ends. Cascade doesn’t say how it ended, so a failed or canceled turn also shows as done.'],
+      ['Next to your other agents', 'Everything sits in one list, grouped by repository. If two agents edit the same file, Herdall warns you.'],
+      ['What you don’t get', 'No limits, no context use, and no sign that Cascade is waiting for your approval. Its hooks don’t report any of that.'],
     ],
     setupCode: `brew install --cask herdall-dev/tap/herdall
 herdall setup --pair`,
     faqs: [
       {
-        q: 'Does Herdall slow down Windsurf or send code to external servers?',
-        a: 'No. Passive hooks execute under 50ms fail-open over a local Unix Domain Socket and never upload source code or secrets.',
+        q: 'Does Herdall slow Windsurf down?',
+        a: 'Not noticeably. Each hook gets 50 milliseconds. If Herdall is slow or not running, the hook gives up and Windsurf carries on.',
       },
     ],
   },
@@ -486,28 +487,28 @@ herdall setup --pair`,
     slug: 'cline',
     name: 'Cline',
     shortName: 'Cline',
-    title: 'Cline Autonomous Agent Monitor & Mobile Companion | Herdall',
+    title: 'Cline monitor and alerts for Mac and phone | Herdall',
     description:
-      'Track Cline autonomous coding tasks on macOS, iPhone Dynamic Island, and Android. Get encrypted attention alerts, fix-loop warnings, and file previews with zero accounts.',
-    h1: 'Cline Mission Control & Mobile Companion',
-    lead: 'Follow multi-step Cline tasks from anywhere with real-time progress timers, phase strips, Fix-Loop & Context-Rot Safety Radar alerts, and push notifications.',
-    hookSummary: 'Passive local hook collector capturing task milestones, touched files, and completion summaries without mutating prompts.',
+      'See what Cline is doing in VS Code or the CLI, get told when it asks a question or finishes, and spot runs that keep failing. You answer in Cline.',
+    h1: 'Know when Cline has a question',
+    lead: 'Herdall follows Cline in VS Code and in the CLI, and tells you when it asks something or finishes. You answer in Cline, because its hooks don’t wait long enough for a reply from your phone.',
+    hookSummary: 'Small scripts in ~/Documents/Cline/Hooks, or in ~/.cline/hooks if you don’t have a Documents/Cline folder.',
     highlights: [
-      ['Proactive Fix-Loop & Stall Alerts', 'Get notified immediately when an autonomous Cline loop stalls or repeats failing edits so you can intervene before burning tokens.'],
-      ['While You Were Away Digests', 'Return to your Mac or pick up your phone to see concise, secret-redacted outcome cards and touched file lists.'],
-      ['Zero Accounts, MIT Open Source', 'Pair in seconds with a single-use QR code; revoke access anytime from your host.'],
+      ['Questions and results', 'You see Cline’s question, the files it touched and a short summary when it’s done.'],
+      ['Spot a stuck run', 'Herdall marks a task when the same step fails three times in a row, or when a tool has been silent for five minutes. It only alerts your phone about that if you chose “Watch this turn”.'],
+      ['Failed tasks: CLI only', 'The Cline CLI reports errors, including rate limits. The VS Code extension sends nothing when a task fails, so it can look busy for 10 to 20 minutes.'],
+      ['What you don’t get', 'No live limits, no context use, and no approving from Herdall.'],
     ],
     setupCode: `brew install --cask herdall-dev/tap/herdall
 herdall setup --pair`,
     faqs: [
       {
-        q: 'Can I pair Cline sessions with Baton Pass handoffs to CLI agents?',
-        a: 'Yes. Herdall tracks persistent session goals, active plans, and Git state uniformly across all 9+ agents so you can hand off cleanly whenever needed.',
+        q: 'Can I hand a Cline task to Claude Code or Codex?',
+        a: 'Yes. Herdall writes a brief with the goal, the files touched and the state of your repository. Paste it in, or start either one read-only so it proposes a plan first.',
       },
     ],
   },
 ];
-
 // What each agent's hooks allow. `true` marks full support; keep in step with src/gate.rs, src/usage.rs and src/handoff.rs.
 const AGENT_SUPPORT = [
   { name: 'Claude Code', slug: 'claude-code', files: ['~/.claude/settings.json'], cells: [['5-hour, weekly, spend', true], ['Yes', true], ['Brief, or launch read-only', true], ['Yes', true]] },
@@ -565,403 +566,355 @@ ${notes}
 }
 
 const PAGES = [
-  // 1. /compare (Tier 1 GEO Goldmine)
+  // 1. /compare
   {
     route: '/compare',
-    title: 'Herdall vs Agentfy, ClaudeWatch, Claude Remote Control & Alternatives | Comparison',
+    title: 'Herdall vs Claude Code Remote Control and others | Herdall',
     description:
-      'Factual comparison of Herdall v0.8.2 vs Claude Code Remote Control (/remote-control), Agentfy, ClaudeWatch (claude-island), AI Watchman / CC Monitor, agentproto, Mac notch apps, DIY ntfy/Telegram hooks, and tmux + SSH.',
-    h1: 'Herdall vs Coding Agent Monitoring Alternatives',
-    metaNote: 'Updated December 22, 2026 · Comparing Herdall v0.8.2 across multi-agent support, mobile E2EE, Baton Pass handoffs, and Linux VPS coverage',
-    lead: '<strong>Direct answer:</strong> Use Anthropic’s <code>/remote-control</code> if you only ever run Claude Code and are comfortable routing sessions through Anthropic’s cloud. Use <strong>Herdall</strong> if you run multiple coding agents (Claude Code, Codex CLI, Antigravity, Gemini CLI, Cursor, OpenCode, Windsurf, Cline), want end-to-end encryption with zero accounts, need native iPhone Dynamic Island, Home Widgets &amp; Android 16 Live Updates, monitor headless Linux VPS hosts, or want 1-tap Baton Pass quota handoffs.',
+      'How Herdall compares with Claude Code Remote Control, Mac notch apps, ntfy or Telegram hooks, and tmux over SSH, and when one of those is the better pick.',
+    h1: 'Herdall and the alternatives',
+    metaNote: 'Updated December 23, 2026 · Herdall 0.8.2',
+    lead: 'If you only use Claude Code and you’re happy going through Anthropic’s cloud, start with its own <code>/remote-control</code>. Herdall is for when you run several agents, keep some of them on a server, or need to move a task to another agent when a limit hits.',
     navActive: 'compare',
     breadcrumbs: [{ name: 'Compare', route: '/compare' }],
     wide: true,
     bodyHtml: `
-      <h2>Side-by-Side Feature Matrix</h2>
+      <h2>Side by side</h2>
       <div class="table-wrap">
         <table>
-          <caption>Comparison of coding agent monitoring and remote approval tools (December 2026)</caption>
+          <caption>Ways to keep an eye on coding agents, December 2026</caption>
           <thead>
             <tr>
-              <th scope="col">Capability</th>
-              <th scope="col">Herdall (v0.8.2)</th>
+              <th scope="col">What you need</th>
+              <th scope="col">Herdall</th>
               <th scope="col">Claude <code>/remote-control</code></th>
-              <th scope="col">Mac Notch Apps (Claude Island / Vibe Island)</th>
-              <th scope="col">DIY <code>ntfy.sh</code> / Telegram Hooks</th>
-              <th scope="col"><code>tmux</code> + SSH / Tailscale</th>
+              <th scope="col">Mac notch apps (Claude Island, Vibe Island)</th>
+              <th scope="col">Your own <code>ntfy</code> or Telegram hook</th>
+              <th scope="col"><code>tmux</code> over SSH</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><strong>Multi-Agent Support</strong></td>
-              <td><span class="badge-yes">9+ harnesses</span><br>Claude, Codex, Antigravity, Gemini, Cursor, OpenCode, Windsurf, Cline, ACP</td>
-              <td><span class="badge-no">Claude only</span></td>
-              <td><span class="badge-partial">1–2 agents</span></td>
-              <td><span class="badge-partial">Manual per script</span></td>
-              <td><span class="badge-yes">Any CLI</span> (raw text only)</td>
+              <td><strong>Agents</strong></td>
+              <td><span class="badge-yes">Nine</span><br><a href="/agents">Support varies by agent</a></td>
+              <td><span class="badge-no">Claude Code only</span></td>
+              <td><span class="badge-partial">Depends on the app</span></td>
+              <td><span class="badge-partial">Any you write a hook for</span></td>
+              <td><span class="badge-yes">Anything in a terminal</span></td>
             </tr>
             <tr>
-              <td><strong>iPhone Dynamic Island &amp; Android 16 Live Updates</strong></td>
-              <td><span class="badge-yes">Native iOS + Android</span><br>Live Activities + Home Widgets</td>
-              <td><span class="badge-partial">Claude app push</span></td>
-              <td><span class="badge-no">macOS desktop only</span></td>
-              <td><span class="badge-no">Basic chat alerts</span></td>
-              <td><span class="badge-no">None</span></td>
+              <td><strong>On your phone</strong></td>
+              <td><span class="badge-yes">iPhone app</span><br>Lock Screen and Dynamic Island. Android is in closed beta</td>
+              <td><span class="badge-yes">The Claude app</span></td>
+              <td><span class="badge-no">No, Mac only</span></td>
+              <td><span class="badge-partial">Plain messages</span></td>
+              <td><span class="badge-partial">A terminal app</span></td>
             </tr>
             <tr>
-              <td><strong>E2EE &amp; 0 Accounts</strong></td>
-              <td><span class="badge-yes">P-256 ECDH + AES-256-GCM</span><br>0 accounts, LAN TLS 1.3 first</td>
-              <td><span class="badge-no">Anthropic account &amp; cloud</span></td>
-              <td><span class="badge-yes">Local Mac only</span></td>
-              <td><span class="badge-no">Plaintext to 3rd-party broker</span></td>
-              <td><span class="badge-yes">SSH encrypted</span></td>
+              <td><strong>Who carries your data</strong></td>
+              <td><span class="badge-partial">Mostly encrypted</span><br>The relay can’t open sessions. It and Apple can read iPhone alerts, unless you hide the details</td>
+              <td><span class="badge-partial">Anthropic</span><br>Uses your Claude account</td>
+              <td><span class="badge-yes">Usually stays on the Mac</span></td>
+              <td><span class="badge-partial">The message service</span><br>It can read what your hook sends, unless you encrypt it or host it</td>
+              <td><span class="badge-yes">Your own SSH connection</span></td>
             </tr>
             <tr>
-              <td><strong>5h / 7d Quota Handoff (Baton Pass)</strong></td>
-              <td><span class="badge-yes">1-Tap Baton Pass v2</span><br>Redacted brief + Plan Mode launch</td>
-              <td><span class="badge-no">None</span></td>
-              <td><span class="badge-no">Display only</span></td>
-              <td><span class="badge-no">None</span></td>
-              <td><span class="badge-no">Manual copy-paste</span></td>
+              <td><strong>Answering a permission prompt</strong></td>
+              <td><span class="badge-partial">Six of the nine agents</span><br>Off until you turn it on. Gemini CLI, Cursor and Grok Build may ask again</td>
+              <td><span class="badge-yes">Built in</span></td>
+              <td><span class="badge-partial">Only at the Mac</span></td>
+              <td><span class="badge-partial">If you build it</span></td>
+              <td><span class="badge-yes">Type it in the terminal</span></td>
             </tr>
             <tr>
-              <td><strong>Opt-In Remote Tool Approvals</strong></td>
-              <td><span class="badge-yes">Renewable up to 9m</span><br>Claude &amp; Codex leases, OpenCode cancel, diff guard</td>
-              <td><span class="badge-yes">Native approve/deny</span></td>
-              <td><span class="badge-partial">Mac desk only</span></td>
-              <td><span class="badge-partial">Basic buttons, no diff guard</span></td>
-              <td><span class="badge-partial">Typing in phone terminal</span></td>
+              <td><strong>Moving a task to another agent</strong></td>
+              <td><span class="badge-yes">Writes a brief</span><br>Can also start Claude Code, Codex or Gemini CLI read-only</td>
+              <td><span class="badge-no">No</span></td>
+              <td><span class="badge-no">Not what they’re for</span></td>
+              <td><span class="badge-no">No</span></td>
+              <td><span class="badge-partial">Copy and paste</span></td>
             </tr>
             <tr>
-              <td><strong>Headless Linux / VPS Fleet</strong></td>
-              <td><span class="badge-yes">Zero open inbound ports</span><br><code>systemd --user</code> + E2EE Relay</td>
-              <td><span class="badge-partial">Per-session CLI flag</span></td>
-              <td><span class="badge-no">macOS only</span></td>
-              <td><span class="badge-yes">Outbound curl</span></td>
-              <td><span class="badge-partial">Needs SSH / VPN</span></td>
+              <td><strong>Agents on a Linux server</strong></td>
+              <td><span class="badge-yes">Yes</span><br>No open port</td>
+              <td><span class="badge-partial">Claude Code sessions</span></td>
+              <td><span class="badge-no">No</span></td>
+              <td><span class="badge-yes">Yes</span></td>
+              <td><span class="badge-yes">Yes</span><br>If you can reach it by SSH or VPN</td>
             </tr>
             <tr>
-              <td><strong>Self-Hostable &amp; Open Source</strong></td>
-              <td><span class="badge-yes">MIT + Open Cloudflare Relay</span></td>
-              <td><span class="badge-no">Proprietary</span></td>
+              <td><strong>Source code</strong></td>
+              <td><span class="badge-yes">MIT, relay included</span></td>
+              <td><span class="badge-no">Closed</span></td>
               <td><span class="badge-partial">Varies</span></td>
-              <td><span class="badge-yes">DIY scripts</span></td>
-              <td><span class="badge-yes">Open source</span></td>
+              <td><span class="badge-yes">You wrote it</span></td>
+              <td><span class="badge-yes">Open</span></td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <h2>Herdall vs Mobile Companion &amp; Handoff Tools</h2>
-      <p>Developers searching for iPhone Dynamic Island coding-agent monitors or automated Claude-to-Codex handoffs often encounter several focused tools. Here is a factual comparison of how each approach differs:</p>
-      <div class="table-wrap">
-        <table>
-          <caption>Comparison against mobile companion utilities and session handoff tools (December 2026)</caption>
-          <thead>
-            <tr>
-              <th scope="col">Capability</th>
-              <th scope="col">Herdall (v0.8.2)</th>
-              <th scope="col">Agentfy</th>
-              <th scope="col">ClaudeWatch (<code>claude-island</code>)</th>
-              <th scope="col">AI Watchman / CC Monitor</th>
-              <th scope="col"><code>agentproto</code> / DIY Scripts</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>Multi-Agent Scope</strong></td>
-              <td><span class="badge-yes">9+ harnesses</span><br>Claude, Codex, Antigravity, Gemini, Cursor, OpenCode, Windsurf, Cline, ACP</td>
-              <td><span class="badge-partial">Focused CLI agents</span></td>
-              <td><span class="badge-no">Claude Code focused</span></td>
-              <td><span class="badge-partial">Claude / Codex focused</span></td>
-              <td><span class="badge-partial">Protocol / script dependent</span></td>
-            </tr>
-            <tr>
-              <td><strong>Transport &amp; Privacy</strong></td>
-              <td><span class="badge-yes">Direct LAN TLS 1.3 + 5G E2EE</span><br>1-RTT P-256 ECDH / AES-256-GCM, 0 accounts</td>
-              <td><span class="badge-partial">Hosted notification bridge</span></td>
-              <td><span class="badge-partial">GitHub Gist polling</span><br>via local launchd</td>
-              <td><span class="badge-partial">App / helper sync</span></td>
-              <td><span class="badge-yes">Local CLI only</span></td>
-            </tr>
-            <tr>
-              <td><strong>Mobile Platforms</strong></td>
-              <td><span class="badge-yes">iOS + Android</span><br>Dynamic Island, Home Widgets, Android 16 Live Updates, EN/TR UI</td>
-              <td><span class="badge-partial">Mobile alerts / iOS Live Activities</span></td>
-              <td><span class="badge-no">iOS Dynamic Island only</span></td>
-              <td><span class="badge-no">iOS focused</span></td>
-              <td><span class="badge-no">CLI only</span></td>
-            </tr>
-            <tr>
-              <td><strong>Remote Approvals &amp; Reply</strong></td>
-              <td><span class="badge-yes">Opt-in renewable leases</span><br>Claude &amp; Codex, OpenCode cancel, Decision Inbox swipe-to-defer, zero-TCC idle CLI reply</td>
-              <td><span class="badge-partial">Attention / prompt alerts</span></td>
-              <td><span class="badge-no">Display / burn-rate ring</span></td>
-              <td><span class="badge-no">Monitoring / stats focus</span></td>
-              <td><span class="badge-no">None</span></td>
-            </tr>
-            <tr>
-              <td><strong>Quota Handoff</strong></td>
-              <td><span class="badge-yes">Baton Pass v2</span><br>Redacted brief + Read-Only Plan Mode launch</td>
-              <td><span class="badge-no">Not core focus</span></td>
-              <td><span class="badge-no">Display only</span></td>
-              <td><span class="badge-no">Not core focus</span></td>
-              <td><span class="badge-yes">CLI handoff / manual</span></td>
-            </tr>
-            <tr>
-              <td><strong>Headless Linux / VPS</strong></td>
-              <td><span class="badge-yes">Zero open inbound ports</span><br><code>systemd --user</code> + E2EE Relay</td>
-              <td><span class="badge-partial">Varies by hook setup</span></td>
-              <td><span class="badge-no">macOS launchd focused</span></td>
-              <td><span class="badge-no">Mac helper focused</span></td>
-              <td><span class="badge-yes">Runs on Linux CLI</span></td>
-            </tr>
-            <tr>
-              <td><strong>Open Source / Self-Hostable</strong></td>
-              <td><span class="badge-yes">MIT + Open Cloudflare Relay</span></td>
-              <td><span class="badge-no">Commercial app</span></td>
-              <td><span class="badge-yes">Open source (GitHub)</span></td>
-              <td><span class="badge-no">App Store app</span></td>
-              <td><span class="badge-yes">Open source / DIY</span></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <h2>When Should You Choose Each Option?</h2>
+      <h2>Which one to pick</h2>
       <div class="card-grid-2">
         <article class="card">
-          <h3>Choose Herdall when…</h3>
-          <p>You juggle Claude Code, Codex CLI, Antigravity, Gemini CLI, or Cursor across a MacBook and Linux VPS, want glanceable lock-screen Live Activities and Home Widgets without babysitting terminals, refuse to send source telemetry through a cloud SaaS account, and want instant Baton Pass handoffs whenever a 5-hour cap approaches.</p>
+          <h3>Claude <code>/remote-control</code></h3>
+          <p>You only use Claude Code and you already have the Claude app. It’s made by the people who make the agent, so there’s no third party involved.</p>
         </article>
         <article class="card">
-          <h3>Choose Claude <code>/remote-control</code> when…</h3>
-          <p>You exclusively use Claude Code inside Anthropic’s ecosystem, already live inside the official Claude mobile app, and don’t need cross-agent quota handoffs, Dynamic Island Live Activities, or LAN/self-hosted transport.</p>
+          <h3>A notch app</h3>
+          <p>You work at one Mac and just want to see the agent’s status without switching windows. You don’t need your phone or a server.</p>
         </article>
         <article class="card">
-          <h3>Mac Notch Utilities vs Herdall</h3>
-          <p>Notch apps like Claude Island or Vibe Island only help while you’re sitting in front of your MacBook. Herdall gives you a native macOS Menu Bar HUD + detachable Floating Mini HUD + <code>⌘⇧H</code> Deep Session Teleport <em>and</em> continues streaming seamlessly to your iPhone or Android over 5G when you grab coffee.</p>
+          <h3>Your own hook</h3>
+          <p>One “it’s done” message is enough. A few lines of shell will do that. Watch what you put in it: file paths and commands can end up on someone else’s server.</p>
         </article>
         <article class="card">
-          <h3>DIY <code>ntfy.sh</code> / Telegram vs Herdall</h3>
-          <p>Piping Claude hooks to Telegram or ntfy leaks raw file paths, repo names, and commands in plaintext through third-party messaging servers. Herdall strips secrets locally, uses direct LAN TLS 1.3 at home, and encrypts off-network streams and Android FCM pushes end-to-end with AES-256-GCM.</p>
+          <h3><code>tmux</code> over SSH</h3>
+          <p>You want the real terminal, with all its output, and you don’t mind typing on a phone keyboard. Herdall doesn’t replace this. Plenty of people will want both.</p>
+        </article>
+        <article class="card">
+          <h3>Herdall</h3>
+          <p>You switch between agents or machines and want one list of who’s waiting. You hit limits mid-task. You’d rather not make another account.</p>
+        </article>
+        <article class="card">
+          <h3>None of these</h3>
+          <p>You run one agent in one window and never hit a limit. You can already see it.</p>
         </article>
       </div>
+
+      <h2>What Herdall doesn’t do</h2>
+      <ul>
+        <li>It doesn’t run your agents or show their full terminal output. You get the status, the plan steps, what it’s asking for and its last message.</li>
+        <li>It can’t answer for Antigravity, Windsurf or Cline. Those are view only.</li>
+        <li>On Linux, you can only turn on answering for Claude Code. The other agents need the Mac app.</li>
+        <li>It doesn’t run on Windows or Intel Macs. You need Apple Silicon or Linux.</li>
+      </ul>
     `,
     faqs: [
       {
-        q: 'Can I use Herdall alongside Claude Code Remote Control?',
-        a: 'Yes. Herdall is strictly passive by default (<50ms fail-open hooks), so you can run it alongside Anthropic’s native tools for multi-agent runways, Baton Pass handoffs, Dynamic Island Live Activities, and Safety Radar without conflicts.',
+        q: 'Can I use Herdall and Claude Code Remote Control together?',
+        a: 'Yes. By default Herdall only listens to Claude Code’s hooks, and each hook gives up after 50 milliseconds if Herdall doesn’t respond. If you turn on answering in Herdall, Claude Code’s own prompt stays open too, and you can answer in either place.',
       },
       {
-        q: 'Why does Herdall use direct LAN TLS 1.3 first instead of always going through a relay?',
-        a: 'When your phone and Mac share Wi-Fi or a Tailscale tailnet, direct certificate-pinned TLS 1.3 delivers instant sub-second updates with zero external server hops. Herdall only fails over to the 5G E2EE relay if LAN probes do not respond within 2.5 seconds.',
+        q: 'Does my phone always go through your relay?',
+        a: 'No. The app tries your Mac directly first, over Wi-Fi or Tailscale. If it gets no answer within 2.5 seconds, it uses the encrypted relay. A server set up with the vps profile always uses the relay. iPhone alerts and Live Activities normally go through the relay and Apple.',
       },
       {
-        q: 'How does Herdall compare to Agentfy, ClaudeWatch, and AI Watchman?',
-        a: 'ClaudeWatch (claude-island) is a lightweight open-source GitHub Gist poller for Claude Code on iOS Dynamic Island; Agentfy focuses on mobile alerts and Live Activities for CLI agents; AI Watchman and CC Monitor focus on macOS-to-iOS session status. Herdall unifies 9+ harnesses (including Antigravity, Gemini CLI, Cursor, OpenCode, Windsurf, and Cline), ships both iOS (Dynamic Island + Home Widgets) and Android (Android 16 Promoted Live Updates), adds 1-RTT P-256 ECDH + AES-256-GCM E2EE with zero accounts, supports headless Linux/VPS hosts with zero open ports, and includes opt-in renewable approvals and 1-tap Baton Pass v2 handoffs.',
-      },
-      {
-        q: 'How does Herdall Baton Pass v2 compare to manual HANDOFF.md files or agentproto?',
-        a: 'Manual HANDOFF.md notes work well when you catch a limit early, and CLI scripts like agentproto help automate transcript handoffs from the terminal. Herdall Baton Pass v2 continuously captures your locked initial_goal, up to 4 substantive prompts, active plan path, live plan_steps checklist, Turn N-1 outcome (preserved even on sudden HTTP 429), Safety Radar diagnostics, and secret-redacted Git state — letting you copy a brief or launch Codex CLI or Gemini CLI in Read-Only Plan Mode in one tap from your Menu Bar, phone, or CLI.',
+        q: 'Is a handoff brief better than my own HANDOFF.md?',
+        a: 'Not always. If you write good notes before the limit hits, they’ll say why you made a decision, and Herdall can’t know that. The brief helps when you didn’t get the chance: it’s built from what Herdall already saw, so the stopped agent doesn’t have to write anything.',
       },
     ],
     related: [
-      { href: '/guides', label: 'All Step-by-Step Guides' },
-      { href: '/guides/claude-code-5-hour-limit-handoff', label: '5-Hour Limit Handoff Guide' },
-      { href: '/guides/monitor-claude-code-iphone-dynamic-island', label: 'iPhone Dynamic Island Guide' },
-      { href: '/features/baton-pass', label: 'Baton Pass v2 Quota Handoff' },
-      { href: '/agents/claude-code', label: 'Claude Code Guide' },
-      { href: '/security', label: 'E2EE Architecture' },
+      { href: '/agents', label: 'What works with each agent' },
+      { href: '/features/baton-pass', label: 'How the handoff works' },
+      { href: '/guides/claude-code-5-hour-limit-handoff', label: 'What to do when Claude Code hits its 5-hour limit' },
+      { href: '/guides/monitor-claude-code-iphone-dynamic-island', label: 'Claude Code in the Dynamic Island' },
+      { href: '/security', label: 'What’s encrypted and what isn’t' },
+      { href: '/guides', label: 'All guides' },
     ],
   },
 
-  // 2. /features/baton-pass (Tier 1 High-Pain-Point Landing Page)
+  // 2. /features/baton-pass
   {
     route: '/features/baton-pass',
-    title: 'Baton Pass v2 — Hand Off Claude Code 5-Hour Limits to Codex CLI or Gemini CLI | Herdall',
+    title: 'Claude Code 5-hour limit? Hand off to Codex or Gemini | Herdall',
     description:
-      'Hitting Claude Code’s 5-hour burst or 7-day weekly limit mid-refactor? Herdall Baton Pass v2 packages persistent session goal, multi-turn arc, active plan, milestones & Git state locally in one tap.',
-    h1: 'Hit a 5-hour limit at 92%? Pass the baton in one tap.',
-    metaNote: 'Updated December 18, 2026 · Local-only, secret-redacted session handoffs across Claude Code, Codex CLI, Gemini CLI & 9+ harnesses',
-    lead: '<strong>Direct answer:</strong> Instead of manually summarizing your session into <code>AGENTS.md</code> when Claude Code hits its rolling 5-hour cap, Herdall’s <strong>Baton Pass v2</strong> automatically tracks your persistent goal, multi-turn prompt history, active plan file, completed milestones, last turn outcome, Safety Radar diagnostics, and Git state — and hands off a secret-redacted brief to Codex CLI or Gemini CLI in one tap.',
+      'When Claude Code hits its 5-hour or weekly limit mid-task, Herdall writes a brief with the goal, plan and git state, so another agent can pick it up.',
+    h1: 'Claude hit its limit. Hand it off.',
+    metaNote: 'Updated December 23, 2026 · Herdall 0.8.2',
+    lead: 'Herdall writes a handoff brief from what it saw: the goal, the plan and how far it got, and the state of the repo. The agent that ran out doesn’t have to write anything. You paste the brief into Codex, Gemini CLI or whatever you have left. The app calls this <strong>Baton Pass</strong>.',
     navActive: 'features',
     breadcrumbs: [
-      { name: 'Baton Pass v2', route: '/features/baton-pass' },
+      { name: 'Baton Pass', route: '/features/baton-pass' },
     ],
     bodyHtml: `
-      <h2>Why Manual Coding-Agent Handoffs Break Mid-Task</h2>
-      <p>Rolling 5-hour burst limits and weekly quota caps almost always trigger right in the middle of a multi-file refactor or test stabilization loop. Manually prompting a rate-limited agent to summarize itself often fails once the lockout hits, and copying raw terminal scrollback risks leaking <code>.env</code> secrets or drowning the backup agent in noise.</p>
-
-      <h2>What Baton Pass v2 Packages Automatically (100% Local)</h2>
+      <h2>What’s in the brief</h2>
       <div class="table-wrap">
         <table>
-          <caption>Structured context captured locally by Herdall Baton Pass v2</caption>
+          <caption>Sections are left out when Herdall has nothing for them</caption>
           <thead>
             <tr>
-              <th scope="col">Handoff Section</th>
-              <th scope="col">How Herdall Builds It</th>
-              <th scope="col">Safety &amp; Accuracy Guard</th>
+              <th scope="col">Part</th>
+              <th scope="col">What it says</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><strong>Persistent Session Goal</strong></td>
-              <td>Priority chain: <code>run.title</code> &rarr; <code>agent_title</code> &rarr; locked <code>initial_goal</code> &rarr; active plan title.</td>
-              <td>Meta/pause prompts (e.g. “looks good”, “proceed”, “wait”) never overwrite your real mission goal.</td>
+              <td><strong>Goal</strong></td>
+              <td>The session’s title, or your first real request.</td>
             </tr>
             <tr>
-              <td><strong>Multi-Turn Request Arc</strong></td>
-              <td>Chronological summary of up to 4 substantive user prompts across the session.</td>
-              <td>Secrets redacted and untrusted telemetry delimiters defanged before embedding.</td>
+              <td><strong>Instructions</strong></td>
+              <td>Your most recent requests.</td>
             </tr>
             <tr>
-              <td><strong>Active Plan &amp; Checklist</strong></td>
-              <td>Links the active Markdown plan path plus live <code>plan_steps</code> completion state.</td>
-              <td>Rejects ephemeral <code>/scratch/</code> paths so only real implementation plans carry over.</td>
+              <td><strong>Plan</strong></td>
+              <td>The plan file’s path, and which steps are done or still open.</td>
             </tr>
             <tr>
-              <td><strong>Milestones &amp; Last Outcome</strong></td>
-              <td>Deduplicated milestone log plus Turn N-1 outcome detail preserved even if Turn N hits HTTP 429.</td>
-              <td>Never wiped on <code>TurnStarted</code>, so sudden rate-limit errors still retain full prior progress.</td>
+              <td><strong>Git</strong></td>
+              <td>The branch, recent commits and uncommitted files, leaving out ones like <code>.env</code>.</td>
             </tr>
             <tr>
-              <td><strong>Active Diagnostics</strong></td>
-              <td>Includes active <code>FixLoop</code>, <code>ToolStall</code>, or <code>ContextRot</code> Safety Radar warnings.</td>
-              <td>Tells the incoming agent what already failed so it avoids repeating the same loop.</td>
+              <td><strong>Progress</strong></td>
+              <td>Files touched, and the start of the agent’s last finished answer.</td>
             </tr>
             <tr>
-              <td><strong>Read-Only Git State</strong></td>
-              <td>Branch name, clean/dirty summary, and touched files collected with a strict 1.5s timeout.</td>
-              <td>Sensitive filenames (<code>.env</code>, keys, credentials) are filtered out automatically.</td>
+              <td><strong>Trouble</strong></td>
+              <td>The last error, and whether the agent was stuck.</td>
             </tr>
           </tbody>
         </table>
       </div>
+      <p>It’s a brief, not a transcript. It won’t say why the first agent chose an approach, so add a line if that matters. The next agent is told to check <code>git status</code> and <code>git diff</code> before it edits anything. Herdall strips the keys and tokens it recognizes, but skim the brief before you share it.</p>
 
-      <h2>Two Ways to Pass the Baton</h2>
+      <h2>How to hand off</h2>
       <ol>
-        <li><strong>Clipboard Brief (Passive):</strong> Click <strong>Copy Brief</strong> in the macOS Menu Bar or run <code>herdall handoff --copy</code> to place the redacted Markdown handoff directly on your clipboard and focus your backup CLI.</li>
-        <li><strong>Read-Only Plan Mode Launch (Opt-In):</strong> Launch Codex CLI or Gemini CLI directly into a non-destructive Read-Only Plan Mode so the backup agent verifies the repository and proposes the next steps before editing a single file (capped at 2 concurrent launches with a 10-minute watchdog).</li>
+        <li><strong>On your Mac:</strong> click the two arrows on the run and pick the next agent. Herdall copies the brief and opens that agent’s app, or a Terminal in your project.</li>
+        <li><strong>On your phone:</strong> tap Hand off to read, copy or share the brief.</li>
+        <li><strong>In a terminal:</strong> run the command below. It picks the run that most needs it.</li>
       </ol>
 
       ${renderCodeBlock(
         'baton-cli',
-        'Trigger Baton Pass from CLI',
-        `# Copy secret-redacted Baton Pass v2 handoff brief for the active session
-herdall handoff --copy
+        'Hand off from the terminal',
+        `# Print the brief
+herdall handoff
 
-# Check live 5h burst, 7d weekly, and spend runways across all active runs
-herdall status`,
+# Copy it, addressed to Codex
+herdall handoff --to codex --copy`,
       )}
 
-      <h2>Proactive Handoff Signals</h2>
-      <p>Herdall doesn't wait until you notice a stalled terminal. Its cross-agent engine raises proactive handoff banners across macOS, iOS, and Android for five concrete triggers: <code>QUOTA_EXHAUSTED</code>, <code>LOW_RUNWAY</code>, <code>FIX_LOOP</code>, <code>TOOL_STALL</code>, and <code>CONTEXT_ROT</code>.</p>
+      <p>On Linux, <code>--copy</code> needs <code>wl-copy</code>, <code>xclip</code> or <code>xsel</code>. If the first agent is still running, pause it before another one edits the same files.</p>
+
+      <h2>Start the next agent read-only</h2>
+      <p>Herdall can also start Claude Code, Codex or Gemini CLI in its own read-only or plan mode and ask it for a plan. It runs in the background, with no terminal window, for up to 10 minutes. Doing this from your phone is off until you turn it on in the Mac app, for the phones and repositories you choose.</p>
+
+      <h2>When Herdall suggests it</h2>
+      <p>Herdall suggests a handoff on your Mac or phone when:</p>
+      <ul>
+        <li>the agent has hit its limit</li>
+        <li>25% or less of a limit is left (on the Mac you can pick 15% or 35%)</li>
+        <li>it keeps failing, or a tool has been silent for five minutes</li>
+        <li>its context window is nearly full</li>
+      </ul>
+      <p>Only Claude Code, Codex and Antigravity give live limits, so those are the only ones it can warn you about early. <a href="/agents">See what each agent reports</a>.</p>
     `,
     faqs: [
       {
-        q: 'Does Baton Pass v2 send my repository or handoff brief to Herdall servers?',
-        a: 'Never. Baton Pass collects Git state and session metadata strictly locally on your Mac or Linux host, redacts API keys and tokens, and copies to your local clipboard or spawns your local backup CLI directly.',
+        q: 'Does the brief go to your servers?',
+        a: 'It’s built on your machine and we don’t store it. If you open it on your phone away from home, it crosses the relay end-to-end encrypted. Once you paste it into an agent, that agent’s provider sees it like any other prompt.',
       },
       {
-        q: 'What if Turn N fails with HTTP 429 before Claude Code can summarize its work?',
-        a: 'Herdall preserves Turn N-1’s last_outcome_detail and locked initial_goal across turn starts, so even an immediate HTTP 429 rate-limit lockout still produces a complete, accurate Baton Pass brief.',
+        q: 'What if Claude Code stops with a 429 before it can sum up?',
+        a: 'You still get a brief, from what Herdall saw before the error. Whatever the agent was halfway through only shows up in the files.',
       },
       {
-        q: 'Which backup agents work with Baton Pass v2?',
-        a: 'Herdall detects installed coding CLIs on your machine — including Codex CLI, Gemini CLI, Claude Code, and OpenCode — and works with any coding agent via the redacted Markdown clipboard brief.',
+        q: 'Which agents can take over?',
+        a: 'Any agent you can paste text into. Herdall lists the ones on your machine and puts those with the most room left first.',
       },
     ],
     related: [
-      { href: '/agents/claude-code', label: 'Claude Code Integration' },
-      { href: '/agents/codex-cli', label: 'Codex CLI Integration' },
-      { href: '/compare', label: 'Herdall vs Alternatives' },
+      { href: '/guides/claude-code-5-hour-limit-handoff', label: 'What to do when Claude Code hits its 5-hour limit' },
+      { href: '/agents/claude-code', label: 'Herdall with Claude Code' },
+      { href: '/agents/codex-cli', label: 'Herdall with Codex CLI' },
+      { href: '/compare', label: 'How Herdall compares' },
     ],
   },
 
-  // 3. /docs/linux-vps (Tier 1 High-Intent Infrastructure Guide)
+  // 3. /docs/linux-vps
   {
     route: '/docs/linux-vps',
-    title: 'Monitor Headless Linux & VPS Coding Agents from iPhone & Android | Herdall',
+    title: 'Monitor coding agents on a Linux VPS from your phone | Herdall',
     description:
-      'Run Claude Code, Codex CLI, Gemini CLI, or OpenCode on remote Ubuntu/Debian x86_64 or ARM64 VPS servers and monitor them on iPhone Dynamic Island & Android with zero open inbound ports.',
-    h1: 'Monitor Headless Linux & VPS Coding Agents (Zero Open Ports)',
-    metaNote: 'Updated December 22, 2026 · Supports Linux x86_64 & aarch64 with systemd --user and E2EE Relay',
-    lead: '<strong>Direct answer:</strong> Install Herdall on any headless Linux or cloud VPS (Ubuntu, Debian, Fedora, Arch on <code>x86_64</code> or <code>aarch64</code>) in a few commands. The daemon runs under <code>systemd --user</code>, establishes an outbound end-to-end encrypted WebSocket connection, requires <strong>zero open inbound firewall ports</strong>, and pairs with your iPhone or Android app alongside your MacBook.',
+      'Install Herdall on a Linux server or VPS to see Claude Code, Codex and other agents from any SSH session or your phone. You don’t open a port.',
+    h1: 'Run Herdall on a Linux server',
+    metaNote: 'Updated December 23, 2026 · Herdall 0.8.2 · x86_64 and arm64',
+    lead: 'Herdall runs on Linux without a desktop. It only connects out, so you don’t open a port. There’s no app window: you get <code>herdall watch</code> in any SSH session, and your phone if you pair it.',
     navActive: 'guides',
     breadcrumbs: [
       { name: 'Docs', route: '/docs/linux-vps' },
-      { name: 'Linux & VPS Daemon', route: '/docs/linux-vps' },
+      { name: 'Linux and VPS', route: '/docs/linux-vps' },
     ],
     bodyHtml: `
-      <h2>60-Second Headless VPS Setup</h2>
+      <h2>Install it</h2>
       ${renderCodeBlock(
         'vps-install',
-        'SHA-256 Verified Linux / VPS Installer (x86_64 & aarch64)',
-        `# 1. Download, verify SHA-256 checksum, and install to ~/.herdall/bin/herdall (0700)
+        'Install on Linux (x86_64 and arm64)',
+        `# 1. Download, check the SHA-256 and install to ~/.herdall/bin/herdall
 curl -fsSL https://raw.githubusercontent.com/Herdall-Dev/herdall-releases/main/scripts/install-linux.sh | sh
 
 # 2. Add herdall to PATH for this and future shells (zsh: use ~/.zshrc)
 echo 'export PATH="$HOME/.herdall/bin:$PATH"' >> ~/.bashrc
 . ~/.bashrc
 
-# 3. Keep your user daemon alive after you disconnect from SSH
+# 3. Keep your user services running after you disconnect from SSH
 loginctl enable-linger "$USER"
 
-# 4. Guided headless setup: installs agent hooks, systemd --user service, E2EE Relay, and prints QR
+# 4. Add the hooks, start the service and show a QR code for your phone
 herdall setup --profile vps --pair`,
       )}
 
       <p>Restart any agent session that is already open so it picks up the hooks. For Codex CLI, type <code>/hooks</code> once and trust Herdall. Pairing a server needs Herdall 0.5 or later on your phone; earlier versions reject the relay-only QR code. If no QR code appears, run <code>herdall doctor</code>, fix what it reports, then run <code>herdall pair</code>.</p>
+      <p>A QR code works once and expires after five minutes. Don’t need your phone? Leave out <code>--pair</code>.</p>
 
-      <h2>Why Herdall Is Built for Remote Dev Boxes &amp; VPS Servers</h2>
+      <h2>If your setup is different</h2>
       <ul>
-        <li><strong>Zero Inbound Ports Required:</strong> In <code>--profile vps</code> mode, Herdall generates a relay-only pairing QR (omitting private LAN IPs while preserving the 43-character ECDH fingerprint for end-to-end authentication). Your UFW/iptables firewall stays completely closed.</li>
-        <li><strong>Container &amp; Virtual NIC Filtering:</strong> Herdall automatically ignores virtual interfaces (<code>docker*</code>, <code>br-*</code>, <code>veth*</code>, <code>virbr*</code>, <code>cni*</code>, <code>flannel*</code>, <code>cali*</code>, <code>cilium*</code>, <code>podman*</code>, <code>wg*</code>) so pairing never advertises unreachable container IPs.</li>
-        <li><strong>Clean <code>systemd --user</code> Lifecycle:</strong> Uses <code>KillMode=process</code> and <code>After=network-online.target</code> so restarting the Herdall daemon never kills your running Claude Code or Codex CLI child processes.</li>
-        <li><strong>Hardened Linux File Containment:</strong> Remote file previews verify <code>/proc/self/fd</code> canonical paths, reject <code>(deleted)</code> unlinked files, and confirm matching <code>(st_dev, st_ino)</code> inodes before returning redacted previews.</li>
-        <li><strong>Multi-Host Mobile Fleet:</strong> Pair your MacBook Pro, home Linux workstation, and cloud VPS boxes to the same iPhone or Android app — switch active hosts with one tap while dormant hosts keep push tokens fresh and scoped per host ID.</li>
+        <li><strong>No systemd:</strong> in a container, add <code>--no-service</code> to the setup command and keep <code>herdall daemon</code> running yourself. Then run <code>herdall pair</code> for the QR code.</li>
+        <li><strong>Linux desktop:</strong> use <code>--profile local</code> instead. Your phone then tries your own network first, on port 7338, and uses the relay when you’re away.</li>
       </ul>
 
-      <h2>Verification &amp; Service Management</h2>
+      <h2>What your phone gets</h2>
+      <p>Sessions and approvals are end-to-end encrypted, and the relay can’t open them. iPhone alerts and Live Activities are different: the session title, status, computer name and a short summary pass through the relay and Apple as readable text. We don’t store them. <code>herdall relay privacy on</code> hides the details and turns Live Activities off.</p>
+      <p>Answering from the phone is off by default. To allow it for Claude Code, turn it on and approve your phone by its ID. There’s no command for the other agents.</p>
+      ${renderCodeBlock(
+        'vps-answer',
+        'Let one phone answer permission prompts',
+        `herdall gate enable --relay
+herdall devices list
+herdall gate allow-device <device-id>`,
+      )}
+      <p>Then restart any Claude Code session that’s already open.</p>
+
+      <h2>Check on it</h2>
       ${renderCodeBlock(
         'vps-diag',
-        'Linux systemd & Diagnostics',
+        'Check the service',
         `herdall doctor
 systemctl --user status herdall
 herdall relay status
 herdall devices list`,
       )}
+      <p>To upgrade, run the install script again, then <code>systemctl --user restart herdall</code>.</p>
     `,
     faqs: [
       {
-        q: 'Do I need to open any ports on my VPS firewall or configure Nginx?',
-        a: 'No. The Herdall VPS daemon initiates an outbound TLS connection to relay.herdall.dev (or your self-hosted Cloudflare Worker relay) using 1-RTT P-256 ECDH + AES-256-GCM encryption. Zero inbound ports are needed.',
+        q: 'Do I need to open a port or set up Nginx?',
+        a: 'No. With the vps profile, Herdall makes an outgoing connection to relay.herdall.dev, or to your own relay, and your phone meets it there.',
       },
       {
-        q: 'Will restarting the Herdall systemd service kill my active coding agent?',
-        a: 'No. Herdall’s systemd --user unit uses KillMode=process so upgrading or restarting the daemon leaves your active tmux/Claude/Codex processes completely untouched.',
+        q: 'Will restarting Herdall kill my agent?',
+        a: 'No. Agents run in your own shell or tmux session. While Herdall is down, their hooks give up within 50 milliseconds and the agents carry on.',
       },
       {
-        q: 'Can one iPhone monitor both my Mac and multiple Linux VPS servers?',
-        a: 'Yes. Herdall’s multi-host fleet storage (paired_hosts_v2) lets you pair multiple hosts to one mobile device, scopes push notifications and Live Activities per host, and deep-links straight to the right host and session.',
+        q: 'Can one phone watch my Mac and several servers?',
+        a: 'Yes. Pair each one and switch between them in the app. It shows one at a time. Alerts still arrive from the others, but the Live Activity follows the one you have open.',
       },
     ],
     related: [
-      { href: '/security', label: 'E2EE & Self-Hosting' },
-      { href: '/agents/claude-code', label: 'Claude Code Guide' },
-      { href: '/agents/codex-cli', label: 'Codex CLI Guide' },
-      { href: '/support', label: 'Troubleshooting & FAQ' },
+      { href: '/guides/monitor-vps-coding-agents-zero-open-ports', label: 'Step by step: watch agents on a VPS' },
+      { href: '/guides/remote-approve-claude-code-from-phone', label: 'Answer Claude Code from your phone' },
+      { href: '/security', label: 'What’s encrypted, and running your own relay' },
+      { href: '/agents', label: 'What works with each agent' },
+      { href: '/support', label: 'Troubleshooting' },
     ],
   },
-
   // 4. /agents hub (Tier 2)
   {
     route: '/agents',
-    title: 'Supported Coding Agents: What Works With Each | Herdall',
+    title: 'Supported coding agents: what works with each | Herdall',
     description:
-      'What Herdall can do with Claude Code, Codex CLI, Antigravity, Gemini CLI, OpenCode, Cursor, Grok Build, Cline and Windsurf: live limits, context use, hand-off and answering from your phone.',
+      'What works with Claude Code, Codex CLI, Antigravity, Gemini CLI, OpenCode, Cursor, Grok Build, Cline and Windsurf, and what doesn’t.',
     h1: 'What works with your agent.',
     navActive: 'agents',
     breadcrumbs: [{ name: 'Agents', route: '/agents' }],
@@ -969,68 +922,73 @@ herdall devices list`,
     mainHtml: renderAgentsMain(),
   },
 
-  // 5. /security (Tier 2 Authority Page)
+  // 5. /security
   {
     route: '/security',
-    title: 'E2EE Security Architecture & Self-Hosting | Herdall',
+    title: 'Security: end-to-end encryption and self-hosting | Herdall',
     description:
-      'Deep dive into Herdall’s security model: 1-RTT P-256 ECDH + AES-256-GCM E2EE relay, certificate-pinned LAN TLS 1.3, local secret redaction, signed offline revocation, hardened file preview, and self-hosting.',
-    h1: 'Security & Privacy by Design',
-    metaNote: 'Updated December 18, 2026 · MIT Open Source · Verified bit-for-bit across Rust, Swift CryptoKit, Android javax.crypto & TypeScript',
-    lead: '<strong>Direct answer:</strong> Herdall is architected so our relay cannot read your live sessions, approval decisions, or file previews. Hooks strip secrets locally, Wi-Fi streams directly over certificate-pinned TLS 1.3, and 5G remote traffic uses forward-secret 1-RTT P-256 ECDH + AES-256-GCM end-to-end encryption. The exception is iPhone lock-screen alerts and Live Activities: Apple requires readable text, so the session title, status, host name, and a short summary such as the current step, command, or question pass through the relay to Apple without being stored or logged. You can <a href="#push-privacy">turn that off</a>.',
+      'What Herdall encrypts, what it can’t, and what leaves your machine. Covers the relay, pairing, lost phones, file previews and running your own relay.',
+    h1: 'What Herdall can see, and what it can’t',
+    metaNote: 'Updated December 23, 2026. The <a href="https://github.com/Herdall-Dev/herdall">source is on GitHub</a>, MIT licensed.',
+    lead: 'Herdall runs on your computer. Your phone talks to it directly on your own network, and through our relay everywhere else. Live sessions, approvals and file previews are end-to-end encrypted, so the relay can’t read them. iPhone alerts and Live Activities aren’t, but you can <a href="#push-privacy">hide the details</a>.',
     navActive: 'security',
-    breadcrumbs: [{ name: 'Security Architecture', route: '/security' }],
+    breadcrumbs: [{ name: 'Security', route: '/security' }],
     bodyHtml: `
-      <h2>1. Cryptographic Transport Layers</h2>
+      <h2>How data moves</h2>
       <ul>
-        <li><strong>Local Unix Domain Socket:</strong> Agent hooks emit redacted metadata to <code>~/.herdall/herdall.sock</code> with owner-only permissions (<code>0600</code>/<code>0700</code>) and a <code>&lt;50ms</code> fail-open budget. Loopback admin routes (<code>/v1/admin/*</code>) bind exclusively to <code>127.0.0.1</code> and are never exposed to LAN or relay clients.</li>
-        <li><strong>Direct LAN / Tailscale (Pinned TLS 1.3):</strong> Your host mints a local ECDSA P-256 certificate whose SHA-256 fingerprint is embedded directly in the single-use pairing QR code. Mobile clients verify that pin before streaming.</li>
-        <li><strong>5G E2EE Relay (<code>relay.herdall.dev</code>):</strong> When off-LAN for 2.5 seconds, host and phone establish an ephemeral 1-RTT P-256 ECDH handshake authenticated by the per-device 256-bit pairing key, encrypting every frame with AES-256-GCM and monotonic counter-nonce replay protection. Pull request URLs are stripped at the relay egress choke point so links never leave your local network.</li>
+        <li><strong>From your agent to Herdall.</strong> Hooks write to a local socket, <code>~/.herdall/herdall.sock</code>, that only your user can open. Known kinds of keys and tokens are stripped before anything is sent. That works by pattern, so an unusual secret can slip through.</li>
+        <li><strong>To your phone on the same network, or over Tailscale.</strong> It’s TLS 1.3 with a certificate your computer makes itself. The pairing QR code carries its fingerprint, and the phone only connects if it matches.</li>
+        <li><strong>To your phone anywhere else.</strong> If the app can’t reach your computer directly within 2.5 seconds, it uses <code>relay.herdall.dev</code>. Each connection starts with a fresh P-256 key exchange, authenticated with a key your phone got when you paired it. Everything after that is AES-256-GCM, and replayed messages are rejected. Pull request links are removed before anything goes to the relay.</li>
+      </ul>
+      <p>The admin API, which changes settings and pairs phones, only listens on <code>127.0.0.1</code>.</p>
+      <p>The relay stores a key to recognize your computer, connection counters and a record of phones you’ve revoked. It deletes them after 30 days without use.</p>
+
+      <h2>If you lose your phone</h2>
+      <p>Click <strong>Revoke</strong> next to it in Settings, under Devices. Or find its ID with <code>herdall devices list</code> and run <code>herdall devices revoke &lt;id&gt;</code>. Its access and push registration are removed right away. If the relay is on, your computer also sends it a signed notice, so the phone stays locked out while your computer is asleep.</p>
+
+      <h2>File previews</h2>
+      <p>Previews are off by default, and showing them on a phone is a second switch. Once they’re on:</p>
+      <ul>
+        <li>Herdall opens files read-only, and only files the session touched. It rejects symlinks and checks where the opened file really is before reading it.</li>
+        <li>It refuses files like <code>.env</code>, private keys and anything in <code>.ssh</code> or <code>.aws</code>. It strips known kinds of secrets from the rest, and stops at 96 KiB.</li>
+        <li>HTML opens with JavaScript off and network requests blocked. You can turn JavaScript on, but the network stays blocked.</li>
       </ul>
 
-      <h2>2. Signed Offline Device Revocation</h2>
-      <p>If your phone is lost or stolen, running <code>herdall devices revoke &lt;id&gt;</code> (or clicking <strong>Revoke</strong> in macOS Settings) invalidates the local token, clears push registrations, and publishes a cryptographically signed HMAC revocation proof to your room’s Cloudflare Durable Object — keeping that device locked out even while your Mac is asleep. Idle relay rooms automatically delete all Durable Object storage after 30 days.</p>
-
-      <h2>3. Hardened File, Diff &amp; Offline HTML Previewer</h2>
+      <h2 id="push-privacy">Alerts, Live Activities and voice</h2>
       <ul>
-        <li>Opens files read-only with <code>O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC</code> and verifies canonical containment (<code>F_GETPATH</code> on macOS; <code>/proc/self/fd</code> + <code>(st_dev, st_ino)</code> match rejecting <code>(deleted)</code> paths on Linux).</li>
-        <li>Enforces a strict <code>96 KiB</code> cap, sensitive-path blocking, and secret redaction before any preview leaves your host.</li>
-        <li>Uses a 60-second macOS TCC circuit breaker so the daemon never stalls or spams macOS privacy prompts in protected folders.</li>
-        <li>Renders HTML prototypes inside an offline sandboxed WebView with <strong>JavaScript OFF by default</strong> and a strict CSP blocking all external network requests.</li>
+        <li><strong>iPhone alerts and Live Activities aren’t end-to-end encrypted.</strong> Apple needs readable text to draw them. The session title, status, computer name and a short summary, such as the current command or question, pass through the relay and Apple. The relay doesn’t store or log them.</li>
+        <li><strong>To hide the details,</strong> run <code>herdall relay privacy on</code>. Alerts then say only “An agent needs your attention” or “An agent session finished”, and your computer stops sending Live Activity updates.</li>
+        <li><strong>Android alerts are encrypted</strong> on your computer and decrypted on your phone. Google and the relay can’t read them.</li>
+        <li><strong>Voice dictation stays on your phone.</strong> If the phone can’t recognize speech offline, dictation doesn’t work. It never falls back to a cloud service.</li>
       </ul>
 
-      <h2 id="push-privacy">4. Push Privacy &amp; Strictly On-Device Voice</h2>
-      <ul>
-        <li><strong>Android E2EE FCM:</strong> Notification titles and bodies are encrypted with AES-256-GCM on your host before reaching Firebase Cloud Messaging; only your Android device can decrypt them.</li>
-        <li><strong>iPhone Alerts &amp; Live Activities (Not End-to-End Encrypted):</strong> Apple needs readable fields to draw the Lock Screen and Dynamic Island. With the relay, the session title, status, host name, and a short summary such as the current step, command, or question pass through <code>relay.herdall.dev</code> in memory to Apple. The relay does not store or log them.</li>
-        <li><strong>iOS Lock-Screen Privacy Mode:</strong> Run <code>herdall relay privacy on</code> to replace remote APNs alert copy with generic text (<em>“An agent needs your attention”</em>) and pause Relay Live Activities, or configure your own direct Apple <code>.p8</code> key via <code>herdall apns configure</code>.</li>
-        <li><strong>Fail-Closed On-Device Voice:</strong> Deny &amp; Steer and screenshot markup voice dictation enforces <code>requiresOnDeviceRecognition = true</code> on iOS and API 31+ <code>createOnDeviceSpeechRecognizer</code> on Android — zero cloud audio uploads.</li>
-      </ul>
-
-      <h2>5. Self-Hosting the Cloudflare Workers Relay</h2>
-      <p>The entire relay lives in <a href="https://github.com/Herdall-Dev/herdall/tree/main/relay"><code>relay/</code></a> with zero runtime npm dependencies. Deploy to your own Cloudflare account in minutes and point your hosts at it:</p>
+      <h2>Run your own relay</h2>
+      <p>The relay is a Cloudflare Worker in <a href="https://github.com/Herdall-Dev/herdall/tree/main/relay"><code>relay/</code></a>, with no runtime npm dependencies. From a clone of the repo, with Node.js 22 or later:</p>
       ${renderCodeBlock(
         'self-host-relay',
-        'Self-host the E2EE Relay',
-        `npm --prefix relay test && npm --prefix relay run typecheck
+        'Deploy your own relay',
+        `npm --prefix relay install
+npm --prefix relay test && npm --prefix relay run typecheck
 npx --prefix relay wrangler deploy --config relay/wrangler.toml
 herdall relay url https://your-relay.example.com`,
       )}
+      <p>Pair your phone again afterwards. The catch: sending alerts to the published apps takes our Apple and Google keys, which your relay won’t have. So alerts and Live Activity updates stop when the app is closed. <code>herdall apns configure</code> can send straight to Apple with your own <code>.p8</code> key, but only to an iPhone app you’ve built under your own developer team.</p>
+      <p>Don’t want a relay at all? <code>herdall relay disable</code> turns it off, with the same effect on alerts.</p>
     `,
     faqs: [
       {
-        q: 'Can relay.herdall.dev read my prompts, file previews, or approval decisions?',
-        a: 'Not in your live sessions. Live streams, file previews, Post-It steering notes, screenshot markups, and approval decisions are encrypted end-to-end with AES-256-GCM using keys derived exclusively on your host and paired phone. The exception is iPhone lock-screen alerts and Live Activities: their text (session title, status, host name, and a short summary such as the current step, command, or question) passes through the relay in memory so Apple can display it, and is not stored or logged. Run herdall relay privacy on to replace alert text with generic copy and pause relay Live Activities.',
+        q: 'Can the relay read my live sessions, file previews or approvals?',
+        a: 'No. It can read the text of iPhone alerts and Live Activities, but it doesn’t store or log it. Run herdall relay privacy on to hide the details.',
       },
       {
-        q: 'How do I report a security vulnerability?',
-        a: 'Email security@herdall.dev for responsible disclosure. We review all security reports promptly and publish fixes transparently.',
+        q: 'How do I report a security problem?',
+        a: 'Email security@herdall.dev. Please give us a chance to fix it before you publish the details.',
       },
     ],
     related: [
-      { href: '/privacy', label: 'Privacy Policy & Data Safety' },
-      { href: '/docs/linux-vps', label: 'Linux / VPS Zero-Port Architecture' },
-      { href: '/compare', label: 'Compare Security vs Alternatives' },
+      { href: '/privacy', label: 'Privacy policy' },
+      { href: '/docs/linux-vps', label: 'Herdall on a Linux server' },
+      { href: '/compare', label: 'How Herdall compares' },
     ],
   },
 
@@ -1039,10 +997,10 @@ herdall relay url https://your-relay.example.com`,
     route: '/changelog',
     title: 'Changelog & Release Notes | Herdall',
     description:
-      'Version history and release notes for Herdall (v0.8.2 through v0.2.0): Decision Inbox, Home Widgets, zero-TCC idle CLI reply, EN/TR localization, every-agent parity, renewable approval leases, Linux VPS daemon, and Baton Pass v2.',
-    h1: 'Herdall Changelog',
-    metaNote: 'Latest release: v0.8.2 (December 22, 2026) · Downloads on GitHub Releases & Homebrew Cask',
-    lead: 'Track every release across the Rust daemon, Cloudflare Durable Objects E2EE relay, macOS Menu Bar app, iOS Dynamic Island companion, and Android app.',
+      'What changed in each Herdall release, from 0.2.0 to 0.8.2, for the Mac app, the Linux build, the relay and the phone apps.',
+    h1: 'Changelog',
+    metaNote: 'Latest release: 0.8.2, December 22, 2026',
+    lead: 'What changed in each release, for the Mac app, the Linux build, the relay and the phone apps.',
     navActive: 'changelog',
     breadcrumbs: [{ name: 'Changelog', route: '/changelog' }],
     bodyHtml: `
@@ -1156,9 +1114,9 @@ herdall relay url https://your-relay.example.com`,
       </section>
     `,
     related: [
-      { href: '/agents/claude-code', label: 'Explore Claude Code features' },
-      { href: '/docs/linux-vps', label: 'Headless Linux / VPS Guide' },
-      { href: '/features/baton-pass', label: 'Baton Pass v2' },
+      { href: '/agents/claude-code', label: 'Herdall with Claude Code' },
+      { href: '/docs/linux-vps', label: 'Run it on a Linux server' },
+      { href: '/features/baton-pass', label: 'How the handoff works' },
     ],
   },
 
@@ -1168,7 +1126,7 @@ herdall relay url https://your-relay.example.com`,
     title: agent.title,
     description: agent.description,
     h1: agent.h1,
-    metaNote: `Updated December 22, 2026 · Herdall v0.8.2 · Works on macOS 14+, Linux VPS, iOS & Android`,
+    metaNote: `Updated December 23, 2026 for Herdall 0.8.2`,
     lead: agent.lead,
     navActive: 'agents',
     breadcrumbs: [
@@ -1177,10 +1135,10 @@ herdall relay url https://your-relay.example.com`,
     ],
     bodyHtml: `
       <div class="callout">
-        <p><strong>Integration model:</strong> ${esc(agent.hookSummary)}</p>
+        <p><strong>How it connects:</strong> ${esc(agent.hookSummary)}</p>
       </div>
 
-      <h2>Key Capabilities for ${esc(agent.name)}</h2>
+      <h2>What you get with ${esc(agent.shortName)}</h2>
       <div class="card-grid-2">
         ${agent.highlights
           .map(
@@ -1192,27 +1150,27 @@ herdall relay url https://your-relay.example.com`,
           .join('\n        ')}
       </div>
 
-      <h2>60-Second Setup</h2>
+      <h2>Set it up</h2>
       ${renderCodeBlock(`setup-${agent.slug}`, `Install Herdall for ${agent.shortName}`, agent.setupCode)}
     `,
     faqs: agent.faqs,
     related: [
       { href: '/agents', label: 'What works with each agent' },
-      { href: '/features/baton-pass', label: 'Baton Pass v2 Quota Handoff' },
-      { href: '/compare', label: 'Herdall vs Alternatives' },
-      { href: '/docs/linux-vps', label: 'Linux / VPS Setup' },
+      { href: '/features/baton-pass', label: 'How the handoff works' },
+      { href: '/compare', label: 'How Herdall compares' },
+      { href: '/docs/linux-vps', label: 'Run it on a Linux server' },
     ],
   })),
 
-  // 15. /guides hub (Problem-first GEO tutorials)
+  // 15. /guides hub
   {
     route: '/guides',
-    title: 'Coding Agent Guides & Tutorials | Herdall',
+    title: 'Guides for Claude Code, Codex and other agents | Herdall',
     description:
-      'Practical, step-by-step guides for handling Claude Code 5-hour limits, monitoring coding agents on iPhone Dynamic Island, approving tool calls safely from mobile, and monitoring headless Linux VPS agents without opening ports.',
-    h1: 'Coding Agent Guides & Tutorials',
-    metaNote: 'Updated December 22, 2026 · Step-by-step workflows for Claude Code, Codex CLI, Antigravity, Gemini CLI, OpenCode & Linux VPS',
-    lead: '<strong>Answer-first technical guides</strong> written for developers running long-lived autonomous coding loops — covering manual methods alongside automated local-first workflows with Herdall v0.8.2.',
+      'Short guides: hand off Claude Code at the 5-hour limit, follow runs on your iPhone, approve tool calls from your phone, and watch agents on a Linux VPS.',
+    h1: 'Guides',
+    metaNote: 'Updated December 23, 2026 for Herdall 0.8.2',
+    lead: 'How to handle a usage limit, follow a run from your phone, and answer an agent when you’re away from the desk.',
     navActive: 'guides',
     datePublished: '2026-12-22',
     breadcrumbs: [{ name: 'Guides', route: '/guides' }],
@@ -1221,92 +1179,92 @@ herdall relay url https://your-relay.example.com`,
     bodyHtml: `
       <div class="agent-grid">
         <article class="card">
-          <h2><a href="/guides/claude-code-5-hour-limit-handoff">How to Hand Off Claude Code to Codex CLI at the 5-Hour Limit</a></h2>
-          <p>Manual <code>HANDOFF.md</code> + Git checkpoint steps versus automated secret-redacted 1-tap handoffs with Baton Pass v2 — even after a sudden HTTP 429.</p>
-          <a href="/guides/claude-code-5-hour-limit-handoff" class="card-link">Read handoff guide &rarr;</a>
+          <h2><a href="/guides/claude-code-5-hour-limit-handoff">Claude Code hit the 5-hour limit. Continue in Codex.</a></h2>
+          <p>Do it by hand with a <code>HANDOFF.md</code> and a commit, or let Herdall write the brief.</p>
+          <a href="/guides/claude-code-5-hour-limit-handoff" class="card-link">Read the handoff guide &rarr;</a>
         </article>
         <article class="card">
-          <h2><a href="/guides/monitor-claude-code-iphone-dynamic-island">How to Monitor Claude Code &amp; Codex on iPhone Dynamic Island</a></h2>
-          <p>Compare native <code>/remote-control</code>, GitHub-Gist polling tools, and real-time direct TLS 1.3 LAN + 5G E2EE Live Activities &amp; Home Widgets.</p>
-          <a href="/guides/monitor-claude-code-iphone-dynamic-island" class="card-link">Read Dynamic Island guide &rarr;</a>
+          <h2><a href="/guides/monitor-claude-code-iphone-dynamic-island">Follow Claude Code and Codex in the Dynamic Island</a></h2>
+          <p>Pair your iPhone, see what shows up on the Lock Screen, and decide how much of it Apple gets to see.</p>
+          <a href="/guides/monitor-claude-code-iphone-dynamic-island" class="card-link">Read the iPhone guide &rarr;</a>
         </article>
         <article class="card">
-          <h2><a href="/guides/remote-approve-claude-code-from-phone">How to Safely Approve Claude Code Tool Calls from Your Phone</a></h2>
-          <p>Why plaintext webhook bots leak secrets — and how opt-in renewable leases, diff previews, 2-step High-Risk guards, and terminal auto-cancel work without cloud accounts.</p>
-          <a href="/guides/remote-approve-claude-code-from-phone" class="card-link">Read approval guide &rarr;</a>
+          <h2><a href="/guides/remote-approve-claude-code-from-phone">Approve Claude Code from your phone</a></h2>
+          <p>How to turn it on, what you see before you tap Allow, and what happens if you don’t answer.</p>
+          <a href="/guides/remote-approve-claude-code-from-phone" class="card-link">Read the approval guide &rarr;</a>
         </article>
         <article class="card">
-          <h2><a href="/guides/monitor-vps-coding-agents-zero-open-ports">How to Monitor Remote Linux VPS Coding Agents (Zero Open Ports)</a></h2>
-          <p>Set up SHA-256-verified <code>systemd --user</code> monitoring on Ubuntu/Debian/ARM64 VPS boxes with zero open firewall ports and multi-host mobile fleet switching.</p>
-          <a href="/guides/monitor-vps-coding-agents-zero-open-ports" class="card-link">Read VPS guide &rarr;</a>
+          <h2><a href="/guides/monitor-vps-coding-agents-zero-open-ports">Watch agents on a Linux VPS</a></h2>
+          <p>Install Herdall over SSH and follow the server from your phone. You don’t open a port.</p>
+          <a href="/guides/monitor-vps-coding-agents-zero-open-ports" class="card-link">Read the VPS guide &rarr;</a>
         </article>
       </div>
 
-      <h2>Reference Documentation</h2>
+      <h2>Before you install</h2>
       <div class="card-grid-2">
         <article class="card">
-          <h3><a href="/compare">Herdall vs Alternatives</a></h3>
-          <p>Side-by-side matrix comparing Herdall against Claude <code>/remote-control</code>, Agentfy, ClaudeWatch, AI Watchman, <code>agentproto</code>, Mac notch apps, and DIY hooks.</p>
+          <h3><a href="/compare">How Herdall compares</a></h3>
+          <p>Herdall next to Claude’s own Remote Control, Mac notch apps and a script of your own.</p>
         </article>
         <article class="card">
-          <h3><a href="/security">E2EE &amp; Self-Hosting</a></h3>
-          <p>Deep dive into 1-RTT P-256 ECDH + AES-256-GCM framing, local secret redaction, signed offline revocation, and Cloudflare Worker relay self-hosting.</p>
+          <h3><a href="/security">Security and self-hosting</a></h3>
+          <p>What’s encrypted, what isn’t, and how to run your own relay.</p>
         </article>
       </div>
     `,
     related: [
       { href: '/agents', label: 'What works with each agent' },
-      { href: '/features/baton-pass', label: 'Baton Pass v2 Overview' },
-      { href: '/docs/linux-vps', label: 'Linux / VPS Reference' },
-      { href: '/changelog', label: 'v0.8.2 Changelog' },
+      { href: '/features/baton-pass', label: 'How the handoff works' },
+      { href: '/docs/linux-vps', label: 'Linux reference' },
+      { href: '/changelog', label: 'Changelog' },
     ],
   },
 
   // 16. /guides/claude-code-5-hour-limit-handoff
   {
     route: '/guides/claude-code-5-hour-limit-handoff',
-    title: 'How to Hand Off Claude Code to Codex CLI at the 5-Hour Limit (Manual vs Automated) | Herdall',
+    title: 'Claude Code 5-hour limit: hand off to Codex CLI | Herdall',
     description:
-      'Step-by-step guide to handing off a Claude Code session to Codex CLI or Gemini CLI when hitting the rolling 5-hour limit: manual HANDOFF.md + Git checkpoint vs automated secret-redacted Baton Pass v2.',
-    h1: 'How to Hand Off Claude Code to Codex CLI at the 5-Hour Limit',
-    metaNote: 'Published December 22, 2026 · Works standalone with manual HANDOFF.md or automated locally with Herdall v0.8.2 Baton Pass v2',
-    lead: '<strong>Direct answer:</strong> Because both Claude Code and Codex CLI operate directly inside your local Git repository, you can continue mid-refactor without losing work by writing a structured state checkpoint (manual <code>HANDOFF.md</code> + WIP commit) before the rolling 5-hour cap locks out — or by letting <strong>Herdall Baton Pass v2</strong> continuously capture your goal, prompt arc, active plan, Turn N-1 outcome, and secret-redacted Git state locally for a 1-tap handoff even after a sudden HTTP 429.',
+      'Claude Code hit its 5-hour limit mid-task? Continue in Codex CLI, either by hand with a HANDOFF.md and a commit, or with a brief that Herdall writes for you.',
+    h1: 'Hand off Claude Code to Codex at the 5-hour limit',
+    metaNote: 'Published December 23, 2026. The manual way needs no extra tools.',
+    lead: 'Claude Code and Codex work on the same files in the same repo, so your code is already where Codex needs it. What’s missing is the context: the goal, what’s done and what’s next. You can write that down yourself before the limit hits, or let Herdall do it.',
     navActive: 'guides',
     datePublished: '2026-12-22',
     breadcrumbs: [
       { name: 'Guides', route: '/guides' },
-      { name: 'Claude Code 5-Hour Limit Handoff', route: '/guides/claude-code-5-hour-limit-handoff' },
+      { name: 'Claude Code 5-hour limit', route: '/guides/claude-code-5-hour-limit-handoff' },
     ],
     howTo: {
       name: 'How to hand off a Claude Code session to Codex CLI at the 5-hour limit',
       totalTime: 'PT2M',
       steps: [
         {
-          name: 'Watch the rolling 5-hour burst window',
-          text: 'Check Claude Code usage before starting a heavy refactor. Once usage passes 85–90%, prepare a handoff before a sudden HTTP 429 stops turn generation.',
+          name: 'Keep an eye on the 5-hour limit',
+          text: 'Check how much is left before you start something big. If you write the handoff by hand, do it while Claude Code can still answer.',
         },
         {
-          name: 'Create a checkpoint (manual HANDOFF.md or automated Baton Pass v2)',
-          text: 'Either ask Claude Code to write HANDOFF.md and create a local WIP git commit, or run herdall handoff --copy to generate a secret-redacted brief automatically from local telemetry.',
+          name: 'Write down where things stand',
+          text: 'Ask Claude Code to write HANDOFF.md and commit your work in progress, or run herdall handoff --copy to copy a brief.',
         },
         {
-          name: 'Resume inside Codex CLI or Gemini CLI',
-          text: 'Open Codex CLI (or Gemini CLI) in the same repository directory, feed the handoff brief (or launch in Read-Only Plan Mode via Herdall), and verify tests before continuing edits.',
+          name: 'Continue in Codex CLI',
+          text: 'Start Codex in the same folder, give it the file or paste the brief, and have it check git status and the tests before it edits anything.',
         },
       ],
     },
     bodyHtml: `
-      <h2>How Claude Code’s Rolling 5-Hour Window Works</h2>
-      <p>Claude Code rate limits run on a <strong>rolling 5-hour session window</strong> anchored to the first message of the burst — not a fixed midnight reset — alongside a 7-day weekly ceiling. Multi-file refactors and repeated test-fix loops can exhaust that window abruptly, leaving uncommitted changes and undocumented design decisions stranded inside a locked session.</p>
+      <h2>How the limit works</h2>
+      <p>The 5-hour window starts with your first message, not at a fixed time of day. There’s a weekly limit on top. A big refactor or a long test-and-fix loop can use up the window mid-task, and then Claude can’t write you a summary.</p>
 
-      <h2>Method A: Manual <code>HANDOFF.md</code> + Git Checkpoint (Zero Extra Tools)</h2>
-      <p>If you catch your usage before hitting 100%, a manual checkpoint works cleanly with any two coding CLIs sharing the same local repository:</p>
+      <h2>By hand, before the limit hits</h2>
+      <p>This works between any two agents that share a repo.</p>
       <ol>
-        <li><strong>Ask Claude Code for a concise handoff snapshot</strong> before it gets locked out:</li>
+        <li>Ask Claude Code for a handoff note while it can still answer:</li>
       </ol>
       ${renderCodeBlock(
         'handoff-prompt',
-        'Prompt to generate HANDOFF.md before hitting the cap',
+        'Prompt for Claude Code',
         `Write a concise HANDOFF.md (under 80 lines) covering:
 1. Original goal and key architectural decisions made.
 2. Modified files and uncommitted changes (do NOT include secrets or .env values).
@@ -1314,80 +1272,72 @@ herdall relay url https://your-relay.example.com`,
 4. The exact next step to execute so another coding agent can resume immediately.`,
       )}
       <ol start="2">
-        <li><strong>Checkpoint your working tree in Git</strong> so the next agent starts from a reversible snapshot:</li>
+        <li>Commit what you have, so you can get back to it, then start Codex in the same folder:</li>
       </ol>
       ${renderCodeBlock(
         'handoff-git',
-        'Save a reversible WIP commit and resume in Codex CLI',
+        'Commit, then continue in Codex',
         `git status
 git add -p
 git commit -m "wip: checkpoint before Claude 5h limit handoff"
 
-# Launch Codex CLI in the same repository
+# Start Codex in the same repository
 codex "Read HANDOFF.md and git status. Verify current tests first, then continue the next step."`,
       )}
-      <p><em>Tip:</em> If you switch between Claude Code and Codex CLI frequently, keep shared repository conventions in a single <code>AGENTS.md</code> file and reference it from <code>CLAUDE.md</code> so both agents follow identical rules and test commands.</p>
+      <p><code>git add -p</code> skips new files, so add those by name. If you switch agents often, keep your repo rules in <code>AGENTS.md</code> and point to it from <code>CLAUDE.md</code>, so both follow the same ones.</p>
 
-      <h2>Method B: Automated 1-Tap Handoff with Herdall Baton Pass v2</h2>
-      <p>Manual <code>HANDOFF.md</code> notes fail in three common situations: (1) you hit an unexpected <strong>HTTP 429</strong> before asking for a summary, (2) raw terminal scrollback contains <strong>API keys or tokens</strong> you shouldn’t paste into another model, or (3) you’re away from your desk when the burst hits 92%.</p>
-      <p><strong>Herdall Baton Pass v2</strong> solves all three <strong>100% locally</strong> with zero cloud uploads:</p>
+      <h2>With Herdall, even after the limit hits</h2>
+      <p>Herdall follows the session as it runs, so it can still write a brief once Claude has stopped. The app calls this Baton Pass. It has to be running before you hit the limit, because it can’t reconstruct a session it never saw.</p>
+      <p>The brief has:</p>
       <ul>
-        <li>Continuously tracks <strong>5-hour burst, 7-day weekly, and spend limits</strong> on your macOS Menu Bar, iPhone Dynamic Island, Home Screen Widgets, and Android phone.</li>
-        <li>Locks your <strong>original mission goal</strong> on the first substantive prompt (ignoring meta phrases like “looks good” or “wait”), records up to <strong>4 substantive turns</strong>, links the active plan file and live checklist, and <strong>preserves Turn N-1’s outcome</strong> even when Turn N hits HTTP 429.</li>
-        <li>Redacts secrets and strips sensitive filenames (<code>.env</code>, keys, credentials) automatically when collecting read-only Git status.</li>
-        <li>Copies a clean brief via <code>herdall handoff --copy</code> (or 1 tap in the Menu Bar / mobile Guided Handoff), or launches <strong>Codex CLI / Gemini CLI in opt-in Read-Only Plan Mode</strong> so the incoming agent verifies the repo before writing code.</li>
+        <li>the goal, and up to four of your main prompts</li>
+        <li>the plan and how far it got</li>
+        <li>the last result Claude reported</li>
+        <li>the branch, recent commits, uncommitted files and files touched</li>
       </ul>
+      <p>Known kinds of keys and tokens are stripped, and files like <code>.env</code> are left out of the git list. Read it before you paste it anyway. It’s a summary, not a transcript, so a decision you only talked through may be missing.</p>
       ${renderCodeBlock(
         'handoff-herdall',
-        'Install Herdall & trigger automated Baton Pass v2',
+        'Install once, then copy a brief when you need it',
         `brew install --cask herdall-dev/tap/herdall
-herdall setup           # Install passive hooks and start the daemon
-herdall status          # Check live 5h burst, 7d weekly & spend runways
-herdall handoff --copy  # Copy secret-redacted Baton Pass v2 brief locally`,
-      )}
+herdall setup           # adds hooks to the agents it finds, starts the service
 
-      <h2>Manual vs Shared <code>AGENTS.md</code> vs Herdall Baton Pass v2</h2>
+# Later, when Claude runs out
+herdall handoff --copy`,
+      )}
+      <p>Restart any session that’s already open after setup. In the menu bar, <strong>Hand off</strong> does the same thing and opens the agent you pick, so you can paste the brief in. At 25% left, Herdall already suggests the agent with the most room.</p>
+      <p>You can also have Herdall start Claude Code, Codex or Gemini CLI in read-only mode with the brief. It runs in the background and proposes a plan without editing files. Starting one from your phone is off until you allow it.</p>
+
+      <h2>Which one to use</h2>
       <div class="table-wrap">
         <table>
-          <caption>Comparison of Claude Code to Codex CLI handoff workflows</caption>
+          <caption>Ways to move a task from Claude Code to Codex</caption>
           <thead>
             <tr>
-              <th scope="col">Criteria</th>
-              <th scope="col">Manual <code>HANDOFF.md</code></th>
-              <th scope="col">Shared <code>AGENTS.md</code> Only</th>
-              <th scope="col">Herdall Baton Pass v2</th>
+              <th scope="col">What matters</th>
+              <th scope="col"><code>HANDOFF.md</code></th>
+              <th scope="col">Shared <code>AGENTS.md</code></th>
+              <th scope="col">Herdall</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><strong>Works after sudden HTTP 429?</strong></td>
-              <td><span class="badge-no">No (agent is locked)</span></td>
-              <td><span class="badge-partial">Rules only, no run state</span></td>
-              <td><span class="badge-yes">Yes (Turn N-1 preserved)</span></td>
+              <td><strong>After the limit hits</strong></td>
+              <td><span class="badge-no">Too late to ask Claude</span></td>
+              <td><span class="badge-partial">Has your rules, not the task</span></td>
+              <td><span class="badge-yes">Works, if it was running</span></td>
             </tr>
             <tr>
-              <td><strong>Automatic secret &amp; <code>.env</code> redaction</strong></td>
-              <td><span class="badge-partial">Manual review</span></td>
-              <td><span class="badge-yes">Static doc</span></td>
-              <td><span class="badge-yes">Automatic local redaction</span></td>
-            </tr>
-            <tr>
-              <td><strong>Includes active Safety Radar warnings</strong></td>
+              <td><strong>Why a decision was made</strong></td>
+              <td><span class="badge-yes">Yes, if you ask for it</span></td>
               <td><span class="badge-no">No</span></td>
-              <td><span class="badge-no">No</span></td>
-              <td><span class="badge-yes">FixLoop, ToolStall, ContextRot</span></td>
+              <td><span class="badge-partial">Only what’s in the prompts and last result</span></td>
             </tr>
             <tr>
-              <td><strong>Read-Only Plan Mode launch</strong></td>
-              <td><span class="badge-no">Manual CLI flags</span></td>
-              <td><span class="badge-no">No</span></td>
-              <td><span class="badge-yes">1-tap opt-in launch</span></td>
-            </tr>
-            <tr>
-              <td><strong>Cloud uploads / accounts</strong></td>
-              <td><span class="badge-yes">0 (local file)</span></td>
-              <td><span class="badge-yes">0 (local file)</span></td>
-              <td><span class="badge-yes">0 (local-first, MIT)</span></td>
+              <td><strong>Extra install</strong></td>
+              <td><span class="badge-yes">None</span></td>
+              <td><span class="badge-yes">None</span></td>
+              <td><span class="badge-partial">Herdall</span></td>
             </tr>
           </tbody>
         </table>
@@ -1395,354 +1345,337 @@ herdall handoff --copy  # Copy secret-redacted Baton Pass v2 brief locally`,
     `,
     faqs: [
       {
-        q: 'Does switching from Claude Code to Codex CLI lose my repository changes?',
-        a: 'No. Both agents edit files in your local Git working tree. As long as you checkpoint uncommitted work (git status / WIP commit) and pass a concise summary of decisions and failing tests, Codex CLI can pick up immediately.',
+        q: 'Do I lose my changes when I switch from Claude Code to Codex?',
+        a: 'No. Both edit the files in your working tree, so the changes stay where they are. Commit first if you want a point to go back to.',
       },
       {
-        q: 'What should I do if Claude Code already hit HTTP 429 before I wrote HANDOFF.md?',
-        a: 'With manual workflows, inspect git diff and your last terminal output to brief Codex manually. With Herdall running passively in the background, Baton Pass v2 retains your locked initial_goal, active plan, checklist progress, and Turn N-1 outcome even after a sudden HTTP 429 lockout.',
+        q: 'Claude Code already hit the limit and I have no HANDOFF.md. What now?',
+        a: 'If Herdall was running, use herdall handoff --copy. If not, start Codex in the same folder, have it read git status and git diff, and paste in your original prompt and the last thing Claude said.',
       },
       {
-        q: 'Can I also hand off from Claude Code to Gemini CLI or OpenCode?',
-        a: 'Yes. Herdall Baton Pass v2 outputs a clean agent-agnostic Markdown brief to your clipboard (herdall handoff --copy) and offers 1-tap Read-Only Plan Mode launchers for installed backup CLIs like Codex CLI and Gemini CLI.',
+        q: 'Can I hand off to Gemini CLI or OpenCode instead?',
+        a: 'Yes. The brief is plain Markdown, so you can paste it into any agent. Starting one read-only from Herdall works with Claude Code, Codex and Gemini CLI.',
       },
     ],
     related: [
-      { href: '/features/baton-pass', label: 'Baton Pass v2 Technical Overview' },
-      { href: '/agents/claude-code', label: 'Claude Code Integration' },
-      { href: '/agents/codex-cli', label: 'Codex CLI Integration' },
-      { href: '/compare', label: 'Herdall vs agentproto & Alternatives' },
+      { href: '/features/baton-pass', label: 'How the handoff works' },
+      { href: '/agents/claude-code', label: 'Herdall with Claude Code' },
+      { href: '/agents/codex-cli', label: 'Herdall with Codex CLI' },
+      { href: '/compare', label: 'How Herdall compares' },
     ],
   },
 
   // 17. /guides/monitor-claude-code-iphone-dynamic-island
   {
     route: '/guides/monitor-claude-code-iphone-dynamic-island',
-    title: 'How to Monitor Claude Code & Codex on iPhone Dynamic Island (Wi-Fi + 5G E2EE) | Herdall',
+    title: 'Claude Code and Codex in the iPhone Dynamic Island | Herdall',
     description:
-      'Step-by-step guide to tracking Claude Code, Codex CLI, Antigravity & 9+ coding agents on iPhone Dynamic Island Live Activities, Home Widgets, and Android 16 Live Updates, with end-to-end encrypted sync.',
-    h1: 'How to Monitor Claude Code & Codex on iPhone Dynamic Island',
-    metaNote: 'Published December 22, 2026 · Native iOS Live Activities, Home Screen Widgets & Android 16 Promoted Live Updates',
-    lead: '<strong>Direct answer:</strong> To track live Claude Code, Codex CLI, and Antigravity runs on your iPhone’s <strong>Dynamic Island</strong> and Lock Screen without routing source metadata through a cloud account or GitHub Gist, install the MIT open-source <strong>Herdall</strong> daemon on macOS or Linux, run <code>herdall pair</code>, and scan the single-use QR code in the Herdall iOS app (<a href="https://apps.apple.com/us/app/herdall/id6845359298" target="_blank" rel="noopener noreferrer">App Store</a>). Updates stream over pinned TLS 1.3 on Wi-Fi and fail over to end-to-end encrypted 5G in 2.5 seconds.',
+      'Follow Claude Code, Codex and other agents from your iPhone’s Dynamic Island and Lock Screen. How to set it up, and what Apple can read.',
+    h1: 'Follow Claude Code and Codex in the Dynamic Island',
+    metaNote: 'Published December 23, 2026. Needs iOS 17 or later.',
+    lead: 'Install Herdall on your Mac or Linux machine, pair your iPhone with a QR code, and a running agent shows up in the Dynamic Island and on the Lock Screen. There’s no account to create. The app is <a href="https://apps.apple.com/us/app/herdall/id6845359298" target="_blank" rel="noopener noreferrer">on the App Store</a>.',
     navActive: 'guides',
     datePublished: '2026-12-22',
     breadcrumbs: [
       { name: 'Guides', route: '/guides' },
-      { name: 'iPhone Dynamic Island Guide', route: '/guides/monitor-claude-code-iphone-dynamic-island' },
+      { name: 'iPhone and Dynamic Island', route: '/guides/monitor-claude-code-iphone-dynamic-island' },
     ],
     howTo: {
-      name: 'How to monitor Claude Code and Codex on iPhone Dynamic Island with Herdall',
+      name: 'How to follow Claude Code and Codex in the iPhone Dynamic Island',
       totalTime: 'PT2M',
       steps: [
         {
-          name: 'Install Herdall on macOS or Linux',
-          text: 'Run brew install --cask herdall-dev/tap/herdall (or download the notarized macOS DMG, or use install-linux.sh on a VPS).',
+          name: 'Install Herdall on your computer',
+          text: 'On a Mac, run brew install --cask herdall-dev/tap/herdall or download the DMG. On Linux, use the install script.',
         },
         {
-          name: 'Set up passive agent hooks',
-          text: 'Run herdall setup (or complete the 3-step macOS Setup Wizard) to install fail-open (<50ms) hooks for Claude Code, Codex CLI, Antigravity, Gemini CLI, and other installed agents.',
+          name: 'Connect your agents',
+          text: 'Run herdall setup, or open the Mac app and tick your agents. Restart any session that is already open. In Codex, type /hooks once and trust Herdall.',
         },
         {
-          name: 'Pair your iPhone via single-use QR',
-          text: 'Install Herdall from the iOS App Store, run herdall pair on your host, and scan the QR code to enable direct LAN TLS 1.3, 5G E2EE Relay, Dynamic Island Live Activities, and Home Screen Widgets.',
+          name: 'Pair your iPhone',
+          text: 'Install Herdall from the App Store, run herdall pair on your computer, and scan the QR code.',
         },
       ],
     },
     bodyHtml: `
-      <h2>Three Approaches to Monitoring Coding Agents on iPhone</h2>
+      <h2>Set it up</h2>
+      ${renderCodeBlock(
+        'di-setup',
+        'On your Mac',
+        `brew install --cask herdall-dev/tap/herdall
+
+# Adds hooks to the agents it finds, starts the service and prints a QR code
+herdall setup --pair`,
+      )}
+      <p>Scan the code with the iPhone app. It works once and expires after five minutes; <code>herdall pair</code> prints a new one. Restart any session that’s already open. Using Codex? Type <code>/hooks</code> once and trust Herdall. For a server, follow the <a href="/guides/monitor-vps-coding-agents-zero-open-ports">Linux VPS guide</a>.</p>
+
+      <h2>What you’ll see</h2>
+      <p>The Live Activity shows the project, what the agent is doing and how long it’s been running. If the agent keeps a to-do list, you see how far it’s got. With several agents running, it leads with the one that needs you most and lists or counts the others. Tap it to open that session.</p>
+      <p>When an agent is waiting for approval, the Lock Screen offers <strong>Decide on computer</strong> and <strong>Mute</strong>. It never shows an Allow button. To answer from the app, <a href="/guides/remote-approve-claude-code-from-phone">turn on approvals</a> first.</p>
+      <p>There’s also a widget for the Home Screen and Lock Screen.</p>
+
+      <h2>What Apple and the relay can read</h2>
+      <p>What you see in the app is end-to-end encrypted. Alerts and Live Activity updates aren’t. Apple delivers those, so the session title, status, computer name and a short summary, such as the current command or question, pass through the relay and Apple as readable text. The relay doesn’t store or log them. To hide the details:</p>
+      ${renderCodeBlock(
+        'di-privacy',
+        'Hide details on the Lock Screen',
+        `herdall relay privacy on`,
+      )}
+      <p>Alerts then only say something like “An agent needs your attention”. The trade-off: your computer stops sending Live Activity updates, so the Dynamic Island only keeps up while the app is open.</p>
+
+      <h2>Other ways to do it</h2>
       <div class="table-wrap">
         <table>
-          <caption>Ways to track Claude Code and Codex from an iPhone (December 2026)</caption>
+          <caption>Ways to follow a coding agent, December 2026</caption>
           <thead>
             <tr>
               <th scope="col">Option</th>
-              <th scope="col">Live Dynamic Island</th>
-              <th scope="col">Transport / Privacy</th>
-              <th scope="col">Agents Supported</th>
-              <th scope="col">Android Support</th>
+              <th scope="col">Agents</th>
+              <th scope="col">Where you see it</th>
+              <th scope="col">How it gets there</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><strong>Herdall (v0.8.2)</strong></td>
-              <td><span class="badge-yes">Yes + Home Widgets</span></td>
-              <td><span class="badge-yes">LAN TLS 1.3 &rarr; 5G E2EE</span> (0 accounts)</td>
-              <td><span class="badge-yes">9+ harnesses</span></td>
-              <td><span class="badge-yes">Android 16 Live Updates</span></td>
+              <td><strong>Herdall</strong></td>
+              <td><a href="/agents">Nine</a></td>
+              <td>iPhone, menu bar, Android (closed beta)</td>
+              <td>Your own network or an encrypted relay; alerts through Apple or Google</td>
             </tr>
             <tr>
-              <td><strong>Claude <code>/remote-control</code></strong></td>
-              <td><span class="badge-no">No (app + push)</span></td>
-              <td><span class="badge-no">Anthropic cloud account</span></td>
-              <td><span class="badge-no">Claude Code only</span></td>
-              <td><span class="badge-partial">Claude app</span></td>
+              <td><strong>Claude Code Remote Control</strong></td>
+              <td>Claude Code</td>
+              <td>Claude app</td>
+              <td>Your Anthropic account</td>
             </tr>
             <tr>
-              <td><strong>ClaudeWatch (<code>claude-island</code>)</strong></td>
-              <td><span class="badge-yes">Yes (Gist sync)</span></td>
-              <td><span class="badge-partial">Private GitHub Gist polling</span></td>
-              <td><span class="badge-no">Claude Code only</span></td>
-              <td><span class="badge-no">iOS only</span></td>
-            </tr>
-            <tr>
-              <td><strong>Mac Notch Apps (Claude Island / Vibe Island)</strong></td>
-              <td><span class="badge-no">MacBook notch only</span></td>
-              <td><span class="badge-yes">Local Mac only</span></td>
-              <td><span class="badge-partial">1–2 agents</span></td>
-              <td><span class="badge-no">No</span></td>
+              <td><strong>Mac notch apps</strong></td>
+              <td>Depends on the app</td>
+              <td>Your Mac’s notch</td>
+              <td>Usually stays on the Mac</td>
             </tr>
           </tbody>
         </table>
       </div>
-
-      <h2>Step-by-Step Setup (Under 2 Minutes)</h2>
-      ${renderCodeBlock(
-        'di-setup',
-        'Install, set up hooks, and pair iPhone Dynamic Island',
-        `# 1. Install Herdall on macOS (or use install-linux.sh on Linux/VPS)
-brew install --cask herdall-dev/tap/herdall
-
-# 2. Install passive hooks (<50ms fail-open), start the daemon, and print a
-#    single-use QR code (embeds SHA-256 TLS pin + E2EE key)
-herdall setup --pair
-
-# Optional: hide project names & prompts from iOS Lock-Screen APNs alerts
-herdall relay privacy on`,
-      )}
-      <p>Once paired, Herdall automatically starts a <strong>Live Activity</strong> in your Dynamic Island whenever an agent enters an active run — showing elapsed tabular time, active repository/branch, phase progress (<code>Read · Edit · Build · Done</code>), folded subagent counts, and 5h/7d quota status. Tap the Dynamic Island to jump straight into the <strong>Decision Inbox</strong>, live mission checklist, touched-file preview, or waiting approval gate.</p>
-
-      <h2>What About Privacy on Apple’s Push Network (APNs)?</h2>
-      <p>Apple requires readable alert and Live Activity fields to render on the Lock Screen, so the session title, status, host name, and a short summary such as the current step, command, or question pass through the relay to Apple. The relay does not store or log them. Herdall gives you two strict privacy escapes: run <code>herdall relay privacy on</code> (<strong>Hide Details on Lock Screen</strong>) so remote iOS alerts show only generic copy (<em>“An agent needs your attention”</em>) and pause Relay Live Activities, or configure your own Apple Developer <code>.p8</code> key directly with <code>herdall apns configure</code>. On Android, notifications are always AES-256-GCM end-to-end encrypted before reaching FCM.</p>
+      <p>If you only use Claude Code and already have the Claude app, try Remote Control first.</p>
     `,
     faqs: [
       {
-        q: 'Does Dynamic Island keep updating when I leave Wi-Fi and switch to 5G?',
-        a: 'Yes. Herdall probes direct LAN/Tailscale addresses for up to 2.5 seconds and automatically fails over to the P-256 ECDH + AES-256-GCM E2EE relay (relay.herdall.dev) on 5G, then upgrades back to direct LAN when you return home.',
+        q: 'Does it keep updating when I leave Wi-Fi?',
+        a: 'Yes. If the app can’t reach your computer directly within 2.5 seconds, it switches to the encrypted relay, and it switches back when you’re home. Your computer has to be awake and online.',
       },
       {
-        q: 'Can I monitor multiple Macs and a Linux VPS in the same Dynamic Island workflow?',
-        a: 'Yes. Pair multiple hosts to the same iPhone — push notifications and Live Activities are scoped per host, and the v0.8.1 Decision Inbox includes a quick host switcher.',
+        q: 'Can I follow more than one computer?',
+        a: 'Yes. Pair each one and switch between them in the app. Alerts come from all of them, but the Live Activity follows only the computer you have selected.',
       },
       {
-        q: 'Does Herdall work on Android with equivalent live lock-screen tracking?',
-        a: 'Yes. Android uses Android 16 Promoted Ongoing Live Updates, Home Screen Widgets, and end-to-end encrypted Firebase Cloud Messaging so Google/FCM cannot read your alert text.',
+        q: 'Is there an Android version?',
+        a: 'Yes, in closed beta. It has a Home Screen widget and live notifications on Android 16. Alerts are encrypted on your computer, so Google can’t read them.',
       },
     ],
     related: [
-      { href: '/compare', label: 'Herdall vs ClaudeWatch & Agentfy' },
-      { href: '/guides/remote-approve-claude-code-from-phone', label: 'Safe Remote Approvals Guide' },
-      { href: '/agents/claude-code', label: 'Claude Code Integration' },
-      { href: '/agents/codex-cli', label: 'Codex CLI Integration' },
+      { href: '/guides/remote-approve-claude-code-from-phone', label: 'Approve Claude Code from your phone' },
+      { href: '/agents/claude-code', label: 'Herdall with Claude Code' },
+      { href: '/agents/codex-cli', label: 'Herdall with Codex CLI' },
+      { href: '/compare', label: 'How Herdall compares' },
     ],
   },
 
   // 18. /guides/remote-approve-claude-code-from-phone
   {
     route: '/guides/remote-approve-claude-code-from-phone',
-    title: 'How to Safely Approve Claude Code Tool Calls from Your Phone Without Cloud Accounts | Herdall',
+    title: 'Approve Claude Code from your phone, safely | Herdall',
     description:
-      'Compare cloud remote control, DIY ntfy/Telegram webhooks, and Herdall’s opt-in Risk-Tiered Permission Approval Gate with renewable leases, diff previews, 2-step High-Risk guards, and zero cloud accounts.',
-    h1: 'How to Safely Approve Claude Code Tool Calls from Your Phone',
-    metaNote: 'Published December 22, 2026 · Opt-in only (OFF by default) · Works on Claude Code, Codex CLI & OpenCode',
-    lead: '<strong>Direct answer:</strong> Avoid wiring raw Claude Code hooks to plaintext Telegram or <code>ntfy.sh</code> bots that expose commands and file paths to third-party brokers with no diff preview. Use <strong>Herdall’s opt-in Permission Approval Gate</strong> — OFF by default, individually authorized per paired phone, end-to-end encrypted (LAN TLS 1.3 or P-256 ECDH + AES-256-GCM), with full diff previews, 2-step High-Risk confirmation, renewable 9-minute leases, and automatic cancellation if you answer in your terminal.',
+      'Answer Claude Code’s permission prompts from your phone. How to turn it on, what you see before you tap Allow, and what happens when you don’t answer.',
+    h1: 'Approve Claude Code from your phone',
+    metaNote: 'Published December 23, 2026. Off by default. Also works with Codex, OpenCode, Gemini CLI, Cursor and Grok Build, with some limits.',
+    lead: 'Claude asks for permission, you’re in the kitchen, and nothing happens until you’re back. Herdall can send that question to your phone and pass your answer back. It’s off until you turn it on, and you choose which phone may answer.',
     navActive: 'guides',
     datePublished: '2026-12-22',
     breadcrumbs: [
       { name: 'Guides', route: '/guides' },
-      { name: 'Remote Tool Approvals Guide', route: '/guides/remote-approve-claude-code-from-phone' },
+      { name: 'Approve from your phone', route: '/guides/remote-approve-claude-code-from-phone' },
     ],
     howTo: {
-      name: 'How to enable safe opt-in remote tool approvals for Claude Code with Herdall',
+      name: 'How to approve Claude Code tool calls from your phone with Herdall',
       totalTime: 'PT2M',
       steps: [
         {
-          name: 'Pair your phone and verify E2EE transport',
-          text: 'Run herdall pair and scan the single-use QR code so your phone shares a pinned TLS 1.3 fingerprint and per-device 256-bit E2EE authentication key.',
+          name: 'Pair your phone',
+          text: 'Run herdall pair on your computer, or click the QR button in the Mac app, and scan the code with the Herdall app.',
         },
         {
-          name: 'Opt in to the agent PermissionRequest hook',
-          text: 'Open Herdall Settings -> Agents on your Mac and enable the approval gate for Claude Code (or Codex CLI / OpenCode). Herdall remains strictly passive unless you explicitly opt in.',
+          name: 'Turn on approvals',
+          text: 'On your Mac, open Settings, then Features. Turn on “Enable interactive permission gate”, tick the agents you want, and allow remote approvals over your network, the relay or both.',
         },
         {
-          name: 'Authorize that specific device for approvals',
-          text: 'Open Herdall Settings -> Devices and explicitly authorize your paired phone. Lost phones can be revoked in one click with a signed offline relay revocation proof.',
+          name: 'Allow this phone to answer',
+          text: 'In Settings, under Devices, turn on “Can approve” for your phone. Other paired phones stay view only.',
         },
       ],
     },
     bodyHtml: `
-      <h2>Why DIY Telegram / <code>ntfy.sh</code> Approval Bots Are Risky</h2>
+      <h2>Turn it on</h2>
+      <p>On a Mac, once your phone is paired:</p>
+      <ol>
+        <li>Open Settings, then <strong>Features</strong>, and turn on <strong>Enable interactive permission gate</strong>.</li>
+        <li>Tick the agents you want to answer for. Claude Code is ticked already.</li>
+        <li>Allow remote approvals over LAN / Tailscale, over the relay, or both.</li>
+        <li>Under <strong>Devices</strong>, turn on <strong>Can approve</strong> for your phone.</li>
+      </ol>
+      <p>On Linux, these commands do the same for Claude Code. There’s no command for the other agents.</p>
+      ${renderCodeBlock(
+        'approve-linux',
+        'Turn on approvals from a terminal',
+        `herdall gate enable --lan --relay
+herdall devices list
+herdall gate allow-device <device-id>`,
+      )}
+      <p>Restart any session that’s already open. If you ticked Codex, type <code>/hooks</code> there and trust Herdall again, because its hook has changed.</p>
+
+      <h2>What you see before you answer</h2>
+      <p>You get the command, or a short piece of the diff, with a low, medium or high risk label. The label comes from fixed rules, so treat it as a hint. Things like <code>rm -r</code>, <code>sudo</code>, <code>git push</code> and <code>DROP TABLE</code> count as high.</p>
       <ul>
-        <li><strong>Plaintext Leakage:</strong> Raw shell commands, file paths, repository names, and arguments traverse third-party notification brokers in readable JSON.</li>
-        <li><strong>No High-Risk Friction:</strong> A pocket tap or rushed notification click can approve destructive commands (<code>rm -rf</code>, <code>git push --force</code>, migrations) without seeing a diff or risk tier.</li>
-        <li><strong>Stale Orphaned Prompts:</strong> If you answer in your terminal at your desk, webhook buttons stay live on your phone and silently fail or misfire later.</li>
+        <li><strong>Allow is only in the app.</strong> The Lock Screen offers <strong>Decide on computer</strong> and <strong>Mute</strong>.</li>
+        <li><strong>High risk takes a second step.</strong> You press and hold, or confirm in a dialog.</li>
+        <li><strong>Deny can carry a reason.</strong> Type or dictate what the agent should do instead. Dictation stays on your phone.</li>
+        <li><strong>Some commands can be allowed for 30 minutes,</strong> for that session only. You can see and remove those rules in the app. High-risk commands never get one.</li>
       </ul>
 
-      <h2>Security Layers Inside Herdall’s Approval Gate</h2>
-      <div class="table-wrap">
-        <table>
-          <caption>Defense-in-depth safeguards in Herdall v0.8.2 remote approvals</caption>
-          <thead>
-            <tr>
-              <th scope="col">Safeguard</th>
-              <th scope="col">Behavior</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>Passive &amp; OFF by Default</strong></td>
-              <td>Requires <em>two</em> explicit opt-ins: enabling the agent hook AND authorizing the specific paired device on your host.</td>
-            </tr>
-            <tr>
-              <td><strong>Never 1-Tap Allow on Lock Screen</strong></td>
-              <td>Lock-screen actions expose safe triage (<code>On Mac</code> / <code>Mute</code>) only; approving always requires unlocking into the app and reading the exact command/diff.</td>
-            </tr>
-            <tr>
-              <td><strong>Risk Classifier &amp; 2-Step High-Risk Guard</strong></td>
-              <td>Classifies calls as Low, Medium, or High risk and requires deliberate 2-step confirmation for destructive operations.</td>
-            </tr>
-            <tr>
-              <td><strong>Renewable 9-Minute Lease</strong></td>
-              <td>On Claude Code and Codex CLI, tap <strong>More time</strong> (+60s per tap, up to 540s) while keeping fail-open behavior intact.</td>
-            </tr>
-            <tr>
-              <td><strong>Terminal Auto-Cancellation</strong></td>
-              <td>Answering in Claude Code or OpenCode automatically dismisses the waiting mobile card as <code>answered_on_host</code>.</td>
-            </tr>
-            <tr>
-              <td><strong>30-Minute Session Rule Audit &amp; Revoke</strong></td>
-              <td>Inspect or revoke any temporary session allow rule right from the mobile app (added in v0.8.0).</td>
-            </tr>
-            <tr>
-              <td><strong>Deny &amp; Steer + Zero-TCC Idle Reply</strong></td>
-              <td>Deny a tool call and redirect using strictly on-device voice dictation (zero cloud audio), or reply directly to idle CLI sessions.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <h2>If you don’t answer</h2>
+      <p>Herdall waits a minute by default. After that, you answer in the terminal as usual. In the Mac app you can change the wait to 30 seconds, 2 minutes or 3 minutes. With Claude Code and Codex, <strong>More time</strong> in the app adds a minute per tap, up to 9 minutes in total.</p>
 
-      <h2>Per-Agent Approval Realities (Verified Behavior)</h2>
-      <p>Different coding agents handle hooks differently, so Herdall surfaces verified behavior rather than pretending every harness is identical:</p>
+      <h2>What’s different for each agent</h2>
       <ul>
-        <li><strong>Claude Code:</strong> Terminal prompt remains live alongside the hook; supports renewable 9-minute lease and terminal auto-cancellation.</li>
-        <li><strong>Codex CLI:</strong> Waits behind the hook (shows “Waiting for approval in Herdall”); supports renewable 9-minute lease; Esc cancels cleanly.</li>
-        <li><strong>OpenCode:</strong> Prompt stays live alongside the plugin gate; replies in either place cancel the waiting card by <code>requestID</code>.</li>
-        <li><strong>Antigravity &amp; Cline:</strong> Strictly passive-only so native sandbox-escape and out-of-workspace prompts are never bypassed.</li>
+        <li><strong>Claude Code</strong> keeps its own prompt open in the terminal. Answer in either place; the card on your phone clears once Claude moves on.</li>
+        <li><strong>Codex</strong> waits for Herdall before showing its own prompt. Press Esc in the terminal and the turn is canceled.</li>
+        <li><strong>OpenCode</strong> can be answered in either place too. A reason you add to a Deny may not reach it.</li>
+        <li><strong>Gemini CLI, Cursor and Grok Build</strong> may ask again after you allow something. Deny does block the tool.</li>
+        <li><strong>Antigravity, Cline and Windsurf</strong> are view only. You answer those where they run.</li>
       </ul>
+
+      <h2>Why not a Telegram or ntfy bot?</h2>
+      <p>For “it’s done” messages, a bot is fine. For approvals, think about three things. Your commands and file paths go through someone else’s server in readable form, unless you encrypt or host it yourself. A bare Allow button is easy to tap without reading. And if you answer in the terminal, your script has to clear the button on your phone.</p>
+      <p>Herdall encrypts the approval itself between your computer and phone. The iPhone alert about it is still readable to the relay and Apple, unless you <a href="/security#push-privacy">hide the details</a>.</p>
     `,
     faqs: [
       {
-        q: 'What happens if my phone is offline or loses 5G during a permission prompt?',
-        a: 'Herdall’s gate hook fails open safely: if the daemon disconnects, errors, or the lease expires without a reply, control returns immediately to your terminal prompt instead of hanging your coding agent.',
+        q: 'What happens if my phone loses signal?',
+        a: 'Nothing gets approved. The wait runs out and you answer in the terminal. The same happens if Herdall crashes.',
       },
       {
-        q: 'Can I revoke a lost phone so it can never send an approval again?',
-        a: 'Yes. Run herdall devices revoke <id> (or click Revoke in Settings -> Devices). Herdall deletes local authorization and publishes a cryptographically signed HMAC revocation proof to the relay so the device stays blocked even while your Mac sleeps.',
+        q: 'I lost my phone. How do I stop it from approving things?',
+        a: 'Click Revoke next to it in Settings, under Devices, or run herdall devices revoke <id>. It loses access right away.',
       },
       {
-        q: 'Does Deny & Steer voice dictation send audio to a cloud server?',
-        a: 'No. Herdall enforces strictly on-device speech recognition (requiresOnDeviceRecognition on iOS; API 31+ createOnDeviceSpeechRecognizer on Android) and fails closed if offline recognition is unavailable.',
+        q: 'Is dictation sent to a cloud service?',
+        a: 'No. Speech is recognized on your phone. If the phone can’t do that offline, dictation doesn’t work and you type instead.',
       },
     ],
     related: [
-      { href: '/security', label: 'Security Model' },
-      { href: '/agents/claude-code', label: 'Claude Code Integration' },
-      { href: '/compare', label: 'Herdall vs DIY ntfy / Telegram' },
-      { href: '/guides/monitor-claude-code-iphone-dynamic-island', label: 'Dynamic Island Guide' },
+      { href: '/security', label: 'What’s encrypted and what isn’t' },
+      { href: '/agents/claude-code', label: 'Herdall with Claude Code' },
+      { href: '/agents', label: 'What works with each agent' },
+      { href: '/guides/monitor-claude-code-iphone-dynamic-island', label: 'Follow agents in the Dynamic Island' },
     ],
   },
 
   // 19. /guides/monitor-vps-coding-agents-zero-open-ports
   {
     route: '/guides/monitor-vps-coding-agents-zero-open-ports',
-    title: 'How to Monitor Remote Linux VPS Coding Agents from iPhone & Android (Zero Open Ports) | Herdall',
+    title: 'Monitor coding agents on a Linux VPS, no open ports | Herdall',
     description:
-      'Step-by-step tutorial to monitor Claude Code, Codex CLI, Gemini CLI, or OpenCode running in tmux on a remote Ubuntu/Debian/ARM64 VPS from your phone with zero open inbound firewall ports.',
-    h1: 'How to Monitor Remote Linux VPS Coding Agents Without Opening Ports',
-    metaNote: 'Published December 22, 2026 · Ubuntu, Debian, Fedora, Arch (x86_64 & aarch64) · Multi-host Decision Inbox',
-    lead: '<strong>Direct answer:</strong> Instead of exposing a dashboard port behind Nginx or squinting at <code>tmux</code> over mobile SSH, install Herdall’s SHA-256-verified Linux daemon (<code>install-linux.sh</code>), run <code>herdall setup --profile vps --pair</code>, and enable <code>loginctl enable-linger "$USER"</code>. Your VPS initiates an outbound end-to-end encrypted connection with <strong>zero open inbound ports</strong> and shows up inside your iPhone or Android Decision Inbox right next to your MacBook.',
+      'Run Claude Code or Codex in tmux on a Linux VPS and follow it from your phone. Herdall only connects out, so you don’t open a port.',
+    h1: 'Watch coding agents on a Linux VPS without opening a port',
+    metaNote: 'Published December 23, 2026. For x86_64 and arm64 servers with systemd, such as Ubuntu, Debian, Fedora and Arch.',
+    lead: '<code>tmux</code> keeps your agent running after you close the laptop. It doesn’t tell you when the agent stops to ask something. Herdall runs next to it on the server, connects out to an end-to-end encrypted relay, and shows the session on your phone.',
     navActive: 'guides',
     datePublished: '2026-12-22',
     breadcrumbs: [
       { name: 'Guides', route: '/guides' },
-      { name: 'Monitor VPS Coding Agents', route: '/guides/monitor-vps-coding-agents-zero-open-ports' },
+      { name: 'Agents on a Linux VPS', route: '/guides/monitor-vps-coding-agents-zero-open-ports' },
     ],
     howTo: {
-      name: 'How to monitor remote Linux VPS coding agents with zero open inbound ports',
+      name: 'How to monitor coding agents on a Linux VPS without opening a port',
       totalTime: 'PT3M',
       steps: [
         {
-          name: 'Install the SHA-256-verified Herdall Linux binary',
-          text: 'Run install-linux.sh on your x86_64 or aarch64 VPS to verify checksums and install the binary to ~/.herdall/bin/herdall with 0700 permissions, then add ~/.herdall/bin to PATH in ~/.bashrc (or ~/.zshrc).',
+          name: 'Install Herdall on the server',
+          text: 'Run install-linux.sh. It checks the download’s SHA-256 and puts one file in ~/.herdall/bin. Then add that folder to PATH in ~/.bashrc (or ~/.zshrc).',
         },
         {
-          name: 'Run guided VPS setup and scan the relay-only QR',
-          text: 'Run herdall setup --profile vps --pair to configure passive hooks, systemd --user, and outbound-only E2EE Relay pairing without advertising private container IPs.',
+          name: 'Keep it running after you log out',
+          text: 'Run loginctl enable-linger "$USER" so the service stays up when your SSH session ends.',
         },
         {
-          name: 'Persist the daemon across SSH logouts',
-          text: 'Run loginctl enable-linger "$USER" so systemd --user keeps streaming after you disconnect from SSH, while KillMode=process ensures daemon restarts never kill active tmux agent sessions.',
+          name: 'Set it up and pair your phone',
+          text: 'Run herdall setup --profile vps --pair. It adds hooks to the agents it finds, starts the service and prints a QR code to scan with version 0.5 or later of the phone app.',
         },
       ],
     },
     bodyHtml: `
-      <h2>Why SSH + <code>tmux</code> Falls Short on Mobile</h2>
-      <p>Running long Claude Code or Codex CLI jobs inside <code>tmux</code> on a Hetzner, DigitalOcean, or AWS EC2 box is great for uptime — until you step away from your laptop. You don’t get push alerts when a task blocks or hits a 5-hour limit, you can’t glance at a progress ring on your Dynamic Island, and typing approvals into a tiny phone SSH client is error-prone.</p>
-
-      <h2>Complete Zero-Port VPS Setup</h2>
+      <h2>Set it up</h2>
       ${renderCodeBlock(
         'guide-vps-setup',
-        'Run on your Ubuntu, Debian, Fedora, or Arch VPS (x86_64 / aarch64)',
-        `# 1. Install SHA-256-verified binary into ~/.herdall/bin/herdall (0700)
+        'Run this on the server',
+        `# 1. Download, check the SHA-256 and install to ~/.herdall/bin/herdall
 curl -fsSL https://raw.githubusercontent.com/Herdall-Dev/herdall-releases/main/scripts/install-linux.sh | sh
 
 # 2. Add herdall to PATH for this and future shells (zsh: use ~/.zshrc)
 echo 'export PATH="$HOME/.herdall/bin:$PATH"' >> ~/.bashrc
 . ~/.bashrc
 
-# 3. Keep your daemon alive after closing SSH
+# 3. Keep your user services running after you disconnect from SSH
 loginctl enable-linger "$USER"
 
-# 4. Configure hooks, systemd --user, outbound E2EE Relay, and print QR
+# 4. Add the hooks, start the service and show a QR code for your phone
 herdall setup --profile vps --pair
 
-# 5. Verify health
+# 5. Check that it works
 herdall doctor
 systemctl --user status herdall`,
       )}
 
-      <p>Restart any agent session that is already open so it picks up the hooks. For Codex CLI, type <code>/hooks</code> once and trust Herdall. Pairing a server needs Herdall 0.5 or later on your phone; earlier versions reject the relay-only QR code. If no QR code appears, run <code>herdall doctor</code>, fix what it reports, then run <code>herdall pair</code>.</p>
+      <p>Restart any agent session that’s already open so it picks up the hooks. Using Codex? Type <code>/hooks</code> once and trust Herdall.</p>
+      <p>Pairing a server needs version 0.5 or later of the phone app; earlier versions reject the QR code. If no QR code appears, run <code>herdall doctor</code>, fix what it reports, then run <code>herdall pair</code>.</p>
 
-      <h2>Hardening Details Built for Cloud Servers</h2>
+      <h2>What you get</h2>
       <ul>
-        <li><strong>Firewall Stays Completely Closed:</strong> In <code>--profile vps</code> mode, pairing uses a relay-only QR that omits LAN IPs while keeping the 43-character ECDH fingerprint intact. Your UFW / security group needs zero inbound rules for Herdall.</li>
-        <li><strong>Automatic Virtual NIC Filtering:</strong> Ignores <code>docker*</code>, <code>br-*</code>, <code>veth*</code>, <code>virbr*</code>, <code>cni*</code>, <code>flannel*</code>, <code>cali*</code>, <code>cilium*</code>, <code>podman*</code>, and <code>wg*</code> interfaces automatically.</li>
-        <li><strong><code>KillMode=process</code> Safety:</strong> Upgrading or restarting the Herdall daemon never sends SIGTERM to your active Claude Code, Codex CLI, or <code>tmux</code> child processes.</li>
-        <li><strong>Inode-Verified File Previews:</strong> Linux previews check <code>/proc/self/fd</code> canonical paths and <code>(st_dev, st_ino)</code> identity (rejecting unlinked <code>(deleted)</code> paths), redact secrets, and cap reads at 96 KiB.</li>
-        <li><strong>Optional Self-Hosted Relay:</strong> Prefer your own infrastructure? Deploy <a href="https://github.com/Herdall-Dev/herdall/tree/main/relay"><code>relay/</code></a> to your own Cloudflare account and run <code>herdall relay url https://your-relay.example.com</code>.</li>
+        <li><strong>On your phone:</strong> each session and what it’s doing. You get an alert when an agent needs you, hits an error or finishes a turn that took a minute or more.</li>
+        <li><strong>Over SSH:</strong> <code>herdall watch</code> shows the same sessions in the terminal. There’s no Linux app window.</li>
+        <li><strong>Answering from your phone:</strong> off until you <a href="/guides/remote-approve-claude-code-from-phone">turn it on</a>.</li>
       </ul>
 
-      <h2>Managing a Mac + VPS Fleet from One Phone</h2>
-      <p>With Herdall v0.8.2, one iPhone or Android device pairs with multiple hosts (<code>paired_hosts_v2</code>). Use the <strong>Decision Inbox host switcher</strong> to jump straight from your MacBook Pro to your production build VPS whenever an agent finishes or waits for input.</p>
+      <h2>What it does on the server</h2>
+      <ul>
+        <li><strong>It doesn’t listen on a public port.</strong> With <code>--profile vps</code>, the phone always goes through the relay, and your firewall needs no new rule.</li>
+        <li><strong>It doesn’t run your agents.</strong> You can restart or update Herdall and whatever’s in <code>tmux</code> keeps going.</li>
+        <li><strong>It runs as your user,</strong> as a <code>systemd --user</code> service. It doesn’t need root.</li>
+      </ul>
+      <p>If you’d rather not use our relay, you can <a href="/security">run your own</a>. The catch is that phone alerts then stop when the app is closed.</p>
+
+      <p>Got a Mac or more servers? Pair each one with the same phone and switch between them in the app. Alerts come from all of them.</p>
     `,
     faqs: [
       {
-        q: 'What CPU architectures and Linux distros are supported?',
-        a: 'Herdall ships prebuilt SHA-256-verified binaries for both x86_64 and aarch64 (ARM64) Linux hosts using systemd --user (Ubuntu, Debian, Fedora, Arch, and similar distributions).',
+        q: 'Which Linux systems does it run on?',
+        a: 'x86_64 and arm64, on distributions that use systemd, such as Ubuntu, Debian, Fedora and Arch. The binary is static, so your glibc version doesn’t matter.',
       },
       {
-        q: 'Can I monitor my VPS while keeping UFW/iptables set to deny all inbound traffic (except SSH)?',
-        a: 'Yes. The daemon initiates an outbound TLS WebSocket to relay.herdall.dev (or your self-hosted relay) encrypted end-to-end with P-256 ECDH + AES-256-GCM.',
+        q: 'Can I keep blocking all inbound traffic except SSH?',
+        a: 'Yes. Herdall makes an outbound HTTPS connection to relay.herdall.dev, or to your own relay, and everything your phone needs goes through that.',
       },
       {
-        q: 'Does herdall-relay store any code or logs from my VPS?',
-        a: 'No. The relay stores no code, session titles, or logs, and deletes idle rooms after 30 days. Live sessions and file previews are end-to-end encrypted. iPhone lock-screen alerts and Live Activities pass through it as readable text (session title, status, host name, and a short summary such as the current step, command, or question) on the way to Apple; run herdall relay privacy on to send generic text only.',
+        q: 'Does the relay store my code or logs?',
+        a: 'No. Live sessions and file previews are end-to-end encrypted, so it can’t read them. iPhone alerts and Live Activities pass through it to Apple as readable text: the session title, status, computer name and a short summary. It doesn’t store or log those. Run herdall relay privacy on to hide the details.',
       },
     ],
     related: [
-      { href: '/docs/linux-vps', label: 'Linux / VPS Technical Reference' },
-      { href: '/security', label: 'Self-Hosting the E2EE Relay' },
-      { href: '/guides/claude-code-5-hour-limit-handoff', label: '5-Hour Limit Handoff Guide' },
-      { href: '/guides/monitor-claude-code-iphone-dynamic-island', label: 'iPhone Dynamic Island Guide' },
+      { href: '/docs/linux-vps', label: 'Linux reference' },
+      { href: '/security', label: 'Security and running your own relay' },
+      { href: '/guides/claude-code-5-hour-limit-handoff', label: 'Claude Code hit the 5-hour limit' },
+      { href: '/guides/monitor-claude-code-iphone-dynamic-island', label: 'Follow agents in the Dynamic Island' },
     ],
   },
 ];
@@ -1772,7 +1705,8 @@ function syncChrome(file) {
   }
   html = html
     .replace(/href="\/styles\.css[^"]*"/, `href="${STYLES_URL}"`)
-    .replace(/src="\/app\.js[^"]*"/, `src="${SCRIPT_URL}"`);
+    .replace(/src="\/app\.js[^"]*"/, `src="${SCRIPT_URL}"`)
+    .replace(/releases\/download\/v[\d.]+\/Herdall-[\d.]+\.apk/g, `releases/download/v${VERSION}/Herdall-${VERSION}.apk`);
   fs.writeFileSync(target, html, 'utf8');
 }
 

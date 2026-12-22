@@ -6,28 +6,28 @@
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#e4eae7">
   <meta name="apple-itunes-app" content="app-id=6845359298">
-  <title>Cline Autonomous Agent Monitor &amp; Mobile Companion | Herdall</title>
-  <meta name="description" content="Track Cline autonomous coding tasks on macOS, iPhone Dynamic Island, and Android. Get encrypted attention alerts, fix-loop warnings, and file previews with zero accounts.">
+  <title>Cline monitor and alerts for Mac and phone | Herdall</title>
+  <meta name="description" content="See what Cline is doing in VS Code or the CLI, get told when it asks a question or finishes, and spot runs that keep failing. You answer in Cline.">
   <link rel="canonical" href="https://herdall.dev/agents/cline">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Herdall">
-  <meta property="og:title" content="Cline Autonomous Agent Monitor &amp; Mobile Companion | Herdall">
-  <meta property="og:description" content="Track Cline autonomous coding tasks on macOS, iPhone Dynamic Island, and Android. Get encrypted attention alerts, fix-loop warnings, and file previews with zero accounts.">
+  <meta property="og:title" content="Cline monitor and alerts for Mac and phone | Herdall">
+  <meta property="og:description" content="See what Cline is doing in VS Code or the CLI, get told when it asks a question or finishes, and spot runs that keep failing. You answer in Cline.">
   <meta property="og:url" content="https://herdall.dev/agents/cline">
   <meta property="og:image" content="https://herdall.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Cline Autonomous Agent Monitor &amp; Mobile Companion | Herdall">
-  <meta name="twitter:description" content="Track Cline autonomous coding tasks on macOS, iPhone Dynamic Island, and Android. Get encrypted attention alerts, fix-loop warnings, and file previews with zero accounts.">
+  <meta name="twitter:title" content="Cline monitor and alerts for Mac and phone | Herdall">
+  <meta name="twitter:description" content="See what Cline is doing in VS Code or the CLI, get told when it asks a question or finishes, and spot runs that keep failing. You answer in Cline.">
   <meta name="twitter:image" content="https://herdall.dev/og-image.png">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/schibsted-grotesk.woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=9e426da080">
-  <script src="/app.js?v=190c5c40f8" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=7fb217ad27">
+  <script src="/app.js?v=216521a377" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -58,12 +58,12 @@
       {
         "@type": "TechArticle",
         "@id": "https://herdall.dev/agents/cline#article",
-        "headline": "Cline Mission Control & Mobile Companion",
-        "name": "Cline Autonomous Agent Monitor & Mobile Companion | Herdall",
-        "description": "Track Cline autonomous coding tasks on macOS, iPhone Dynamic Island, and Android. Get encrypted attention alerts, fix-loop warnings, and file previews with zero accounts.",
+        "headline": "Know when Cline has a question",
+        "name": "Cline monitor and alerts for Mac and phone | Herdall",
+        "description": "See what Cline is doing in VS Code or the CLI, get told when it asks a question or finishes, and spot runs that keep failing. You answer in Cline.",
         "url": "https://herdall.dev/agents/cline",
         "datePublished": "2026-12-18",
-        "dateModified": "2026-12-22",
+        "dateModified": "2026-12-23",
         "author": {
           "@id": "https://herdall.dev/#organization"
         },
@@ -82,10 +82,10 @@
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "Can I pair Cline sessions with Baton Pass handoffs to CLI agents?",
+            "name": "Can I hand a Cline task to Claude Code or Codex?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. Herdall tracks persistent session goals, active plans, and Git state uniformly across all 9+ agents so you can hand off cleanly whenever needed."
+              "text": "Yes. Herdall writes a brief with the goal, the files touched and the state of your repository. Paste it in, or start either one read-only so it proposes a plan first."
             }
           }
         ]
@@ -120,32 +120,36 @@
         </ol>
       </nav>
 
-      <h1 id="main-content" tabindex="-1">Cline Mission Control &amp; Mobile Companion</h1>
-      <p class="page-lead">Follow multi-step Cline tasks from anywhere with real-time progress timers, phase strips, Fix-Loop & Context-Rot Safety Radar alerts, and push notifications.</p>
-      <p class="meta-note">Updated December 22, 2026 · Herdall v0.8.2 · Works on macOS 14+, Linux VPS, iOS & Android</p>
+      <h1 id="main-content" tabindex="-1">Know when Cline has a question</h1>
+      <p class="page-lead">Herdall follows Cline in VS Code and in the CLI, and tells you when it asks something or finishes. You answer in Cline, because its hooks don’t wait long enough for a reply from your phone.</p>
+      <p class="meta-note">Updated December 23, 2026 for Herdall 0.8.2</p>
 
       
       <div class="callout">
-        <p><strong>Integration model:</strong> Passive local hook collector capturing task milestones, touched files, and completion summaries without mutating prompts.</p>
+        <p><strong>How it connects:</strong> Small scripts in ~/Documents/Cline/Hooks, or in ~/.cline/hooks if you don’t have a Documents/Cline folder.</p>
       </div>
 
-      <h2>Key Capabilities for Cline</h2>
+      <h2>What you get with Cline</h2>
       <div class="card-grid-2">
         <article class="card">
-          <h3>Proactive Fix-Loop &amp; Stall Alerts</h3>
-          <p>Get notified immediately when an autonomous Cline loop stalls or repeats failing edits so you can intervene before burning tokens.</p>
+          <h3>Questions and results</h3>
+          <p>You see Cline’s question, the files it touched and a short summary when it’s done.</p>
         </article>
         <article class="card">
-          <h3>While You Were Away Digests</h3>
-          <p>Return to your Mac or pick up your phone to see concise, secret-redacted outcome cards and touched file lists.</p>
+          <h3>Spot a stuck run</h3>
+          <p>Herdall marks a task when the same step fails three times in a row, or when a tool has been silent for five minutes. It only alerts your phone about that if you chose “Watch this turn”.</p>
         </article>
         <article class="card">
-          <h3>Zero Accounts, MIT Open Source</h3>
-          <p>Pair in seconds with a single-use QR code; revoke access anytime from your host.</p>
+          <h3>Failed tasks: CLI only</h3>
+          <p>The Cline CLI reports errors, including rate limits. The VS Code extension sends nothing when a task fails, so it can look busy for 10 to 20 minutes.</p>
+        </article>
+        <article class="card">
+          <h3>What you don’t get</h3>
+          <p>No live limits, no context use, and no approving from Herdall.</p>
         </article>
       </div>
 
-      <h2>60-Second Setup</h2>
+      <h2>Set it up</h2>
       <figure class="code-figure">
         <div class="code-figure-head">
           <figcaption id="setup-cline-caption">Install Herdall for Cline</figcaption>
@@ -156,21 +160,21 @@ herdall setup --pair</code></pre>
       </figure>
     
       <section class="accordion" aria-labelledby="page-faq-heading">
-        <h2 id="page-faq-heading">Frequently Asked Questions</h2>
+        <h2 id="page-faq-heading">Questions</h2>
         <details>
-          <summary>Can I pair Cline sessions with Baton Pass handoffs to CLI agents?</summary>
+          <summary>Can I hand a Cline task to Claude Code or Codex?</summary>
           <div class="faq-body">
-            <p>Yes. Herdall tracks persistent session goals, active plans, and Git state uniformly across all 9+ agents so you can hand off cleanly whenever needed.</p>
+            <p>Yes. Herdall writes a brief with the goal, the files touched and the state of your repository. Paste it in, or start either one read-only so it proposes a plan first.</p>
           </div>
         </details>
       </section>
       <section aria-labelledby="related-heading">
-        <h2 id="related-heading">Related guides</h2>
+        <h2 id="related-heading">Read next</h2>
         <ul class="related-links">
           <li><a href="/agents">What works with each agent</a></li>
-          <li><a href="/features/baton-pass">Baton Pass v2 Quota Handoff</a></li>
-          <li><a href="/compare">Herdall vs Alternatives</a></li>
-          <li><a href="/docs/linux-vps">Linux / VPS Setup</a></li>
+          <li><a href="/features/baton-pass">How the handoff works</a></li>
+          <li><a href="/compare">How Herdall compares</a></li>
+          <li><a href="/docs/linux-vps">Run it on a Linux server</a></li>
         </ul>
       </section>
       </div>

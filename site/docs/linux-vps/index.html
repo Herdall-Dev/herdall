@@ -6,28 +6,28 @@
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#e4eae7">
   <meta name="apple-itunes-app" content="app-id=6845359298">
-  <title>Monitor Headless Linux &amp; VPS Coding Agents from iPhone &amp; Android | Herdall</title>
-  <meta name="description" content="Run Claude Code, Codex CLI, Gemini CLI, or OpenCode on remote Ubuntu/Debian x86_64 or ARM64 VPS servers and monitor them on iPhone Dynamic Island &amp; Android with zero open inbound ports.">
+  <title>Monitor coding agents on a Linux VPS from your phone | Herdall</title>
+  <meta name="description" content="Install Herdall on a Linux server or VPS to see Claude Code, Codex and other agents from any SSH session or your phone. You don’t open a port.">
   <link rel="canonical" href="https://herdall.dev/docs/linux-vps">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Herdall">
-  <meta property="og:title" content="Monitor Headless Linux &amp; VPS Coding Agents from iPhone &amp; Android | Herdall">
-  <meta property="og:description" content="Run Claude Code, Codex CLI, Gemini CLI, or OpenCode on remote Ubuntu/Debian x86_64 or ARM64 VPS servers and monitor them on iPhone Dynamic Island &amp; Android with zero open inbound ports.">
+  <meta property="og:title" content="Monitor coding agents on a Linux VPS from your phone | Herdall">
+  <meta property="og:description" content="Install Herdall on a Linux server or VPS to see Claude Code, Codex and other agents from any SSH session or your phone. You don’t open a port.">
   <meta property="og:url" content="https://herdall.dev/docs/linux-vps">
   <meta property="og:image" content="https://herdall.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Monitor Headless Linux &amp; VPS Coding Agents from iPhone &amp; Android | Herdall">
-  <meta name="twitter:description" content="Run Claude Code, Codex CLI, Gemini CLI, or OpenCode on remote Ubuntu/Debian x86_64 or ARM64 VPS servers and monitor them on iPhone Dynamic Island &amp; Android with zero open inbound ports.">
+  <meta name="twitter:title" content="Monitor coding agents on a Linux VPS from your phone | Herdall">
+  <meta name="twitter:description" content="Install Herdall on a Linux server or VPS to see Claude Code, Codex and other agents from any SSH session or your phone. You don’t open a port.">
   <meta name="twitter:image" content="https://herdall.dev/og-image.png">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/schibsted-grotesk.woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=9e426da080">
-  <script src="/app.js?v=190c5c40f8" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=7fb217ad27">
+  <script src="/app.js?v=216521a377" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -50,7 +50,7 @@
           {
             "@type": "ListItem",
             "position": 3,
-            "name": "Linux & VPS Daemon",
+            "name": "Linux and VPS",
             "item": "https://herdall.dev/docs/linux-vps"
           }
         ]
@@ -58,12 +58,12 @@
       {
         "@type": "TechArticle",
         "@id": "https://herdall.dev/docs/linux-vps#article",
-        "headline": "Monitor Headless Linux & VPS Coding Agents (Zero Open Ports)",
-        "name": "Monitor Headless Linux & VPS Coding Agents from iPhone & Android | Herdall",
-        "description": "Run Claude Code, Codex CLI, Gemini CLI, or OpenCode on remote Ubuntu/Debian x86_64 or ARM64 VPS servers and monitor them on iPhone Dynamic Island & Android with zero open inbound ports.",
+        "headline": "Run Herdall on a Linux server",
+        "name": "Monitor coding agents on a Linux VPS from your phone | Herdall",
+        "description": "Install Herdall on a Linux server or VPS to see Claude Code, Codex and other agents from any SSH session or your phone. You don’t open a port.",
         "url": "https://herdall.dev/docs/linux-vps",
         "datePublished": "2026-12-18",
-        "dateModified": "2026-12-22",
+        "dateModified": "2026-12-23",
         "author": {
           "@id": "https://herdall.dev/#organization"
         },
@@ -82,26 +82,26 @@
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "Do I need to open any ports on my VPS firewall or configure Nginx?",
+            "name": "Do I need to open a port or set up Nginx?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "No. The Herdall VPS daemon initiates an outbound TLS connection to relay.herdall.dev (or your self-hosted Cloudflare Worker relay) using 1-RTT P-256 ECDH + AES-256-GCM encryption. Zero inbound ports are needed."
+              "text": "No. With the vps profile, Herdall makes an outgoing connection to relay.herdall.dev, or to your own relay, and your phone meets it there."
             }
           },
           {
             "@type": "Question",
-            "name": "Will restarting the Herdall systemd service kill my active coding agent?",
+            "name": "Will restarting Herdall kill my agent?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "No. Herdall’s systemd --user unit uses KillMode=process so upgrading or restarting the daemon leaves your active tmux/Claude/Codex processes completely untouched."
+              "text": "No. Agents run in your own shell or tmux session. While Herdall is down, their hooks give up within 50 milliseconds and the agents carry on."
             }
           },
           {
             "@type": "Question",
-            "name": "Can one iPhone monitor both my Mac and multiple Linux VPS servers?",
+            "name": "Can one phone watch my Mac and several servers?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. Herdall’s multi-host fleet storage (paired_hosts_v2) lets you pair multiple hosts to one mobile device, scopes push notifications and Live Activities per host, and deep-links straight to the right host and session."
+              "text": "Yes. Pair each one and switch between them in the app. It shows one at a time. Alerts still arrive from the others, but the Live Activity follows the one you have open."
             }
           }
         ]
@@ -132,86 +132,100 @@
         <ol>
           <li><a href="/">Home</a></li>
           <li><a href="/docs/linux-vps">Docs</a></li>
-          <li aria-current="page">Linux &amp; VPS Daemon</li>
+          <li aria-current="page">Linux and VPS</li>
         </ol>
       </nav>
 
-      <h1 id="main-content" tabindex="-1">Monitor Headless Linux &amp; VPS Coding Agents (Zero Open Ports)</h1>
-      <p class="page-lead"><strong>Direct answer:</strong> Install Herdall on any headless Linux or cloud VPS (Ubuntu, Debian, Fedora, Arch on <code>x86_64</code> or <code>aarch64</code>) in a few commands. The daemon runs under <code>systemd --user</code>, establishes an outbound end-to-end encrypted WebSocket connection, requires <strong>zero open inbound firewall ports</strong>, and pairs with your iPhone or Android app alongside your MacBook.</p>
-      <p class="meta-note">Updated December 22, 2026 · Supports Linux x86_64 & aarch64 with systemd --user and E2EE Relay</p>
+      <h1 id="main-content" tabindex="-1">Run Herdall on a Linux server</h1>
+      <p class="page-lead">Herdall runs on Linux without a desktop. It only connects out, so you don’t open a port. There’s no app window: you get <code>herdall watch</code> in any SSH session, and your phone if you pair it.</p>
+      <p class="meta-note">Updated December 23, 2026 · Herdall 0.8.2 · x86_64 and arm64</p>
 
       
-      <h2>60-Second Headless VPS Setup</h2>
+      <h2>Install it</h2>
       <figure class="code-figure">
         <div class="code-figure-head">
-          <figcaption id="vps-install-caption">SHA-256 Verified Linux / VPS Installer (x86_64 &amp; aarch64)</figcaption>
-          <button type="button" class="copy-button" command="--copy" commandfor="vps-install-code" aria-label="Copy SHA-256 Verified Linux / VPS Installer (x86_64 &amp; aarch64)"><span data-copy-label>Copy</span></button><span class="visually-hidden" role="status"></span>
+          <figcaption id="vps-install-caption">Install on Linux (x86_64 and arm64)</figcaption>
+          <button type="button" class="copy-button" command="--copy" commandfor="vps-install-code" aria-label="Copy Install on Linux (x86_64 and arm64)"><span data-copy-label>Copy</span></button><span class="visually-hidden" role="status"></span>
         </div>
-        <pre role="region" aria-labelledby="vps-install-caption" tabindex="0"><code id="vps-install-code"># 1. Download, verify SHA-256 checksum, and install to ~/.herdall/bin/herdall (0700)
+        <pre role="region" aria-labelledby="vps-install-caption" tabindex="0"><code id="vps-install-code"># 1. Download, check the SHA-256 and install to ~/.herdall/bin/herdall
 curl -fsSL https://raw.githubusercontent.com/Herdall-Dev/herdall-releases/main/scripts/install-linux.sh | sh
 
 # 2. Add herdall to PATH for this and future shells (zsh: use ~/.zshrc)
 echo 'export PATH=&quot;$HOME/.herdall/bin:$PATH&quot;' &gt;&gt; ~/.bashrc
 . ~/.bashrc
 
-# 3. Keep your user daemon alive after you disconnect from SSH
+# 3. Keep your user services running after you disconnect from SSH
 loginctl enable-linger &quot;$USER&quot;
 
-# 4. Guided headless setup: installs agent hooks, systemd --user service, E2EE Relay, and prints QR
+# 4. Add the hooks, start the service and show a QR code for your phone
 herdall setup --profile vps --pair</code></pre>
       </figure>
 
       <p>Restart any agent session that is already open so it picks up the hooks. For Codex CLI, type <code>/hooks</code> once and trust Herdall. Pairing a server needs Herdall 0.5 or later on your phone; earlier versions reject the relay-only QR code. If no QR code appears, run <code>herdall doctor</code>, fix what it reports, then run <code>herdall pair</code>.</p>
+      <p>A QR code works once and expires after five minutes. Don’t need your phone? Leave out <code>--pair</code>.</p>
 
-      <h2>Why Herdall Is Built for Remote Dev Boxes &amp; VPS Servers</h2>
+      <h2>If your setup is different</h2>
       <ul>
-        <li><strong>Zero Inbound Ports Required:</strong> In <code>--profile vps</code> mode, Herdall generates a relay-only pairing QR (omitting private LAN IPs while preserving the 43-character ECDH fingerprint for end-to-end authentication). Your UFW/iptables firewall stays completely closed.</li>
-        <li><strong>Container &amp; Virtual NIC Filtering:</strong> Herdall automatically ignores virtual interfaces (<code>docker*</code>, <code>br-*</code>, <code>veth*</code>, <code>virbr*</code>, <code>cni*</code>, <code>flannel*</code>, <code>cali*</code>, <code>cilium*</code>, <code>podman*</code>, <code>wg*</code>) so pairing never advertises unreachable container IPs.</li>
-        <li><strong>Clean <code>systemd --user</code> Lifecycle:</strong> Uses <code>KillMode=process</code> and <code>After=network-online.target</code> so restarting the Herdall daemon never kills your running Claude Code or Codex CLI child processes.</li>
-        <li><strong>Hardened Linux File Containment:</strong> Remote file previews verify <code>/proc/self/fd</code> canonical paths, reject <code>(deleted)</code> unlinked files, and confirm matching <code>(st_dev, st_ino)</code> inodes before returning redacted previews.</li>
-        <li><strong>Multi-Host Mobile Fleet:</strong> Pair your MacBook Pro, home Linux workstation, and cloud VPS boxes to the same iPhone or Android app — switch active hosts with one tap while dormant hosts keep push tokens fresh and scoped per host ID.</li>
+        <li><strong>No systemd:</strong> in a container, add <code>--no-service</code> to the setup command and keep <code>herdall daemon</code> running yourself. Then run <code>herdall pair</code> for the QR code.</li>
+        <li><strong>Linux desktop:</strong> use <code>--profile local</code> instead. Your phone then tries your own network first, on port 7338, and uses the relay when you’re away.</li>
       </ul>
 
-      <h2>Verification &amp; Service Management</h2>
+      <h2>What your phone gets</h2>
+      <p>Sessions and approvals are end-to-end encrypted, and the relay can’t open them. iPhone alerts and Live Activities are different: the session title, status, computer name and a short summary pass through the relay and Apple as readable text. We don’t store them. <code>herdall relay privacy on</code> hides the details and turns Live Activities off.</p>
+      <p>Answering from the phone is off by default. To allow it for Claude Code, turn it on and approve your phone by its ID. There’s no command for the other agents.</p>
       <figure class="code-figure">
         <div class="code-figure-head">
-          <figcaption id="vps-diag-caption">Linux systemd &amp; Diagnostics</figcaption>
-          <button type="button" class="copy-button" command="--copy" commandfor="vps-diag-code" aria-label="Copy Linux systemd &amp; Diagnostics"><span data-copy-label>Copy</span></button><span class="visually-hidden" role="status"></span>
+          <figcaption id="vps-answer-caption">Let one phone answer permission prompts</figcaption>
+          <button type="button" class="copy-button" command="--copy" commandfor="vps-answer-code" aria-label="Copy Let one phone answer permission prompts"><span data-copy-label>Copy</span></button><span class="visually-hidden" role="status"></span>
+        </div>
+        <pre role="region" aria-labelledby="vps-answer-caption" tabindex="0"><code id="vps-answer-code">herdall gate enable --relay
+herdall devices list
+herdall gate allow-device &lt;device-id&gt;</code></pre>
+      </figure>
+      <p>Then restart any Claude Code session that’s already open.</p>
+
+      <h2>Check on it</h2>
+      <figure class="code-figure">
+        <div class="code-figure-head">
+          <figcaption id="vps-diag-caption">Check the service</figcaption>
+          <button type="button" class="copy-button" command="--copy" commandfor="vps-diag-code" aria-label="Copy Check the service"><span data-copy-label>Copy</span></button><span class="visually-hidden" role="status"></span>
         </div>
         <pre role="region" aria-labelledby="vps-diag-caption" tabindex="0"><code id="vps-diag-code">herdall doctor
 systemctl --user status herdall
 herdall relay status
 herdall devices list</code></pre>
       </figure>
+      <p>To upgrade, run the install script again, then <code>systemctl --user restart herdall</code>.</p>
     
       <section class="accordion" aria-labelledby="page-faq-heading">
-        <h2 id="page-faq-heading">Frequently Asked Questions</h2>
+        <h2 id="page-faq-heading">Questions</h2>
         <details>
-          <summary>Do I need to open any ports on my VPS firewall or configure Nginx?</summary>
+          <summary>Do I need to open a port or set up Nginx?</summary>
           <div class="faq-body">
-            <p>No. The Herdall VPS daemon initiates an outbound TLS connection to relay.herdall.dev (or your self-hosted Cloudflare Worker relay) using 1-RTT P-256 ECDH + AES-256-GCM encryption. Zero inbound ports are needed.</p>
+            <p>No. With the vps profile, Herdall makes an outgoing connection to relay.herdall.dev, or to your own relay, and your phone meets it there.</p>
           </div>
         </details>
         <details>
-          <summary>Will restarting the Herdall systemd service kill my active coding agent?</summary>
+          <summary>Will restarting Herdall kill my agent?</summary>
           <div class="faq-body">
-            <p>No. Herdall’s systemd --user unit uses KillMode=process so upgrading or restarting the daemon leaves your active tmux/Claude/Codex processes completely untouched.</p>
+            <p>No. Agents run in your own shell or tmux session. While Herdall is down, their hooks give up within 50 milliseconds and the agents carry on.</p>
           </div>
         </details>
         <details>
-          <summary>Can one iPhone monitor both my Mac and multiple Linux VPS servers?</summary>
+          <summary>Can one phone watch my Mac and several servers?</summary>
           <div class="faq-body">
-            <p>Yes. Herdall’s multi-host fleet storage (paired_hosts_v2) lets you pair multiple hosts to one mobile device, scopes push notifications and Live Activities per host, and deep-links straight to the right host and session.</p>
+            <p>Yes. Pair each one and switch between them in the app. It shows one at a time. Alerts still arrive from the others, but the Live Activity follows the one you have open.</p>
           </div>
         </details>
       </section>
       <section aria-labelledby="related-heading">
-        <h2 id="related-heading">Related guides</h2>
+        <h2 id="related-heading">Read next</h2>
         <ul class="related-links">
-          <li><a href="/security">E2EE &amp; Self-Hosting</a></li>
-          <li><a href="/agents/claude-code">Claude Code Guide</a></li>
-          <li><a href="/agents/codex-cli">Codex CLI Guide</a></li>
-          <li><a href="/support">Troubleshooting &amp; FAQ</a></li>
+          <li><a href="/guides/monitor-vps-coding-agents-zero-open-ports">Step by step: watch agents on a VPS</a></li>
+          <li><a href="/guides/remote-approve-claude-code-from-phone">Answer Claude Code from your phone</a></li>
+          <li><a href="/security">What’s encrypted, and running your own relay</a></li>
+          <li><a href="/agents">What works with each agent</a></li>
+          <li><a href="/support">Troubleshooting</a></li>
         </ul>
       </section>
       </div>

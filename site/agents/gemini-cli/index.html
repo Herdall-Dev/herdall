@@ -6,28 +6,28 @@
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#e4eae7">
   <meta name="apple-itunes-app" content="app-id=6845359298">
-  <title>Gemini CLI Mission Control &amp; Mobile Companion | Herdall</title>
-  <meta name="description" content="Track Google Gemini CLI coding sessions on macOS, Linux VPS, iPhone Dynamic Island, and Android. Get completion alerts, file previews, and 1-tap Baton Pass handoffs.">
+  <title>Gemini CLI monitor and alerts for Mac and phone | Herdall</title>
+  <meta name="description" content="Get an alert on your phone when Gemini CLI finishes, fails or needs an answer. Works on Mac and Linux. Herdall can’t show how much of your Gemini limit is left.">
   <link rel="canonical" href="https://herdall.dev/agents/gemini-cli">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Herdall">
-  <meta property="og:title" content="Gemini CLI Mission Control &amp; Mobile Companion | Herdall">
-  <meta property="og:description" content="Track Google Gemini CLI coding sessions on macOS, Linux VPS, iPhone Dynamic Island, and Android. Get completion alerts, file previews, and 1-tap Baton Pass handoffs.">
+  <meta property="og:title" content="Gemini CLI monitor and alerts for Mac and phone | Herdall">
+  <meta property="og:description" content="Get an alert on your phone when Gemini CLI finishes, fails or needs an answer. Works on Mac and Linux. Herdall can’t show how much of your Gemini limit is left.">
   <meta property="og:url" content="https://herdall.dev/agents/gemini-cli">
   <meta property="og:image" content="https://herdall.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Gemini CLI Mission Control &amp; Mobile Companion | Herdall">
-  <meta name="twitter:description" content="Track Google Gemini CLI coding sessions on macOS, Linux VPS, iPhone Dynamic Island, and Android. Get completion alerts, file previews, and 1-tap Baton Pass handoffs.">
+  <meta name="twitter:title" content="Gemini CLI monitor and alerts for Mac and phone | Herdall">
+  <meta name="twitter:description" content="Get an alert on your phone when Gemini CLI finishes, fails or needs an answer. Works on Mac and Linux. Herdall can’t show how much of your Gemini limit is left.">
   <meta name="twitter:image" content="https://herdall.dev/og-image.png">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/schibsted-grotesk.woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=9e426da080">
-  <script src="/app.js?v=190c5c40f8" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=7fb217ad27">
+  <script src="/app.js?v=216521a377" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -58,12 +58,12 @@
       {
         "@type": "TechArticle",
         "@id": "https://herdall.dev/agents/gemini-cli#article",
-        "headline": "Gemini CLI Mission Control & Mobile Notifications",
-        "name": "Gemini CLI Mission Control & Mobile Companion | Herdall",
-        "description": "Track Google Gemini CLI coding sessions on macOS, Linux VPS, iPhone Dynamic Island, and Android. Get completion alerts, file previews, and 1-tap Baton Pass handoffs.",
+        "headline": "Get told when Gemini CLI is done",
+        "name": "Gemini CLI monitor and alerts for Mac and phone | Herdall",
+        "description": "Get an alert on your phone when Gemini CLI finishes, fails or needs an answer. Works on Mac and Linux. Herdall can’t show how much of your Gemini limit is left.",
         "url": "https://herdall.dev/agents/gemini-cli",
         "datePublished": "2026-12-18",
-        "dateModified": "2026-12-22",
+        "dateModified": "2026-12-23",
         "author": {
           "@id": "https://herdall.dev/#organization"
         },
@@ -82,10 +82,10 @@
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "Can I monitor Gemini CLI running on both my MacBook and a Linux VPS?",
+            "name": "Gemini CLI doesn’t show up. What should I check?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. Herdall supports multi-host mobile fleets, letting one iPhone or Android device switch cleanly between your Mac and headless Linux servers over E2EE Relay."
+              "text": "Restart Gemini if it was already open, and make sure it trusts the folder. Then run herdall doctor, which tells you if hooks are turned off or your version is too old."
             }
           }
         ]
@@ -120,32 +120,36 @@
         </ol>
       </nav>
 
-      <h1 id="main-content" tabindex="-1">Gemini CLI Mission Control &amp; Mobile Notifications</h1>
-      <p class="page-lead">Monitor long-running Google Gemini CLI refactors, test runs, and multi-file edits from your macOS Menu Bar, iPhone Dynamic Island, or Android phone — and use Gemini CLI as a fast backup agent via Baton Pass v2.</p>
-      <p class="meta-note">Updated December 22, 2026 · Herdall v0.8.2 · Works on macOS 14+, Linux VPS, iOS & Android</p>
+      <h1 id="main-content" tabindex="-1">Get told when Gemini CLI is done</h1>
+      <p class="page-lead">Start a long run and go do something else. Your phone tells you when it finishes, fails or asks a question. Herdall can’t show how much of your limit or context is left, because Gemini CLI doesn’t tell its hooks.</p>
+      <p class="meta-note">Updated December 23, 2026 for Herdall 0.8.2</p>
 
       
       <div class="callout">
-        <p><strong>Integration model:</strong> Fail-open (&lt;50ms) local hooks capturing session phases, touched files, live checklists, and completion summaries across macOS and Linux hosts.</p>
+        <p><strong>How it connects:</strong> Hooks in ~/.gemini/settings.json. In a folder Gemini doesn’t trust, they stay silent.</p>
       </div>
 
-      <h2>Key Capabilities for Gemini CLI</h2>
+      <h2>What you get with Gemini CLI</h2>
       <div class="card-grid-2">
         <article class="card">
-          <h3>Zero-Babysitting Long Runs</h3>
-          <p>Step away from your desk while Gemini CLI runs workspace test suites or refactors; receive instant encrypted push alerts on completion, errors, or waiting states.</p>
+          <h3>Alerts worth getting</h3>
+          <p>Your phone alerts you to questions, errors and turns that took longer than a minute. Your Mac only notifies you about the first two.</p>
         </article>
         <article class="card">
-          <h3>Baton Pass v2 Backup Target</h3>
-          <p>Switch smoothly from a quota-capped Claude Code or Codex CLI session into Gemini CLI with persistent session goal, active plan, and Git status intact.</p>
+          <h3>Deny is final, allow isn’t</h3>
+          <p>With approvals on, you can answer for shell commands and file edits. Deny blocks the tool. After Allow, Gemini may still ask in the terminal.</p>
         </article>
         <article class="card">
-          <h3>Hardened File &amp; Diff Preview</h3>
-          <p>Inspect touched files, Markdown plans, and diffs from your phone with O_NOFOLLOW containment, secret redaction, and 96 KiB safety caps.</p>
+          <h3>A backup when another agent runs out</h3>
+          <p>Paste the handoff brief into Gemini CLI, or start it in plan mode so it only proposes next steps.</p>
+        </article>
+        <article class="card">
+          <h3>Limits, after the fact</h3>
+          <p>No live number. Once Gemini stops on a limit, Herdall says so and offers a handoff.</p>
         </article>
       </div>
 
-      <h2>60-Second Setup</h2>
+      <h2>Set it up</h2>
       <figure class="code-figure">
         <div class="code-figure-head">
           <figcaption id="setup-gemini-cli-caption">Install Herdall for Gemini CLI</figcaption>
@@ -156,21 +160,21 @@ herdall setup --pair</code></pre>
       </figure>
     
       <section class="accordion" aria-labelledby="page-faq-heading">
-        <h2 id="page-faq-heading">Frequently Asked Questions</h2>
+        <h2 id="page-faq-heading">Questions</h2>
         <details>
-          <summary>Can I monitor Gemini CLI running on both my MacBook and a Linux VPS?</summary>
+          <summary>Gemini CLI doesn’t show up. What should I check?</summary>
           <div class="faq-body">
-            <p>Yes. Herdall supports multi-host mobile fleets, letting one iPhone or Android device switch cleanly between your Mac and headless Linux servers over E2EE Relay.</p>
+            <p>Restart Gemini if it was already open, and make sure it trusts the folder. Then run herdall doctor, which tells you if hooks are turned off or your version is too old.</p>
           </div>
         </details>
       </section>
       <section aria-labelledby="related-heading">
-        <h2 id="related-heading">Related guides</h2>
+        <h2 id="related-heading">Read next</h2>
         <ul class="related-links">
           <li><a href="/agents">What works with each agent</a></li>
-          <li><a href="/features/baton-pass">Baton Pass v2 Quota Handoff</a></li>
-          <li><a href="/compare">Herdall vs Alternatives</a></li>
-          <li><a href="/docs/linux-vps">Linux / VPS Setup</a></li>
+          <li><a href="/features/baton-pass">How the handoff works</a></li>
+          <li><a href="/compare">How Herdall compares</a></li>
+          <li><a href="/docs/linux-vps">Run it on a Linux server</a></li>
         </ul>
       </section>
       </div>

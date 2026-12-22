@@ -225,6 +225,7 @@ For any iOS UI change, also boot a simulator in demo mode and look at the change
    - When `scripts/install-linux.sh` changed, publish it to `scripts/install-linux.sh` on `main` of `Herdall-Dev/herdall-releases` (the URL in the site docs), then verify that URL and both tarballs return HTTP 200.
 4. **Android Signed APK & AAB:**
    - Source local `~/.herdall/signing/herdall-android-upload.env` silently (never print env values), run `:shared:testDebugUnitTest :androidApp:lintDebug :androidApp:assembleRelease :androidApp:bundleRelease`, copy to `dist/Herdall-<ver>-vc<N>.{apk,aab}` + `.sha256`, and upload `.aab` to Google Play Console (`Closed testing - Alpha`).
+   - Publish the APK as `Herdall-<ver>.apk` + `.sha256` in the `Herdall-Dev/herdall-releases` release before deploying `herdall.dev`, which links to that exact name.
 5. **iOS Archive & TestFlight:**
    - Run `./scripts/build-ios-archive.sh`, verify `dist/Herdall.xcarchive/Info.plist`, and upload via `xcodebuild -exportArchive` with local App Store Connect API key under `~/.appstoreconnect/private_keys/`.
 6. **Cloudflare Relay:**

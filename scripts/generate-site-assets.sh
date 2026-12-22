@@ -7,6 +7,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 mkdir -p /tmp/herdall-swift-cache
 TMPDIR=/tmp swift -module-cache-path /tmp/herdall-swift-cache - "${ROOT_DIR}/site" <<'SWIFT'
+import AppKit
 import CoreGraphics
 import CoreText
 import Foundation
@@ -233,7 +234,7 @@ renderIconFile(px: 180, rounded: false, filename: "apple-touch-icon.png")
 renderIconFile(px: 192, rounded: true, filename: "icon-192.png")
 renderIconFile(px: 512, rounded: true, filename: "icon-512.png")
 
-// 2. 1200x630 Open Graph card: the site's headline on amber, with one of nine darts turned towards the reader
+// 2. 1200x630 Open Graph card: the site's headline and agent row on amber
 let W = 1200, H = 630
 let ink = color(0x12161A)
 let og = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4, space: cs, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
@@ -266,24 +267,43 @@ drawText("Herdall", x: 130, baselineFromTop: 90, size: 34, weight: 700, tracking
 drawText("Know which agent", x: 60, baselineFromTop: 252, size: 124, weight: 700, tracking: -0.045)
 drawText("is waiting on you.", x: 60, baselineFromTop: 372, size: 124, weight: 700, tracking: -0.045)
 
-// Nine darts in a 40-unit view box
-for i in 0..<9 {
-    let waiting = i == 0
-    let size: CGFloat = 92
-    og.saveGState()
-    og.translateBy(x: 64 + CGFloat(i) * 122.5 + size / 2, y: CGFloat(H) - 478)
-    if waiting { og.rotate(by: -135 * .pi / 180) }
-    og.scaleBy(x: size / 40, y: -size / 40)
-    og.translateBy(x: -32, y: -32)
-    for (points, alpha) in [
-        ([(16, 32), (48, 16), (30, 34)], waiting ? 0.78 : 0.34),
-        ([(48, 16), (32, 48), (30, 34)], waiting ? 1.0 : 0.56)
-    ] as [([(CGFloat, CGFloat)], CGFloat)] {
-        og.addPath(rawPolygon(points.map { CGPoint(x: $0.0, y: $0.1) }))
-        og.setFillColor(color(0x12161A, alpha: alpha))
-        og.fillPath()
+// The agent row from the site's hero: same icons, and a dark tile for the one that is waiting
+let page = try! String(contentsOfFile: "\(outDir)/index.html", encoding: .utf8)
+let row = page.components(separatedBy: "<ul class=\"flock\">")[1].components(separatedBy: "</ul>")[0]
+let icons = row.components(separatedBy: "<li").dropFirst().map { item in
+    item.components(separatedBy: " d=\"").dropFirst().map { $0.components(separatedBy: "\"")[0] }
+}
+guard icons.count == 9, icons.allSatisfy({ !$0.isEmpty }) else { fatalError("Expected nine agent icons in index.html") }
+
+// CoreSVG misreads arc flags written without spaces ("0 01-4.45"), so spell the arcs out.
+func spacedArcs(_ d: String) -> String {
+    let number = "[-+]?(?:\\d+\\.?\\d*|\\.\\d+)"
+    let arc = try! NSRegularExpression(pattern: "(\(number))[\\s,]*(\(number))[\\s,]*(\(number))[\\s,]*([01])[\\s,]*([01])[\\s,]*(\(number))[\\s,]*(\(number))")
+    let command = try! NSRegularExpression(pattern: "[aA][^a-zA-Z]*")
+    var out = d
+    for match in command.matches(in: d, range: NSRange(d.startIndex..., in: d)).reversed() {
+        let range = Range(match.range, in: d)!
+        let segment = String(d[range])
+        let spaced = arc.stringByReplacingMatches(in: segment, range: NSRange(segment.startIndex..., in: segment), withTemplate: "$1 $2 $3 $4 $5 $6 $7 ")
+        out.replaceSubrange(Range(match.range, in: out)!, with: spaced)
     }
-    og.restoreGState()
+    return out
+}
+
+for (i, paths) in icons.enumerated() {
+    let waiting = i == 0
+    let tile: CGFloat = 88
+    let rect = CGRect(x: 64 + CGFloat(i) * 123, y: CGFloat(H) - 432 - tile, width: tile, height: tile)
+    og.addPath(CGPath(roundedRect: rect, cornerWidth: 20, cornerHeight: 20, transform: nil))
+    og.setFillColor(waiting ? ink : color(0x12161A, alpha: 0.1))
+    og.fillPath()
+    let svg = "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='\(waiting ? "#fbbf24" : "#12161a")' fill-rule='evenodd'>"
+        + paths.map { "<path d='\(spacedArcs($0))'/>" }.joined() + "</svg>"
+    guard let icon = NSImage(data: Data(svg.utf8)) else { fatalError("Could not draw agent icon \(i)") }
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: og, flipped: false)
+    icon.draw(in: rect.insetBy(dx: 18, dy: 18))
+    NSGraphicsContext.restoreGraphicsState()
 }
 
 drawText("Claude Code, Codex, Gemini CLI and six more. Free and open source.", x: 64, baselineFromTop: 582, size: 29, weight: 500)

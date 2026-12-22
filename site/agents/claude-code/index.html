@@ -6,28 +6,28 @@
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#e4eae7">
   <meta name="apple-itunes-app" content="app-id=6845359298">
-  <title>Monitor &amp; Remotely Approve Claude Code from iPhone Dynamic Island &amp; Android | Herdall</title>
-  <meta name="description" content="Track Claude Code 5h burst, 7d weekly &amp; spend limits, PR chips, worktree groups, StopFailure/Interrupt alerts, and opt-in renewable PermissionRequest approvals on iPhone, Android, macOS &amp; Linux.">
+  <title>Claude Code monitor for iPhone, Android and Mac | Herdall</title>
+  <meta name="description" content="See when Claude Code needs approval, finishes or nears its 5-hour limit, from your menu bar or phone. You can also answer its permission prompts there.">
   <link rel="canonical" href="https://herdall.dev/agents/claude-code">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Herdall">
-  <meta property="og:title" content="Monitor &amp; Remotely Approve Claude Code from iPhone Dynamic Island &amp; Android | Herdall">
-  <meta property="og:description" content="Track Claude Code 5h burst, 7d weekly &amp; spend limits, PR chips, worktree groups, StopFailure/Interrupt alerts, and opt-in renewable PermissionRequest approvals on iPhone, Android, macOS &amp; Linux.">
+  <meta property="og:title" content="Claude Code monitor for iPhone, Android and Mac | Herdall">
+  <meta property="og:description" content="See when Claude Code needs approval, finishes or nears its 5-hour limit, from your menu bar or phone. You can also answer its permission prompts there.">
   <meta property="og:url" content="https://herdall.dev/agents/claude-code">
   <meta property="og:image" content="https://herdall.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Monitor &amp; Remotely Approve Claude Code from iPhone Dynamic Island &amp; Android | Herdall">
-  <meta name="twitter:description" content="Track Claude Code 5h burst, 7d weekly &amp; spend limits, PR chips, worktree groups, StopFailure/Interrupt alerts, and opt-in renewable PermissionRequest approvals on iPhone, Android, macOS &amp; Linux.">
+  <meta name="twitter:title" content="Claude Code monitor for iPhone, Android and Mac | Herdall">
+  <meta name="twitter:description" content="See when Claude Code needs approval, finishes or nears its 5-hour limit, from your menu bar or phone. You can also answer its permission prompts there.">
   <meta name="twitter:image" content="https://herdall.dev/og-image.png">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/schibsted-grotesk.woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=9e426da080">
-  <script src="/app.js?v=190c5c40f8" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=7fb217ad27">
+  <script src="/app.js?v=216521a377" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -58,12 +58,12 @@
       {
         "@type": "TechArticle",
         "@id": "https://herdall.dev/agents/claude-code#article",
-        "headline": "Claude Code Mission Control & Mobile Companion",
-        "name": "Monitor & Remotely Approve Claude Code from iPhone Dynamic Island & Android | Herdall",
-        "description": "Track Claude Code 5h burst, 7d weekly & spend limits, PR chips, worktree groups, StopFailure/Interrupt alerts, and opt-in renewable PermissionRequest approvals on iPhone, Android, macOS & Linux.",
+        "headline": "Know when Claude Code needs you",
+        "name": "Claude Code monitor for iPhone, Android and Mac | Herdall",
+        "description": "See when Claude Code needs approval, finishes or nears its 5-hour limit, from your menu bar or phone. You can also answer its permission prompts there.",
         "url": "https://herdall.dev/agents/claude-code",
         "datePublished": "2026-12-18",
-        "dateModified": "2026-12-22",
+        "dateModified": "2026-12-23",
         "author": {
           "@id": "https://herdall.dev/#organization"
         },
@@ -82,26 +82,18 @@
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "Does Herdall break older Claude Code settings.json files with unknown hooks?",
+            "name": "Can Herdall break an older Claude Code?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "No. Herdall probes your installed Claude Code version and persists it in ~/.herdall/claude_version. Version-gated events (StopFailure on 2.1.78+, TaskCreated/TaskCompleted on 2.1.84+, Interrupt on 2.1.335+) are only registered when your Claude Code version supports them, preventing older versions from disabling all hooks."
+              "text": "It’s built not to. Up to version 2.1.83, one unknown hook name turns off every hook in the file, yours included. So Herdall checks your version and only adds hooks it supports."
             }
           },
           {
             "@type": "Question",
-            "name": "What happens if I answer a Claude Code permission prompt in my terminal instead of my phone?",
+            "name": "How long does Claude Code wait for my answer?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Herdall automatically cancels the pending mobile gate as answered_on_host when the matching tool completion or turn boundary arrives, keeping your phone and terminal synchronized."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "How long can a remote Claude Code approval wait before timing out?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "On lease-capable Claude Code installs, Herdall starts a renewable gate lease and lets you tap More Time (+60 seconds per tap) up to 9 minutes (540 seconds) while keeping the terminal dialog live and fail-open."
+              "text": "One minute by default. You can add a minute at a time, up to nine in total. After that, answer in your terminal. If you answer there first, the request disappears from your phone."
             }
           }
         ]
@@ -136,84 +128,75 @@
         </ol>
       </nav>
 
-      <h1 id="main-content" tabindex="-1">Claude Code Mission Control &amp; Mobile Companion</h1>
-      <p class="page-lead">Herdall connects to Claude Code via version-gated passive hooks and statusLine telemetry — giving you live 5-hour burst, 7-day weekly, and spend runways, PR review chips, git worktree grouping, opt-in renewable remote approvals, and 1-tap Baton Pass handoffs to Codex CLI or Gemini CLI.</p>
-      <p class="meta-note">Updated December 22, 2026 · Herdall v0.8.2 · Works on macOS 14+, Linux VPS, iOS & Android</p>
+      <h1 id="main-content" tabindex="-1">Know when Claude Code needs you</h1>
+      <p class="page-lead">Claude Code stops to ask something while you’re in another window or another room. Herdall shows you in the menu bar and on your phone, along with what’s left of your 5-hour and weekly limits.</p>
+      <p class="meta-note">Updated December 23, 2026 for Herdall 0.8.2</p>
 
       
       <div class="callout">
-        <p><strong>Integration model:</strong> Version-gated Claude hooks (2.1.0 baseline + TaskCreated/TaskCompleted, StopFailure, Interrupt), statusLine projection, optional PermissionRequest / Elicitation gate, and herdall channel Post-It bridge.</p>
+        <p><strong>How it connects:</strong> Hooks in ~/.claude/settings.json, plus the status line, which is where your limits come from. Your own status line keeps running.</p>
       </div>
 
-      <h2>Key Capabilities for Claude Code &amp; Desktop</h2>
+      <h2>What you get with Claude Code</h2>
       <div class="card-grid-2">
         <article class="card">
-          <h3>Renewable PermissionRequest Gate (Opt-In)</h3>
-          <p>Off by default. Authorize a specific paired phone on your host to inspect diffs, extend leases up to 9 minutes (+60s per tap), guard High-Risk commands with 2-step confirmation, or answer on your terminal and watch the mobile gate auto-cancel.</p>
+          <h3>Answer permission prompts</h3>
+          <p>Off until you turn it on, one phone at a time. You see the command or the diff first. The prompt stays open in your terminal, so you can answer in either place.</p>
         </article>
         <article class="card">
-          <h3>5h Burst, 7d Weekly &amp; Spend Runways</h3>
-          <p>See rolling 5-hour limits, 7-day weekly usage, and daily/weekly/monthly spend bars alongside quota_auto_resume notices before you hit a wall.</p>
+          <h3>See your limits before you hit them</h3>
+          <p>5-hour, weekly and, if you have one, your spend limit. At 25% left, Herdall suggests another agent.</p>
         </article>
         <article class="card">
-          <h3>PR Chips, Line Totals &amp; Worktree Grouping</h3>
-          <p>View open PR/MR numbers and review states (PR URLs stay strictly LAN-only), live +added / -removed line totals, agent session titles, and parallel worktrees folded under their main repository root.</p>
+          <h3>Hand the task to another agent</h3>
+          <p>Herdall writes a brief: the goal, the plan, the branch, uncommitted files. Paste it into any agent, or start Codex or Gemini CLI read-only. The app calls this Baton Pass.</p>
         </article>
         <article class="card">
-          <h3>StopFailure &amp; Interrupt Awareness</h3>
-          <p>Cleanly distinguishes API failures (StopFailure) from manual Esc cancellations (Interrupt) so you never get false error alarms when you cancel a turn yourself.</p>
+          <h3>Tell sessions apart</h3>
+          <p>Each shows its title, pull request and lines changed. Git worktrees are grouped under their main repository.</p>
         </article>
         <article class="card">
-          <h3>1-Tap Baton Pass v2 Handoff</h3>
-          <p>At 90%+ burst usage, package your persistent session goal, multi-turn arc, active plan, milestones, and Git state locally and hand off straight into Codex CLI or Gemini CLI.</p>
+          <h3>Errors look different from Esc</h3>
+          <p>A turn that dies on an API error sends an alert. Pressing Esc doesn’t.</p>
         </article>
         <article class="card">
-          <h3>Live Agent Post-It Steering</h3>
-          <p>Send non-blocking redirect notes or Pause Turn signals from your phone via herdall channel and herdall mcp.</p>
+          <h3>Send a note or pause a turn</h3>
+          <p>Also off by default. A note reaches Claude after its current tool call or at the end of the turn.</p>
         </article>
       </div>
 
-      <h2>60-Second Setup</h2>
+      <h2>Set it up</h2>
       <figure class="code-figure">
         <div class="code-figure-head">
           <figcaption id="setup-claude-code-caption">Install Herdall for Claude Code</figcaption>
           <button type="button" class="copy-button" command="--copy" commandfor="setup-claude-code-code" aria-label="Copy Install Herdall for Claude Code"><span data-copy-label>Copy</span></button><span class="visually-hidden" role="status"></span>
         </div>
         <pre role="region" aria-labelledby="setup-claude-code-caption" tabindex="0"><code id="setup-claude-code-code">brew install --cask herdall-dev/tap/herdall
-herdall setup --pair
-
-# Optional: enable Claude Code Channels bridge for live Post-It steering
-herdall channel</code></pre>
+herdall setup --pair</code></pre>
       </figure>
     
       <section class="accordion" aria-labelledby="page-faq-heading">
-        <h2 id="page-faq-heading">Frequently Asked Questions</h2>
+        <h2 id="page-faq-heading">Questions</h2>
         <details>
-          <summary>Does Herdall break older Claude Code settings.json files with unknown hooks?</summary>
+          <summary>Can Herdall break an older Claude Code?</summary>
           <div class="faq-body">
-            <p>No. Herdall probes your installed Claude Code version and persists it in ~/.herdall/claude_version. Version-gated events (StopFailure on 2.1.78+, TaskCreated/TaskCompleted on 2.1.84+, Interrupt on 2.1.335+) are only registered when your Claude Code version supports them, preventing older versions from disabling all hooks.</p>
+            <p>It’s built not to. Up to version 2.1.83, one unknown hook name turns off every hook in the file, yours included. So Herdall checks your version and only adds hooks it supports.</p>
           </div>
         </details>
         <details>
-          <summary>What happens if I answer a Claude Code permission prompt in my terminal instead of my phone?</summary>
+          <summary>How long does Claude Code wait for my answer?</summary>
           <div class="faq-body">
-            <p>Herdall automatically cancels the pending mobile gate as answered_on_host when the matching tool completion or turn boundary arrives, keeping your phone and terminal synchronized.</p>
-          </div>
-        </details>
-        <details>
-          <summary>How long can a remote Claude Code approval wait before timing out?</summary>
-          <div class="faq-body">
-            <p>On lease-capable Claude Code installs, Herdall starts a renewable gate lease and lets you tap More Time (+60 seconds per tap) up to 9 minutes (540 seconds) while keeping the terminal dialog live and fail-open.</p>
+            <p>One minute by default. You can add a minute at a time, up to nine in total. After that, answer in your terminal. If you answer there first, the request disappears from your phone.</p>
           </div>
         </details>
       </section>
       <section aria-labelledby="related-heading">
-        <h2 id="related-heading">Related guides</h2>
+        <h2 id="related-heading">Read next</h2>
         <ul class="related-links">
           <li><a href="/agents">What works with each agent</a></li>
-          <li><a href="/features/baton-pass">Baton Pass v2 Quota Handoff</a></li>
-          <li><a href="/compare">Herdall vs Alternatives</a></li>
-          <li><a href="/docs/linux-vps">Linux / VPS Setup</a></li>
+          <li><a href="/features/baton-pass">How the handoff works</a></li>
+          <li><a href="/compare">How Herdall compares</a></li>
+          <li><a href="/docs/linux-vps">Run it on a Linux server</a></li>
         </ul>
       </section>
       </div>
