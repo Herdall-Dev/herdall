@@ -3,9 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#07090e" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f6f8fb" media="(prefers-color-scheme: light)">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#e4eae7">
   <meta name="apple-itunes-app" content="app-id=6845359298">
   <title>How to Hand Off Claude Code to Codex CLI at the 5-Hour Limit (Manual vs Automated) | Herdall</title>
   <meta name="description" content="Step-by-step guide to handing off a Claude Code session to Codex CLI or Gemini CLI when hitting the rolling 5-hour limit: manual HANDOFF.md + Git checkpoint vs automated secret-redacted Baton Pass v2.">
@@ -26,9 +25,9 @@
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
-  <link rel="preload" as="style" href="/styles.css">
-  <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js" defer></script>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/schibsted-grotesk.woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css?v=9e426da080">
+  <script src="/app.js?v=190c5c40f8" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -137,42 +136,23 @@
   </script>
 </head>
 <body>
-  <svg class="svg-defs" aria-hidden="true" focusable="false">
-    <symbol id="icon-copy" viewBox="0 0 24 24">
-      <rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
-      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-    </symbol>
-    <symbol id="icon-check" viewBox="0 0 24 24">
-      <path d="M20 6L9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="icon-arrow" viewBox="0 0 24 24">
-      <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-  </svg>
-
   <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
 
-  <header class="site-header">
-    <div class="container header-inner">
-      <a href="/" class="brand">
-        <img src="/favicon.svg" alt="" width="28" height="28">
-        <span>Herdall</span>
-      </a>
-      <nav class="primary-nav" aria-label="Primary">
-        <ul>
-          <li><a href="/#capabilities">Features</a></li>
-          <li><a href="/agents">Agents</a></li>
-          <li><a href="/compare">Compare</a></li>
-          <li><a href="/guides" aria-current="page">Guides</a></li>
-          <li><a href="/support">Support</a></li>
-        </ul>
+    <header class="site-header wrap">
+      <a href="/" class="brand"><img src="/favicon.svg" alt="" width="32" height="32">Herdall</a>
+      <nav class="site-nav" aria-label="Main">
+        <a class="nav-wide" href="/agents">Agents</a>
+        <a class="nav-wide" href="/guides" aria-current="page">Guides</a>
+        <a class="nav-wide" href="/security">Security</a>
+        <a class="nav-wide" href="/changelog">Changelog</a>
+        <a href="https://github.com/Herdall-Dev/herdall">GitHub</a>
+        <a class="nav-install" href="/#install">Install</a>
       </nav>
-    </div>
-    <div class="scroll-progress" aria-hidden="true"></div>
-  </header>
+    </header>
 
-  <main class="section">
-    <article class="container-prose prose">
+  <main>
+    <article class="wrap page">
+      <div class="prose">
       <nav class="breadcrumbs" aria-label="Breadcrumb">
         <ol>
           <li><a href="/">Home</a></li>
@@ -181,10 +161,9 @@
         </ol>
       </nav>
 
-      <p class="eyebrow">Guide · Quota Continuity</p>
       <h1 id="main-content" tabindex="-1">How to Hand Off Claude Code to Codex CLI at the 5-Hour Limit</h1>
+      <p class="page-lead"><strong>Direct answer:</strong> Because both Claude Code and Codex CLI operate directly inside your local Git repository, you can continue mid-refactor without losing work by writing a structured state checkpoint (manual <code>HANDOFF.md</code> + WIP commit) before the rolling 5-hour cap locks out — or by letting <strong>Herdall Baton Pass v2</strong> continuously capture your goal, prompt arc, active plan, Turn N-1 outcome, and secret-redacted Git state locally for a 1-tap handoff even after a sudden HTTP 429.</p>
       <p class="meta-note">Published December 22, 2026 · Works standalone with manual HANDOFF.md or automated locally with Herdall v0.8.2 Baton Pass v2</p>
-      <p class="hero-lead"><strong>Direct answer:</strong> Because both Claude Code and Codex CLI operate directly inside your local Git repository, you can continue mid-refactor without losing work by writing a structured state checkpoint (manual <code>HANDOFF.md</code> + WIP commit) before the rolling 5-hour cap locks out — or by letting <strong>Herdall Baton Pass v2</strong> continuously capture your goal, prompt arc, active plan, Turn N-1 outcome, and secret-redacted Git state locally for a 1-tap handoff even after a sudden HTTP 429.</p>
 
       
       <h2>How Claude Code’s Rolling 5-Hour Window Works</h2>
@@ -195,25 +174,10 @@
       <ol>
         <li><strong>Ask Claude Code for a concise handoff snapshot</strong> before it gets locked out:</li>
       </ol>
-      <figure class="code-figure mb-lg">
+      <figure class="code-figure">
         <div class="code-figure-head">
           <figcaption id="handoff-prompt-caption">Prompt to generate HANDOFF.md before hitting the cap</figcaption>
-          <span class="copy-wrap">
-            <button
-              type="button"
-              class="copy-button"
-              command="--copy"
-              commandfor="handoff-prompt-code"
-              aria-label="Copy Prompt to generate HANDOFF.md before hitting the cap"
-            >
-              <span class="icon-swap" aria-hidden="true">
-                <svg class="icon-copy" width="14" height="14" focusable="false"><use href="#icon-copy"></use></svg>
-                <svg class="icon-check" width="14" height="14" focusable="false"><use href="#icon-check"></use></svg>
-              </span>
-              <span>Copy</span>
-            </button>
-            <span class="copy-tip" role="status"></span>
-          </span>
+          <button type="button" class="copy-button" command="--copy" commandfor="handoff-prompt-code" aria-label="Copy Prompt to generate HANDOFF.md before hitting the cap"><span data-copy-label>Copy</span></button><span class="visually-hidden" role="status"></span>
         </div>
         <pre role="region" aria-labelledby="handoff-prompt-caption" tabindex="0"><code id="handoff-prompt-code">Write a concise HANDOFF.md (under 80 lines) covering:
 1. Original goal and key architectural decisions made.
@@ -224,25 +188,10 @@
       <ol start="2">
         <li><strong>Checkpoint your working tree in Git</strong> so the next agent starts from a reversible snapshot:</li>
       </ol>
-      <figure class="code-figure mb-lg">
+      <figure class="code-figure">
         <div class="code-figure-head">
           <figcaption id="handoff-git-caption">Save a reversible WIP commit and resume in Codex CLI</figcaption>
-          <span class="copy-wrap">
-            <button
-              type="button"
-              class="copy-button"
-              command="--copy"
-              commandfor="handoff-git-code"
-              aria-label="Copy Save a reversible WIP commit and resume in Codex CLI"
-            >
-              <span class="icon-swap" aria-hidden="true">
-                <svg class="icon-copy" width="14" height="14" focusable="false"><use href="#icon-copy"></use></svg>
-                <svg class="icon-check" width="14" height="14" focusable="false"><use href="#icon-check"></use></svg>
-              </span>
-              <span>Copy</span>
-            </button>
-            <span class="copy-tip" role="status"></span>
-          </span>
+          <button type="button" class="copy-button" command="--copy" commandfor="handoff-git-code" aria-label="Copy Save a reversible WIP commit and resume in Codex CLI"><span data-copy-label>Copy</span></button><span class="visually-hidden" role="status"></span>
         </div>
         <pre role="region" aria-labelledby="handoff-git-caption" tabindex="0"><code id="handoff-git-code">git status
 git add -p
@@ -262,25 +211,10 @@ codex &quot;Read HANDOFF.md and git status. Verify current tests first, then con
         <li>Redacts secrets and strips sensitive filenames (<code>.env</code>, keys, credentials) automatically when collecting read-only Git status.</li>
         <li>Copies a clean brief via <code>herdall handoff --copy</code> (or 1 tap in the Menu Bar / mobile Guided Handoff), or launches <strong>Codex CLI / Gemini CLI in opt-in Read-Only Plan Mode</strong> so the incoming agent verifies the repo before writing code.</li>
       </ul>
-      <figure class="code-figure mb-lg">
+      <figure class="code-figure">
         <div class="code-figure-head">
           <figcaption id="handoff-herdall-caption">Install Herdall &amp; trigger automated Baton Pass v2</figcaption>
-          <span class="copy-wrap">
-            <button
-              type="button"
-              class="copy-button"
-              command="--copy"
-              commandfor="handoff-herdall-code"
-              aria-label="Copy Install Herdall &amp; trigger automated Baton Pass v2"
-            >
-              <span class="icon-swap" aria-hidden="true">
-                <svg class="icon-copy" width="14" height="14" focusable="false"><use href="#icon-copy"></use></svg>
-                <svg class="icon-check" width="14" height="14" focusable="false"><use href="#icon-check"></use></svg>
-              </span>
-              <span>Copy</span>
-            </button>
-            <span class="copy-tip" role="status"></span>
-          </span>
+          <button type="button" class="copy-button" command="--copy" commandfor="handoff-herdall-code" aria-label="Copy Install Herdall &amp; trigger automated Baton Pass v2"><span data-copy-label>Copy</span></button><span class="visually-hidden" role="status"></span>
         </div>
         <pre role="region" aria-labelledby="handoff-herdall-caption" tabindex="0"><code id="handoff-herdall-code">brew install --cask herdall-dev/tap/herdall
 herdall setup           # Install passive hooks and start the daemon
@@ -289,7 +223,7 @@ herdall handoff --copy  # Copy secret-redacted Baton Pass v2 brief locally</code
       </figure>
 
       <h2>Manual vs Shared <code>AGENTS.md</code> vs Herdall Baton Pass v2</h2>
-      <div class="table-wrap mb-lg">
+      <div class="table-wrap">
         <table>
           <caption>Comparison of Claude Code to Codex CLI handoff workflows</caption>
           <thead>
@@ -356,7 +290,7 @@ herdall handoff --copy  # Copy secret-redacted Baton Pass v2 brief locally</code
           </div>
         </details>
       </section>
-      <section aria-labelledby="related-heading" class="mt-md">
+      <section aria-labelledby="related-heading">
         <h2 id="related-heading">Related guides</h2>
         <ul class="related-links">
           <li><a href="/features/baton-pass">Baton Pass v2 Technical Overview</a></li>
@@ -365,39 +299,34 @@ herdall handoff --copy  # Copy secret-redacted Baton Pass v2 brief locally</code
           <li><a href="/compare">Herdall vs agentproto &amp; Alternatives</a></li>
         </ul>
       </section>
-      <section class="cta-band" aria-labelledby="cta-band-heading">
-        <h2 id="cta-band-heading">Start monitoring in 60 seconds</h2>
-        <p>Install on Apple Silicon macOS 14+ or headless Linux / VPS, enable passive fail-open hooks, and pair iPhone or Android by QR &mdash; zero accounts, zero cloud database.</p>
-        <div class="actions">
-          <a href="https://github.com/Herdall-Dev/herdall-releases/releases/latest" class="btn primary btn-icon-end">
-            <span>Download for macOS</span>
-            <svg width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-arrow"></use></svg>
-          </a>
-          <a href="https://apps.apple.com/us/app/herdall/id6845359298" target="_blank" rel="noopener noreferrer" class="btn">iOS App Store</a>
-          <a href="/docs/linux-vps" class="btn">Linux / VPS Guide</a>
-        </div>
-      </section>
+      </div>
     </article>
   </main>
 
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <span>Herdall &mdash; Mission control for coding agents.</span>
-      <nav aria-label="Footer">
-        <ul class="footer-links">
-          <li><a href="/">Overview</a></li>
-          <li><a href="/agents">Agents</a></li>
-          <li><a href="/compare">Compare</a></li>
-          <li><a href="/guides">Guides</a></li>
-          <li><a href="/security">Security</a></li>
-          <li><a href="/changelog">Changelog</a></li>
-          <li><a href="/privacy">Privacy</a></li>
-          <li><a href="/support">Support</a></li>
-          <li><a href="https://github.com/Herdall-Dev/herdall">GitHub</a></li>
-          <li><a href="/llms.txt">llms.txt</a></li>
-        </ul>
+  <div class="closing">
+    <section class="wrap closing-inner" aria-labelledby="closing-heading">
+      <div class="closing-row">
+        <h2 id="closing-heading" class="display">Try it on the agent you have open.</h2>
+        <div class="cmd cmd-long">
+          <code id="closing-brew">brew install --cask herdall-dev/tap/herdall</code>
+          <button type="button" class="copy-button" command="--copy" commandfor="closing-brew" aria-label="Copy the Homebrew command"><span data-copy-label>Copy</span></button><span class="visually-hidden" role="status"></span>
+        </div>
+      </div>
+      <p class="closing-note">Apple Silicon, macOS 14 or later. <a class="tap" href="/docs/linux-vps">Install on Linux</a></p>
+    </section>
+    <footer class="site-footer wrap">
+      <span>Herdall 0.8.2, 22 December 2026. MIT licensed.</span>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="/agents">Agents</a>
+        <a href="/compare">Compare</a>
+        <a href="/guides">Guides</a>
+        <a href="/security">Security</a>
+        <a href="/changelog">Changelog</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/support">Support</a>
+        <a href="https://github.com/Herdall-Dev/herdall">Source on GitHub</a>
       </nav>
-    </div>
-  </footer>
+    </footer>
+  </div>
 </body>
 </html>

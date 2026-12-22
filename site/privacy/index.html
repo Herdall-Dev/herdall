@@ -3,9 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#07090e" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f6f8fb" media="(prefers-color-scheme: light)">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#e4eae7">
   <meta name="apple-itunes-app" content="app-id=6845359298">
   <title>Privacy Policy | Herdall</title>
   <meta name="description" content="Herdall Privacy Policy: local-first collector on macOS and Linux, zero accounts, zero analytics, end-to-end encrypted relay, and App Store / Google Play Data Safety disclosures.">
@@ -26,8 +25,8 @@
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
-  <link rel="preload" as="style" href="/styles.css">
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/schibsted-grotesk.woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css?v=9e426da080">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -54,27 +53,23 @@
 <body>
   <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
 
-  <header class="site-header">
-    <div class="container header-inner">
-      <a href="/" class="brand">
-        <img src="/favicon.svg" alt="" width="28" height="28">
-        <span>Herdall</span>
-      </a>
-      <nav class="primary-nav" aria-label="Primary">
-        <ul>
-          <li><a href="/#capabilities">Features</a></li>
-          <li><a href="/agents">Agents</a></li>
-          <li><a href="/compare">Compare</a></li>
-          <li><a href="/guides">Guides</a></li>
-          <li><a href="/support">Support</a></li>
-        </ul>
+    <!-- site-header -->
+    <header class="site-header wrap">
+      <a href="/" class="brand"><img src="/favicon.svg" alt="" width="32" height="32">Herdall</a>
+      <nav class="site-nav" aria-label="Main">
+        <a class="nav-wide" href="/agents">Agents</a>
+        <a class="nav-wide" href="/guides">Guides</a>
+        <a class="nav-wide" href="/security">Security</a>
+        <a class="nav-wide" href="/changelog">Changelog</a>
+        <a href="https://github.com/Herdall-Dev/herdall">GitHub</a>
+        <a class="nav-install" href="/#install">Install</a>
       </nav>
-    </div>
-    <div class="scroll-progress" aria-hidden="true"></div>
-  </header>
+    </header>
+    <!-- /site-header -->
 
-  <main class="section">
-    <article class="container-prose prose">
+  <main>
+    <article class="wrap page">
+      <div class="prose">
       <nav class="breadcrumbs" aria-label="Breadcrumb">
         <ol>
           <li><a href="/">Home</a></li>
@@ -220,27 +215,26 @@
         <a href="mailto:privacy@herdall.dev">privacy@herdall.dev</a>, or open an issue on the
         <a href="https://github.com/Herdall-Dev/herdall-releases/issues">Herdall Support &amp; Issue Tracker</a>.
       </p>
+      </div>
     </article>
   </main>
 
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <span>Herdall &mdash; Mission control for coding agents.</span>
-      <nav aria-label="Footer">
-        <ul class="footer-links">
-          <li><a href="/">Overview</a></li>
-          <li><a href="/agents">Agents</a></li>
-          <li><a href="/compare">Compare</a></li>
-          <li><a href="/guides">Guides</a></li>
-          <li><a href="/security">Security</a></li>
-          <li><a href="/changelog">Changelog</a></li>
-          <li><a href="/privacy" aria-current="page">Privacy</a></li>
-          <li><a href="/support">Support</a></li>
-          <li><a href="https://github.com/Herdall-Dev/herdall">GitHub</a></li>
-          <li><a href="/llms.txt">llms.txt</a></li>
-        </ul>
+  <div class="closing">
+    <!-- site-footer -->
+    <footer class="site-footer wrap">
+      <span>Herdall 0.8.2, 22 December 2026. MIT licensed.</span>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="/agents">Agents</a>
+        <a href="/compare">Compare</a>
+        <a href="/guides">Guides</a>
+        <a href="/security">Security</a>
+        <a href="/changelog">Changelog</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/support">Support</a>
+        <a href="https://github.com/Herdall-Dev/herdall">Source on GitHub</a>
       </nav>
-    </div>
-  </footer>
+    </footer>
+    <!-- /site-footer -->
+  </div>
 </body>
 </html>

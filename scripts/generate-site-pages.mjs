@@ -2,6 +2,7 @@
 // Generates Tier-1 and Tier-2 static HTML pages and sitemap.xml for herdall.dev.
 // Zero runtime dependencies; outputs pure static HTML into site/ for Cloudflare Workers Static Assets.
 
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +11,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_DIR = path.resolve(__dirname, '..', 'site');
 const ORIGIN = 'https://herdall.dev';
 const LASTMOD = '2026-12-22';
+const VERSION = '0.8.2';
+const RELEASE_DATE = '22 December 2026';
+const BREW_COMMAND = 'brew install --cask herdall-dev/tap/herdall';
+
+// Browsers keep these files for a day, so the address changes whenever the content does.
+function assetUrl(file) {
+  const hash = createHash('sha256').update(fs.readFileSync(path.join(SITE_DIR, file))).digest('hex');
+  return `/${file}?v=${hash.slice(0, 10)}`;
+}
+const STYLES_URL = assetUrl('styles.css');
+const SCRIPT_URL = assetUrl('app.js');
 
 function esc(str) {
   return String(str)
@@ -19,59 +31,73 @@ function esc(str) {
     .replaceAll('"', '&quot;');
 }
 
-function renderSvgDefs() {
-  return `  <svg class="svg-defs" aria-hidden="true" focusable="false">
-    <symbol id="icon-copy" viewBox="0 0 24 24">
-      <rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
-      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-    </symbol>
-    <symbol id="icon-check" viewBox="0 0 24 24">
-      <path d="M20 6L9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="icon-arrow" viewBox="0 0 24 24">
-      <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-  </svg>`;
+function renderCopyButton(targetId, what) {
+  return `<button type="button" class="copy-button" command="--copy" commandfor="${targetId}" aria-label="Copy ${esc(what)}"><span data-copy-label>Copy</span></button><span class="visually-hidden" role="status"></span>`;
+}
+
+// The header and footer live here only. Hand-written pages get them through syncChrome().
+function renderHeader(navActive) {
+  const links = [
+    ['agents', '/agents', 'Agents'],
+    ['guides', '/guides', 'Guides'],
+    ['security', '/security', 'Security'],
+    ['changelog', '/changelog', 'Changelog'],
+  ]
+    .map(
+      ([key, href, label]) =>
+        `        <a class="nav-wide" href="${href}"${navActive === key ? ' aria-current="page"' : ''}>${label}</a>`,
+    )
+    .join('\n');
+  return `<header class="site-header wrap">
+      <a href="/" class="brand"><img src="/favicon.svg" alt="" width="32" height="32">Herdall</a>
+      <nav class="site-nav" aria-label="Main">
+${links}
+        <a href="https://github.com/Herdall-Dev/herdall">GitHub</a>
+        <a class="nav-install" href="/#install">Install</a>
+      </nav>
+    </header>`;
+}
+
+function renderFooter() {
+  return `<footer class="site-footer wrap">
+      <span>Herdall ${VERSION}, ${RELEASE_DATE}. MIT licensed.</span>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="/agents">Agents</a>
+        <a href="/compare">Compare</a>
+        <a href="/guides">Guides</a>
+        <a href="/security">Security</a>
+        <a href="/changelog">Changelog</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/support">Support</a>
+        <a href="https://github.com/Herdall-Dev/herdall">Source on GitHub</a>
+      </nav>
+    </footer>`;
+}
+
+function renderClosing() {
+  return `<div class="closing">
+    <section class="wrap closing-inner" aria-labelledby="closing-heading">
+      <div class="closing-row">
+        <h2 id="closing-heading" class="display">Try it on the agent you have open.</h2>
+        <div class="cmd cmd-long">
+          <code id="closing-brew">${BREW_COMMAND}</code>
+          ${renderCopyButton('closing-brew', 'the Homebrew command')}
+        </div>
+      </div>
+      <p class="closing-note">Apple Silicon, macOS 14 or later. <a class="tap" href="/docs/linux-vps">Install on Linux</a></p>
+    </section>
+    ${renderFooter()}
+  </div>`;
 }
 
 function renderCodeBlock(id, caption, code) {
-  return `<figure class="code-figure mb-lg">
+  return `<figure class="code-figure">
         <div class="code-figure-head">
           <figcaption id="${id}-caption">${esc(caption)}</figcaption>
-          <span class="copy-wrap">
-            <button
-              type="button"
-              class="copy-button"
-              command="--copy"
-              commandfor="${id}-code"
-              aria-label="Copy ${esc(caption)}"
-            >
-              <span class="icon-swap" aria-hidden="true">
-                <svg class="icon-copy" width="14" height="14" focusable="false"><use href="#icon-copy"></use></svg>
-                <svg class="icon-check" width="14" height="14" focusable="false"><use href="#icon-check"></use></svg>
-              </span>
-              <span>Copy</span>
-            </button>
-            <span class="copy-tip" role="status"></span>
-          </span>
+          ${renderCopyButton(`${id}-code`, caption)}
         </div>
         <pre role="region" aria-labelledby="${id}-caption" tabindex="0"><code id="${id}-code">${esc(code)}</code></pre>
       </figure>`;
-}
-
-function renderCtaBand(title = 'Start monitoring in 60 seconds') {
-  return `<section class="cta-band" aria-labelledby="cta-band-heading">
-        <h2 id="cta-band-heading">${esc(title)}</h2>
-        <p>Install on Apple Silicon macOS 14+ or headless Linux / VPS, enable passive fail-open hooks, and pair iPhone or Android by QR &mdash; zero accounts, zero cloud database.</p>
-        <div class="actions">
-          <a href="https://github.com/Herdall-Dev/herdall-releases/releases/latest" class="btn primary btn-icon-end">
-            <span>Download for macOS</span>
-            <svg width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-arrow"></use></svg>
-          </a>
-          <a href="https://apps.apple.com/us/app/herdall/id6845359298" target="_blank" rel="noopener noreferrer" class="btn">iOS App Store</a>
-          <a href="/docs/linux-vps" class="btn">Linux / VPS Guide</a>
-        </div>
-      </section>`;
 }
 
 function renderFaqSection(faqs, heading = 'Frequently Asked Questions') {
@@ -95,7 +121,6 @@ function renderPage({
   route,
   title,
   description,
-  eyebrow,
   h1,
   lead,
   metaNote,
@@ -107,7 +132,7 @@ function renderPage({
   datePublished = '2026-12-18',
   howTo = null,
   wide = false,
-  needsJs = true,
+  mainHtml = '',
   related = [],
 }) {
   const canonical = `${ORIGIN}${route}`;
@@ -172,19 +197,6 @@ function renderPage({
     .map((line) => `  ${line}`)
     .join('\n');
 
-  const navLinks = [
-    { href: '/#capabilities', label: 'Features', key: 'features' },
-    { href: '/agents', label: 'Agents', key: 'agents' },
-    { href: '/compare', label: 'Compare', key: 'compare' },
-    { href: '/guides', label: 'Guides', key: 'guides' },
-    { href: '/support', label: 'Support', key: 'support' },
-  ]
-    .map(
-      (n) =>
-        `          <li><a href="${n.href}"${navActive === n.key ? ' aria-current="page"' : ''}>${n.label}</a></li>`,
-    )
-    .join('\n');
-
   const breadcrumbHtml = breadcrumbItems
     .map((b, idx) =>
       idx === breadcrumbItems.length - 1
@@ -195,7 +207,7 @@ function renderPage({
 
   const relatedHtml =
     related.length > 0
-      ? `<section aria-labelledby="related-heading" class="mt-md">
+      ? `<section aria-labelledby="related-heading">
         <h2 id="related-heading">Related guides</h2>
         <ul class="related-links">
 ${related.map((r) => `          <li><a href="${r.href}">${esc(r.label)}</a></li>`).join('\n')}
@@ -203,16 +215,33 @@ ${related.map((r) => `          <li><a href="${r.href}">${esc(r.label)}</a></li>
       </section>`
       : '';
 
-  const containerClass = wide ? 'container prose' : 'container-prose prose';
+  const main =
+    mainHtml ||
+    `<article class="wrap page">
+      <div class="prose${wide ? ' prose-wide' : ''}">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <ol>
+${breadcrumbHtml}
+        </ol>
+      </nav>
+
+      <h1 id="main-content" tabindex="-1">${esc(h1)}</h1>
+      ${lead ? `<p class="page-lead">${lead}</p>` : ''}
+      ${metaNote ? `<p class="meta-note">${metaNote}</p>` : ''}
+
+      ${bodyHtml}
+      ${faqs.length > 0 ? renderFaqSection(faqs) : ''}
+      ${relatedHtml}
+      </div>
+    </article>`;
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#07090e" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f6f8fb" media="(prefers-color-scheme: light)">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#e4eae7">
   <meta name="apple-itunes-app" content="app-id=6845359298">
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(description)}">
@@ -233,71 +262,23 @@ ${related.map((r) => `          <li><a href="${r.href}">${esc(r.label)}</a></li>
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
-  <link rel="preload" as="style" href="/styles.css">
-  <link rel="stylesheet" href="/styles.css">
-${needsJs ? '  <script src="/app.js" defer></script>\n' : ''}  <script type="application/ld+json">
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/schibsted-grotesk.woff2" crossorigin>
+  <link rel="stylesheet" href="${STYLES_URL}">
+  <script src="${SCRIPT_URL}" defer></script>
+  <script type="application/ld+json">
 ${ldJson}
   </script>
 </head>
 <body>
-${renderSvgDefs()}
-
   <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
 
-  <header class="site-header">
-    <div class="container header-inner">
-      <a href="/" class="brand">
-        <img src="/favicon.svg" alt="" width="28" height="28">
-        <span>Herdall</span>
-      </a>
-      <nav class="primary-nav" aria-label="Primary">
-        <ul>
-${navLinks}
-        </ul>
-      </nav>
-    </div>
-    <div class="scroll-progress" aria-hidden="true"></div>
-  </header>
+    ${renderHeader(navActive)}
 
-  <main class="section">
-    <article class="${containerClass}">
-      <nav class="breadcrumbs" aria-label="Breadcrumb">
-        <ol>
-${breadcrumbHtml}
-        </ol>
-      </nav>
-
-      ${eyebrow ? `<p class="eyebrow">${esc(eyebrow)}</p>` : ''}
-      <h1 id="main-content" tabindex="-1">${esc(h1)}</h1>
-      ${metaNote ? `<p class="meta-note">${metaNote}</p>` : ''}
-      ${lead ? `<p class="hero-lead">${lead}</p>` : ''}
-
-      ${bodyHtml}
-      ${faqs.length > 0 ? renderFaqSection(faqs) : ''}
-      ${relatedHtml}
-      ${renderCtaBand()}
-    </article>
+  <main>
+    ${main}
   </main>
 
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <span>Herdall &mdash; Mission control for coding agents.</span>
-      <nav aria-label="Footer">
-        <ul class="footer-links">
-          <li><a href="/">Overview</a></li>
-          <li><a href="/agents">Agents</a></li>
-          <li><a href="/compare">Compare</a></li>
-          <li><a href="/guides">Guides</a></li>
-          <li><a href="/security">Security</a></li>
-          <li><a href="/changelog">Changelog</a></li>
-          <li><a href="/privacy">Privacy</a></li>
-          <li><a href="/support">Support</a></li>
-          <li><a href="https://github.com/Herdall-Dev/herdall">GitHub</a></li>
-          <li><a href="/llms.txt">llms.txt</a></li>
-        </ul>
-      </nav>
-    </div>
-  </footer>
+  ${renderClosing()}
 </body>
 </html>
 `;
@@ -310,7 +291,6 @@ const AGENT_DEFINITIONS = [
     slug: 'claude-code',
     name: 'Claude Code & Desktop',
     shortName: 'Claude Code',
-    kicker: 'Deepest Integration · Renewable Approvals',
     title: 'Monitor & Remotely Approve Claude Code from iPhone Dynamic Island & Android | Herdall',
     description:
       'Track Claude Code 5h burst, 7d weekly & spend limits, PR chips, worktree groups, StopFailure/Interrupt alerts, and opt-in renewable PermissionRequest approvals on iPhone, Android, macOS & Linux.',
@@ -349,7 +329,6 @@ herdall channel`,
     slug: 'codex-cli',
     name: 'Codex CLI',
     shortName: 'Codex CLI',
-    kicker: 'Runway Tracking & Baton Pass Target',
     title: 'Codex CLI Mission Control, Usage Runway & Mobile Companion | Herdall',
     description:
       'Monitor OpenAI Codex CLI sessions on macOS, Linux VPS, iPhone Dynamic Island, and Android. Track live phases, context windows, and receive 1-tap Baton Pass handoffs from Claude Code.',
@@ -382,7 +361,6 @@ herdall handoff --copy`,
     slug: 'antigravity',
     name: 'Google Antigravity',
     shortName: 'Antigravity',
-    kicker: 'Subagent Folding & Dual-Anchor Outcomes',
     title: 'Google Antigravity Mission Control, Subagent Trees & Mobile Companion | Herdall',
     description:
       'Monitor Google Antigravity autonomous runs, folded subagent hierarchies, live plan_steps checklists, Dual-Anchor Markdown outcome cards, and passive PreToolUse waits on macOS, iPhone & Android.',
@@ -412,7 +390,6 @@ herdall setup --pair`,
     slug: 'gemini-cli',
     name: 'Gemini CLI',
     shortName: 'Gemini CLI',
-    kicker: 'Multi-Turn Telemetry & Plan Mode Handoff',
     title: 'Gemini CLI Mission Control & Mobile Companion | Herdall',
     description:
       'Track Google Gemini CLI coding sessions on macOS, Linux VPS, iPhone Dynamic Island, and Android. Get completion alerts, file previews, and 1-tap Baton Pass handoffs.',
@@ -437,7 +414,6 @@ herdall setup --pair`,
     slug: 'cursor',
     name: 'Cursor / Grok Build',
     shortName: 'Cursor / Grok Build',
-    kicker: 'IDE & CLI Session Telemetry',
     title: 'Cursor & Grok Build Mobile Monitor and Safety Radar | Herdall',
     description:
       'Monitor Cursor and Grok Build coding agent loops on macOS Menu Bar, iPhone Dynamic Island, and Android. Prevent file collisions across parallel agents and teleport straight back with Cmd+Shift+H.',
@@ -462,7 +438,6 @@ herdall setup --pair`,
     slug: 'opencode',
     name: 'OpenCode',
     shortName: 'OpenCode',
-    kicker: 'Open-Source Terminal Agent Companion',
     title: 'OpenCode Mission Control & Mobile Companion | Herdall',
     description:
       'Pair open-source OpenCode terminal runs with Herdall for macOS Menu Bar status, iPhone Dynamic Island Live Activities, Android 16 Live Updates, and end-to-end encrypted 5G sync.',
@@ -487,7 +462,6 @@ herdall setup --pair`,
     slug: 'windsurf',
     name: 'Windsurf',
     shortName: 'Windsurf',
-    kicker: 'Passive IDE Agent Telemetry',
     title: 'Windsurf Coding Agent Monitor & Mobile Alerts | Herdall',
     description:
       'Monitor Windsurf Cascade agent runs from macOS Menu Bar, iPhone Dynamic Island, and Android with end-to-end encrypted sync, file collision alerts, and offline diff previews.',
@@ -512,7 +486,6 @@ herdall setup --pair`,
     slug: 'cline',
     name: 'Cline',
     shortName: 'Cline',
-    kicker: 'Autonomous Task & Diff Monitoring',
     title: 'Cline Autonomous Agent Monitor & Mobile Companion | Herdall',
     description:
       'Track Cline autonomous coding tasks on macOS, iPhone Dynamic Island, and Android. Get encrypted attention alerts, fix-loop warnings, and file previews with zero accounts.',
@@ -535,6 +508,62 @@ herdall setup --pair`,
   },
 ];
 
+// What each agent's hooks allow. `true` marks full support; keep in step with src/gate.rs, src/usage.rs and src/handoff.rs.
+const AGENT_SUPPORT = [
+  { name: 'Claude Code', slug: 'claude-code', files: ['~/.claude/settings.json'], cells: [['5-hour, weekly, spend', true], ['Yes', true], ['Brief, or launch read-only', true], ['Yes', true]] },
+  { name: 'Codex CLI', slug: 'codex-cli', files: ['~/.codex/hooks.json'], cells: [['5-hour, weekly, spend', true], ['Yes', true], ['Brief, or launch read-only', true], ['Yes', true]] },
+  { name: 'Antigravity', slug: 'antigravity', files: ['~/.gemini/config/hooks.json', '~/.gemini/antigravity-cli/settings.json'], cells: [['5-hour, weekly', true], ['Yes', true], ['Brief only', false], ['View only', false]] },
+  { name: 'Gemini CLI', slug: 'gemini-cli', files: ['~/.gemini/settings.json'], cells: [['When it hits one', false], ['No', false], ['Brief, or launch read-only', true], ['Yes, may ask again', true]] },
+  { name: 'OpenCode', slug: 'opencode', files: ['~/.config/opencode/plugins/herdall.js'], cells: [['When it hits one', false], ['Yes, or tokens only', false], ['Brief only', false], ['Yes, either place', true]] },
+  { name: 'Cursor', slug: 'cursor', files: ['~/.cursor/hooks.json'], cells: [['Sometimes, at the end', false], ['No', false], ['Brief only', false], ['Yes, may ask again', true]] },
+  { name: 'Grok Build', slug: 'cursor', files: ['~/.grok/hooks/herdall.json'], cells: [['When it hits one', false], ['No', false], ['Brief only', false], ['Yes, may ask again', true]] },
+  { name: 'Cline', slug: 'cline', files: ['~/.cline/hooks', '~/Documents/Cline/Hooks'], cells: [['When it hits one, CLI only', false], ['No', false], ['Brief only', false], ['View only', false]] },
+  { name: 'Windsurf', slug: 'windsurf', files: ['~/.codeium/windsurf/hooks.json'], cells: [['No', false], ['No', false], ['Brief only', false], ['View only', false]] },
+];
+
+const AGENT_NOTES = [
+  ['Codex', 'Codex skips new hooks until you trust them. Type <code>/hooks</code> once and trust Herdall’s.'],
+  ['Gemini CLI', 'If you allow something in Herdall, Gemini may still ask in the terminal. Deny blocks the tool. In a folder Gemini doesn’t trust, its hooks stay silent.'],
+  ['Cursor and Grok Build', 'Allow means “not blocked”. They may still run their own check. Deny blocks the tool.'],
+  ['Windsurf', 'Works with the older Cascade agent only.'],
+  ['Your own scripts', 'Any loop can report progress: <code>herdall run start nightly --total 20</code>'],
+];
+
+function renderAgentsMain() {
+  const rows = AGENT_SUPPORT.map(
+    (a) => `            <tr>
+              <th scope="row"><a href="/agents/${a.slug}">${a.name}</a>${a.files.map((f) => `<code>${f}</code>`).join('')}</th>
+              ${a.cells.map(([text, full]) => `<td${full ? ' class="yes"' : ''}>${text}</td>`).join('')}
+            </tr>`,
+  ).join('\n');
+  const notes = AGENT_NOTES.map(
+    ([name, html]) => `        <div class="row">
+          <h3 class="row-head">${name}</h3>
+          <div class="row-body"><p>${html}</p></div>
+        </div>`,
+  ).join('\n');
+  return `<div class="wrap agents-head split split-end">
+      <h1 id="main-content" class="agents-title" tabindex="-1">What works with your agent.</h1>
+      <p class="muted col-narrow">Herdall shows runs from all nine. The rest depends on what each agent lets a hook do, so here’s exactly what you get. The <a href="https://github.com/Herdall-Dev/herdall/tree/main/src/adapters">adapter for each agent</a> is on GitHub.</p>
+    </div>
+    <section class="wrap" aria-label="Support by agent">
+      <div class="scroll-x" role="region" aria-label="Support table" tabindex="0">
+        <table class="agents-table">
+          <thead><tr><th scope="col">Agent</th><th scope="col">Live limits</th><th scope="col">Context use</th><th scope="col">Hand-off</th><th scope="col">Answer from Herdall</th></tr></thead>
+          <tbody>
+${rows}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="wrap section">
+      <h2 class="display">Good to know before you start.</h2>
+      <div class="rows">
+${notes}
+      </div>
+    </section>`;
+}
+
 const PAGES = [
   // 1. /compare (Tier 1 GEO Goldmine)
   {
@@ -542,7 +571,6 @@ const PAGES = [
     title: 'Herdall vs Agentfy, ClaudeWatch, Claude Remote Control & Alternatives | Comparison',
     description:
       'Factual comparison of Herdall v0.8.2 vs Claude Code Remote Control (/remote-control), Agentfy, ClaudeWatch (claude-island), AI Watchman / CC Monitor, agentproto, Mac notch apps, DIY ntfy/Telegram hooks, and tmux + SSH.',
-    eyebrow: 'Honest Technical Comparison · 2026',
     h1: 'Herdall vs Coding Agent Monitoring Alternatives',
     metaNote: 'Updated December 22, 2026 · Comparing Herdall v0.8.2 across multi-agent support, mobile E2EE, Baton Pass handoffs, and Linux VPS coverage',
     lead: '<strong>Direct answer:</strong> Use Anthropic’s <code>/remote-control</code> if you only ever run Claude Code and are comfortable routing sessions through Anthropic’s cloud. Use <strong>Herdall</strong> if you run multiple coding agents (Claude Code, Codex CLI, Antigravity, Gemini CLI, Cursor, OpenCode, Windsurf, Cline), want end-to-end encryption with zero accounts, need native iPhone Dynamic Island, Home Widgets &amp; Android 16 Live Updates, monitor headless Linux VPS hosts, or want 1-tap Baton Pass quota handoffs.',
@@ -551,7 +579,7 @@ const PAGES = [
     wide: true,
     bodyHtml: `
       <h2>Side-by-Side Feature Matrix</h2>
-      <div class="table-wrap mb-lg">
+      <div class="table-wrap">
         <table>
           <caption>Comparison of coding agent monitoring and remote approval tools (December 2026)</caption>
           <thead>
@@ -627,7 +655,7 @@ const PAGES = [
 
       <h2>Herdall vs Mobile Companion &amp; Handoff Tools</h2>
       <p>Developers searching for iPhone Dynamic Island coding-agent monitors or automated Claude-to-Codex handoffs often encounter several focused tools. Here is a factual comparison of how each approach differs:</p>
-      <div class="table-wrap mb-lg">
+      <div class="table-wrap">
         <table>
           <caption>Comparison against mobile companion utilities and session handoff tools (December 2026)</caption>
           <thead>
@@ -702,24 +730,20 @@ const PAGES = [
       </div>
 
       <h2>When Should You Choose Each Option?</h2>
-      <div class="card-grid-2 mb-lg">
+      <div class="card-grid-2">
         <article class="card">
-          <span class="card-kicker">Best for Multi-Agent &amp; Privacy</span>
           <h3>Choose Herdall when…</h3>
           <p>You juggle Claude Code, Codex CLI, Antigravity, Gemini CLI, or Cursor across a MacBook and Linux VPS, want glanceable lock-screen Live Activities and Home Widgets without babysitting terminals, refuse to send source telemetry through a cloud SaaS account, and want instant Baton Pass handoffs whenever a 5-hour cap approaches.</p>
         </article>
         <article class="card">
-          <span class="card-kicker sky">Best for Single-Vendor Simplicity</span>
           <h3>Choose Claude <code>/remote-control</code> when…</h3>
           <p>You exclusively use Claude Code inside Anthropic’s ecosystem, already live inside the official Claude mobile app, and don’t need cross-agent quota handoffs, Dynamic Island Live Activities, or LAN/self-hosted transport.</p>
         </article>
         <article class="card">
-          <span class="card-kicker amber">Desktop-Only Companion</span>
           <h3>Mac Notch Utilities vs Herdall</h3>
           <p>Notch apps like Claude Island or Vibe Island only help while you’re sitting in front of your MacBook. Herdall gives you a native macOS Menu Bar HUD + detachable Floating Mini HUD + <code>⌘⇧H</code> Deep Session Teleport <em>and</em> continues streaming seamlessly to your iPhone or Android over 5G when you grab coffee.</p>
         </article>
         <article class="card">
-          <span class="card-kicker">Zero-Maintenance Security</span>
           <h3>DIY <code>ntfy.sh</code> / Telegram vs Herdall</h3>
           <p>Piping Claude hooks to Telegram or ntfy leaks raw file paths, repo names, and commands in plaintext through third-party messaging servers. Herdall strips secrets locally, uses direct LAN TLS 1.3 at home, and encrypts off-network streams and Android FCM pushes end-to-end with AES-256-GCM.</p>
         </article>
@@ -759,13 +783,11 @@ const PAGES = [
     title: 'Baton Pass v2 — Hand Off Claude Code 5-Hour Limits to Codex CLI or Gemini CLI | Herdall',
     description:
       'Hitting Claude Code’s 5-hour burst or 7-day weekly limit mid-refactor? Herdall Baton Pass v2 packages persistent session goal, multi-turn arc, active plan, milestones & Git state locally in one tap.',
-    eyebrow: 'Baton Pass v2 · Multi-Agent Continuity',
     h1: 'Hit a 5-hour limit at 92%? Pass the baton in one tap.',
     metaNote: 'Updated December 18, 2026 · Local-only, secret-redacted session handoffs across Claude Code, Codex CLI, Gemini CLI & 9+ harnesses',
     lead: '<strong>Direct answer:</strong> Instead of manually summarizing your session into <code>AGENTS.md</code> when Claude Code hits its rolling 5-hour cap, Herdall’s <strong>Baton Pass v2</strong> automatically tracks your persistent goal, multi-turn prompt history, active plan file, completed milestones, last turn outcome, Safety Radar diagnostics, and Git state — and hands off a secret-redacted brief to Codex CLI or Gemini CLI in one tap.',
     navActive: 'features',
     breadcrumbs: [
-      { name: 'Features', route: '/#capabilities' },
       { name: 'Baton Pass v2', route: '/features/baton-pass' },
     ],
     bodyHtml: `
@@ -773,7 +795,7 @@ const PAGES = [
       <p>Rolling 5-hour burst limits and weekly quota caps almost always trigger right in the middle of a multi-file refactor or test stabilization loop. Manually prompting a rate-limited agent to summarize itself often fails once the lockout hits, and copying raw terminal scrollback risks leaking <code>.env</code> secrets or drowning the backup agent in noise.</p>
 
       <h2>What Baton Pass v2 Packages Automatically (100% Local)</h2>
-      <div class="table-wrap mb-lg">
+      <div class="table-wrap">
         <table>
           <caption>Structured context captured locally by Herdall Baton Pass v2</caption>
           <thead>
@@ -864,7 +886,6 @@ herdall status`,
     title: 'Monitor Headless Linux & VPS Coding Agents from iPhone & Android | Herdall',
     description:
       'Run Claude Code, Codex CLI, Gemini CLI, or OpenCode on remote Ubuntu/Debian x86_64 or ARM64 VPS servers and monitor them on iPhone Dynamic Island & Android with zero open inbound ports.',
-    eyebrow: 'Headless Linux & VPS Daemon · Multi-Host Fleet',
     h1: 'Monitor Headless Linux & VPS Coding Agents (Zero Open Ports)',
     metaNote: 'Updated December 22, 2026 · Supports Linux x86_64 & aarch64 with systemd --user and E2EE Relay',
     lead: '<strong>Direct answer:</strong> Install Herdall on any headless Linux or cloud VPS (Ubuntu, Debian, Fedora, Arch on <code>x86_64</code> or <code>aarch64</code>) in a few commands. The daemon runs under <code>systemd --user</code>, establishes an outbound end-to-end encrypted WebSocket connection, requires <strong>zero open inbound firewall ports</strong>, and pairs with your iPhone or Android app alongside your MacBook.',
@@ -938,129 +959,14 @@ herdall devices list`,
   // 4. /agents hub (Tier 2)
   {
     route: '/agents',
-    title: 'Supported Coding Agents (9+ Harnesses) | Herdall',
+    title: 'Supported Coding Agents: What Works With Each | Herdall',
     description:
-      'Herdall natively monitors 9+ AI coding agents — Antigravity, Claude Code, Codex CLI, Gemini CLI, Cursor / Grok Build, OpenCode, Windsurf, Cline, and ACP harnesses — in one HUD.',
-    eyebrow: '9+ Coding Harnesses · One Unified HUD',
-    h1: 'Supported Coding Agents & Telemetry Matrix',
-    metaNote: 'Updated December 18, 2026 · Uniform Instrument UI across macOS, Linux VPS, iPhone Dynamic Island & Android',
-    lead: '<strong>Direct answer:</strong> Herdall normalizes <strong>9+ coding agents</strong> into a single canonical event engine — giving every harness consistent timers, 4-step phase strips (<code>Read · Edit · Build · Done</code>), live mission checklists, touched-file previews, Safety Radar diagnostics, and mobile notifications.',
+      'What Herdall can do with Claude Code, Codex CLI, Antigravity, Gemini CLI, OpenCode, Cursor, Grok Build, Cline and Windsurf: live limits, context use, hand-off and answering from your phone.',
+    h1: 'What works with your agent.',
     navActive: 'agents',
     breadcrumbs: [{ name: 'Agents', route: '/agents' }],
-    wide: true,
     schemaType: 'CollectionPage',
-    bodyHtml: `
-      <div class="agent-grid mb-lg">
-        ${AGENT_DEFINITIONS.map(
-          (a) => `<article class="card">
-          <span class="card-kicker">${esc(a.kicker)}</span>
-          <h2><a href="/agents/${a.slug}">${esc(a.name)}</a></h2>
-          <p>${esc(a.hookSummary)}</p>
-          <a href="/agents/${a.slug}" class="card-link">Open ${esc(a.shortName)} guide &rarr;</a>
-        </article>`,
-        ).join('\n        ')}
-        <article class="card">
-          <span class="card-kicker sky">Open Protocol</span>
-          <h2>ACP Harnesses &amp; Custom Webhooks</h2>
-          <p>Connect custom autonomous loops, internal CI agents, or ACP-compatible harnesses directly to Herdall’s local Unix Domain Socket collector.</p>
-          <a href="/support" class="card-link">CLI &amp; diagnostics docs &rarr;</a>
-        </article>
-      </div>
-
-      <h2>Cross-Agent Capability Matrix</h2>
-      <div class="table-wrap mb-lg">
-        <table>
-          <caption>Herdall telemetry and control capabilities across supported coding agents</caption>
-          <thead>
-            <tr>
-              <th scope="col">Coding Agent</th>
-              <th scope="col">Passive Hooks (&lt;50ms)</th>
-              <th scope="col">Runways &amp; Checklists</th>
-              <th scope="col">Baton Pass v2</th>
-              <th scope="col">Remote Approval Gate</th>
-              <th scope="col">Special Highlights</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><a href="/agents/claude-code"><strong>Claude Code</strong></a></td>
-              <td><span class="badge-yes">Yes</span></td>
-              <td><span class="badge-yes">5h / 7d / Spend</span></td>
-              <td><span class="badge-yes">Source &amp; Target</span></td>
-              <td><span class="badge-yes">Opt-in Renewable (9m)</span></td>
-              <td>PR chips, worktree grouping, StopFailure/Interrupt, Channels</td>
-            </tr>
-            <tr>
-              <td><a href="/agents/codex-cli"><strong>Codex CLI</strong></a></td>
-              <td><span class="badge-yes">Yes</span></td>
-              <td><span class="badge-yes">Yes</span></td>
-              <td><span class="badge-yes">Primary Target</span></td>
-              <td><span class="badge-no">Passive only</span></td>
-              <td>Read-Only Plan Mode handoff launch, Linux VPS</td>
-            </tr>
-            <tr>
-              <td><a href="/agents/antigravity"><strong>Antigravity</strong></a></td>
-              <td><span class="badge-yes">Yes</span></td>
-              <td><span class="badge-yes">Yes</span></td>
-              <td><span class="badge-yes">Source</span></td>
-              <td><span class="badge-partial">Passive wait enrichment</span></td>
-              <td>Folded subagent trees, Dual-Anchor Markdown outcomes</td>
-            </tr>
-            <tr>
-              <td><a href="/agents/gemini-cli"><strong>Gemini CLI</strong></a></td>
-              <td><span class="badge-yes">Yes</span></td>
-              <td><span class="badge-yes">Yes</span></td>
-              <td><span class="badge-yes">Target &amp; Source</span></td>
-              <td><span class="badge-no">Passive only</span></td>
-              <td>Read-Only Plan Mode backup launch, Linux VPS</td>
-            </tr>
-            <tr>
-              <td><a href="/agents/cursor"><strong>Cursor / Grok</strong></a></td>
-              <td><span class="badge-yes">Yes</span></td>
-              <td><span class="badge-yes">Yes</span></td>
-              <td><span class="badge-yes">Clipboard brief</span></td>
-              <td><span class="badge-no">Passive only</span></td>
-              <td><code>⌘⇧H</code> Deep Session Teleport, File Collision Radar</td>
-            </tr>
-            <tr>
-              <td><a href="/agents/opencode"><strong>OpenCode</strong></a></td>
-              <td><span class="badge-yes">Yes</span></td>
-              <td><span class="badge-yes">Yes</span></td>
-              <td><span class="badge-yes">Clipboard brief</span></td>
-              <td><span class="badge-no">Passive only</span></td>
-              <td>100% open-source local &amp; VPS stack</td>
-            </tr>
-            <tr>
-              <td><a href="/agents/windsurf"><strong>Windsurf</strong></a></td>
-              <td><span class="badge-yes">Yes</span></td>
-              <td><span class="badge-yes">Yes</span></td>
-              <td><span class="badge-yes">Clipboard brief</span></td>
-              <td><span class="badge-no">Passive only</span></td>
-              <td>Touched-file &amp; offline HTML prototype previews</td>
-            </tr>
-            <tr>
-              <td><a href="/agents/cline"><strong>Cline</strong></a></td>
-              <td><span class="badge-yes">Yes</span></td>
-              <td><span class="badge-yes">Yes</span></td>
-              <td><span class="badge-yes">Clipboard brief</span></td>
-              <td><span class="badge-no">Passive only</span></td>
-              <td>Fix-Loop &amp; Context-Rot proactive advisories</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    `,
-    faqs: [
-      {
-        q: 'Why is the remote Permission Approval Gate only lease-enabled for Claude Code?',
-        a: 'Claude Code keeps its own native terminal prompt live while a PermissionRequest hook waits, allowing safe fail-open deferral and terminal auto-cancellation. Herdall only enables remote interactive gating where that fail-open invariant is verified.',
-      },
-    ],
-    related: [
-      { href: '/features/baton-pass', label: 'Baton Pass v2 Handoff' },
-      { href: '/compare', label: 'Herdall vs Alternatives' },
-      { href: '/docs/linux-vps', label: 'Headless Linux / VPS Setup' },
-    ],
+    mainHtml: renderAgentsMain(),
   },
 
   // 5. /security (Tier 2 Authority Page)
@@ -1069,11 +975,10 @@ herdall devices list`,
     title: 'E2EE Security Architecture & Self-Hosting | Herdall',
     description:
       'Deep dive into Herdall’s security model: 1-RTT P-256 ECDH + AES-256-GCM E2EE relay, certificate-pinned LAN TLS 1.3, local secret redaction, signed offline revocation, hardened file preview, and self-hosting.',
-    eyebrow: 'Security & Cryptography Architecture',
     h1: 'Security & Privacy by Design',
     metaNote: 'Updated December 18, 2026 · MIT Open Source · Verified bit-for-bit across Rust, Swift CryptoKit, Android javax.crypto & TypeScript',
     lead: '<strong>Direct answer:</strong> Herdall is architected so our relay cannot read your live sessions, approval decisions, or file previews. Hooks strip secrets locally, Wi-Fi streams directly over certificate-pinned TLS 1.3, and 5G remote traffic uses forward-secret 1-RTT P-256 ECDH + AES-256-GCM end-to-end encryption. The exception is iPhone lock-screen alerts and Live Activities: Apple requires readable text, so the session title, status, host name, and a short summary such as the current step, command, or question pass through the relay to Apple without being stored or logged. You can <a href="#push-privacy">turn that off</a>.',
-    navActive: 'guides',
+    navActive: 'security',
     breadcrumbs: [{ name: 'Security Architecture', route: '/security' }],
     bodyHtml: `
       <h2>1. Cryptographic Transport Layers</h2>
@@ -1135,17 +1040,16 @@ herdall relay url https://your-relay.example.com`,
     title: 'Changelog & Release Notes | Herdall',
     description:
       'Version history and release notes for Herdall (v0.8.2 through v0.2.0): Decision Inbox, Home Widgets, zero-TCC idle CLI reply, EN/TR localization, every-agent parity, renewable approval leases, Linux VPS daemon, and Baton Pass v2.',
-    eyebrow: 'Release History · MIT Open Source',
     h1: 'Herdall Changelog',
     metaNote: 'Latest release: v0.8.2 (December 22, 2026) · Downloads on GitHub Releases & Homebrew Cask',
     lead: 'Track every release across the Rust daemon, Cloudflare Durable Objects E2EE relay, macOS Menu Bar app, iOS Dynamic Island companion, and Android app.',
-    navActive: 'guides',
+    navActive: 'changelog',
     breadcrumbs: [{ name: 'Changelog', route: '/changelog' }],
     bodyHtml: `
       <section class="changelog-entry">
         <div class="changelog-head">
           <h2>v0.8.2 &mdash; Linux Packages &amp; Relay Access Through a Proxy</h2>
-          <span class="pill emerald">Dec 22, 2026</span>
+          <span class="pill">Dec 22, 2026</span>
         </div>
         <ul>
           <li><strong>Linux Packages:</strong> Static <code>x86_64</code> and <code>aarch64</code> builds that run on any distribution, with a one-line installer that verifies the SHA-256 checksum.</li>
@@ -1263,7 +1167,6 @@ herdall relay url https://your-relay.example.com`,
     route: `/agents/${agent.slug}`,
     title: agent.title,
     description: agent.description,
-    eyebrow: `${agent.shortName} · ${agent.kicker}`,
     h1: agent.h1,
     metaNote: `Updated December 22, 2026 · Herdall v0.8.2 · Works on macOS 14+, Linux VPS, iOS & Android`,
     lead: agent.lead,
@@ -1278,7 +1181,7 @@ herdall relay url https://your-relay.example.com`,
       </div>
 
       <h2>Key Capabilities for ${esc(agent.name)}</h2>
-      <div class="card-grid-2 mb-lg">
+      <div class="card-grid-2">
         ${agent.highlights
           .map(
             ([heading, copy]) => `<article class="card">
@@ -1294,7 +1197,7 @@ herdall relay url https://your-relay.example.com`,
     `,
     faqs: agent.faqs,
     related: [
-      { href: '/agents', label: 'All 9+ Supported Agents' },
+      { href: '/agents', label: 'What works with each agent' },
       { href: '/features/baton-pass', label: 'Baton Pass v2 Quota Handoff' },
       { href: '/compare', label: 'Herdall vs Alternatives' },
       { href: '/docs/linux-vps', label: 'Linux / VPS Setup' },
@@ -1307,7 +1210,6 @@ herdall relay url https://your-relay.example.com`,
     title: 'Coding Agent Guides & Tutorials | Herdall',
     description:
       'Practical, step-by-step guides for handling Claude Code 5-hour limits, monitoring coding agents on iPhone Dynamic Island, approving tool calls safely from mobile, and monitoring headless Linux VPS agents without opening ports.',
-    eyebrow: 'Guides & Tutorials · Practical Workflows',
     h1: 'Coding Agent Guides & Tutorials',
     metaNote: 'Updated December 22, 2026 · Step-by-step workflows for Claude Code, Codex CLI, Antigravity, Gemini CLI, OpenCode & Linux VPS',
     lead: '<strong>Answer-first technical guides</strong> written for developers running long-lived autonomous coding loops — covering manual methods alongside automated local-first workflows with Herdall v0.8.2.',
@@ -1317,27 +1219,23 @@ herdall relay url https://your-relay.example.com`,
     wide: true,
     schemaType: 'CollectionPage',
     bodyHtml: `
-      <div class="agent-grid mb-lg">
+      <div class="agent-grid">
         <article class="card">
-          <span class="card-kicker amber">Quota Handoff · Tutorial</span>
           <h2><a href="/guides/claude-code-5-hour-limit-handoff">How to Hand Off Claude Code to Codex CLI at the 5-Hour Limit</a></h2>
           <p>Manual <code>HANDOFF.md</code> + Git checkpoint steps versus automated secret-redacted 1-tap handoffs with Baton Pass v2 — even after a sudden HTTP 429.</p>
           <a href="/guides/claude-code-5-hour-limit-handoff" class="card-link">Read handoff guide &rarr;</a>
         </article>
         <article class="card">
-          <span class="card-kicker">iOS Live Activities · Tutorial</span>
           <h2><a href="/guides/monitor-claude-code-iphone-dynamic-island">How to Monitor Claude Code &amp; Codex on iPhone Dynamic Island</a></h2>
           <p>Compare native <code>/remote-control</code>, GitHub-Gist polling tools, and real-time direct TLS 1.3 LAN + 5G E2EE Live Activities &amp; Home Widgets.</p>
           <a href="/guides/monitor-claude-code-iphone-dynamic-island" class="card-link">Read Dynamic Island guide &rarr;</a>
         </article>
         <article class="card">
-          <span class="card-kicker sky">Safe Approvals · Security Guide</span>
           <h2><a href="/guides/remote-approve-claude-code-from-phone">How to Safely Approve Claude Code Tool Calls from Your Phone</a></h2>
           <p>Why plaintext webhook bots leak secrets — and how opt-in renewable leases, diff previews, 2-step High-Risk guards, and terminal auto-cancel work without cloud accounts.</p>
           <a href="/guides/remote-approve-claude-code-from-phone" class="card-link">Read approval guide &rarr;</a>
         </article>
         <article class="card">
-          <span class="card-kicker">Linux &amp; VPS · Infrastructure</span>
           <h2><a href="/guides/monitor-vps-coding-agents-zero-open-ports">How to Monitor Remote Linux VPS Coding Agents (Zero Open Ports)</a></h2>
           <p>Set up SHA-256-verified <code>systemd --user</code> monitoring on Ubuntu/Debian/ARM64 VPS boxes with zero open firewall ports and multi-host mobile fleet switching.</p>
           <a href="/guides/monitor-vps-coding-agents-zero-open-ports" class="card-link">Read VPS guide &rarr;</a>
@@ -1345,21 +1243,19 @@ herdall relay url https://your-relay.example.com`,
       </div>
 
       <h2>Reference Documentation</h2>
-      <div class="card-grid-2 mb-lg">
+      <div class="card-grid-2">
         <article class="card">
-          <span class="card-kicker sky">Comparison</span>
           <h3><a href="/compare">Herdall vs Alternatives</a></h3>
           <p>Side-by-side matrix comparing Herdall against Claude <code>/remote-control</code>, Agentfy, ClaudeWatch, AI Watchman, <code>agentproto</code>, Mac notch apps, and DIY hooks.</p>
         </article>
         <article class="card">
-          <span class="card-kicker">Architecture</span>
           <h3><a href="/security">E2EE &amp; Self-Hosting</a></h3>
           <p>Deep dive into 1-RTT P-256 ECDH + AES-256-GCM framing, local secret redaction, signed offline revocation, and Cloudflare Worker relay self-hosting.</p>
         </article>
       </div>
     `,
     related: [
-      { href: '/agents', label: 'All 9+ Supported Agents' },
+      { href: '/agents', label: 'What works with each agent' },
       { href: '/features/baton-pass', label: 'Baton Pass v2 Overview' },
       { href: '/docs/linux-vps', label: 'Linux / VPS Reference' },
       { href: '/changelog', label: 'v0.8.2 Changelog' },
@@ -1372,7 +1268,6 @@ herdall relay url https://your-relay.example.com`,
     title: 'How to Hand Off Claude Code to Codex CLI at the 5-Hour Limit (Manual vs Automated) | Herdall',
     description:
       'Step-by-step guide to handing off a Claude Code session to Codex CLI or Gemini CLI when hitting the rolling 5-hour limit: manual HANDOFF.md + Git checkpoint vs automated secret-redacted Baton Pass v2.',
-    eyebrow: 'Guide · Quota Continuity',
     h1: 'How to Hand Off Claude Code to Codex CLI at the 5-Hour Limit',
     metaNote: 'Published December 22, 2026 · Works standalone with manual HANDOFF.md or automated locally with Herdall v0.8.2 Baton Pass v2',
     lead: '<strong>Direct answer:</strong> Because both Claude Code and Codex CLI operate directly inside your local Git repository, you can continue mid-refactor without losing work by writing a structured state checkpoint (manual <code>HANDOFF.md</code> + WIP commit) before the rolling 5-hour cap locks out — or by letting <strong>Herdall Baton Pass v2</strong> continuously capture your goal, prompt arc, active plan, Turn N-1 outcome, and secret-redacted Git state locally for a 1-tap handoff even after a sudden HTTP 429.',
@@ -1452,7 +1347,7 @@ herdall handoff --copy  # Copy secret-redacted Baton Pass v2 brief locally`,
       )}
 
       <h2>Manual vs Shared <code>AGENTS.md</code> vs Herdall Baton Pass v2</h2>
-      <div class="table-wrap mb-lg">
+      <div class="table-wrap">
         <table>
           <caption>Comparison of Claude Code to Codex CLI handoff workflows</caption>
           <thead>
@@ -1526,7 +1421,6 @@ herdall handoff --copy  # Copy secret-redacted Baton Pass v2 brief locally`,
     title: 'How to Monitor Claude Code & Codex on iPhone Dynamic Island (Wi-Fi + 5G E2EE) | Herdall',
     description:
       'Step-by-step guide to tracking Claude Code, Codex CLI, Antigravity & 9+ coding agents on iPhone Dynamic Island Live Activities, Home Widgets, and Android 16 Live Updates, with end-to-end encrypted sync.',
-    eyebrow: 'Guide · Mobile Live Activities',
     h1: 'How to Monitor Claude Code & Codex on iPhone Dynamic Island',
     metaNote: 'Published December 22, 2026 · Native iOS Live Activities, Home Screen Widgets & Android 16 Promoted Live Updates',
     lead: '<strong>Direct answer:</strong> To track live Claude Code, Codex CLI, and Antigravity runs on your iPhone’s <strong>Dynamic Island</strong> and Lock Screen without routing source metadata through a cloud account or GitHub Gist, install the MIT open-source <strong>Herdall</strong> daemon on macOS or Linux, run <code>herdall pair</code>, and scan the single-use QR code in the Herdall iOS app (<a href="https://apps.apple.com/us/app/herdall/id6845359298" target="_blank" rel="noopener noreferrer">App Store</a>). Updates stream over pinned TLS 1.3 on Wi-Fi and fail over to end-to-end encrypted 5G in 2.5 seconds.',
@@ -1556,7 +1450,7 @@ herdall handoff --copy  # Copy secret-redacted Baton Pass v2 brief locally`,
     },
     bodyHtml: `
       <h2>Three Approaches to Monitoring Coding Agents on iPhone</h2>
-      <div class="table-wrap mb-lg">
+      <div class="table-wrap">
         <table>
           <caption>Ways to track Claude Code and Codex from an iPhone (December 2026)</caption>
           <thead>
@@ -1648,7 +1542,6 @@ herdall relay privacy on`,
     title: 'How to Safely Approve Claude Code Tool Calls from Your Phone Without Cloud Accounts | Herdall',
     description:
       'Compare cloud remote control, DIY ntfy/Telegram webhooks, and Herdall’s opt-in Risk-Tiered Permission Approval Gate with renewable leases, diff previews, 2-step High-Risk guards, and zero cloud accounts.',
-    eyebrow: 'Guide · Safe Remote Control',
     h1: 'How to Safely Approve Claude Code Tool Calls from Your Phone',
     metaNote: 'Published December 22, 2026 · Opt-in only (OFF by default) · Works on Claude Code, Codex CLI & OpenCode',
     lead: '<strong>Direct answer:</strong> Avoid wiring raw Claude Code hooks to plaintext Telegram or <code>ntfy.sh</code> bots that expose commands and file paths to third-party brokers with no diff preview. Use <strong>Herdall’s opt-in Permission Approval Gate</strong> — OFF by default, individually authorized per paired phone, end-to-end encrypted (LAN TLS 1.3 or P-256 ECDH + AES-256-GCM), with full diff previews, 2-step High-Risk confirmation, renewable 9-minute leases, and automatic cancellation if you answer in your terminal.',
@@ -1685,7 +1578,7 @@ herdall relay privacy on`,
       </ul>
 
       <h2>Security Layers Inside Herdall’s Approval Gate</h2>
-      <div class="table-wrap mb-lg">
+      <div class="table-wrap">
         <table>
           <caption>Defense-in-depth safeguards in Herdall v0.8.2 remote approvals</caption>
           <thead>
@@ -1764,7 +1657,6 @@ herdall relay privacy on`,
     title: 'How to Monitor Remote Linux VPS Coding Agents from iPhone & Android (Zero Open Ports) | Herdall',
     description:
       'Step-by-step tutorial to monitor Claude Code, Codex CLI, Gemini CLI, or OpenCode running in tmux on a remote Ubuntu/Debian/ARM64 VPS from your phone with zero open inbound firewall ports.',
-    eyebrow: 'Guide · Headless Linux & VPS',
     h1: 'How to Monitor Remote Linux VPS Coding Agents Without Opening Ports',
     metaNote: 'Published December 22, 2026 · Ubuntu, Debian, Fedora, Arch (x86_64 & aarch64) · Multi-host Decision Inbox',
     lead: '<strong>Direct answer:</strong> Instead of exposing a dashboard port behind Nginx or squinting at <code>tmux</code> over mobile SSH, install Herdall’s SHA-256-verified Linux daemon (<code>install-linux.sh</code>), run <code>herdall setup --profile vps --pair</code>, and enable <code>loginctl enable-linger "$USER"</code>. Your VPS initiates an outbound end-to-end encrypted connection with <strong>zero open inbound ports</strong> and shows up inside your iPhone or Android Decision Inbox right next to your MacBook.',
@@ -1865,6 +1757,26 @@ for (const page of PAGES) {
   fs.writeFileSync(outPath, renderPage(page), 'utf8');
   generatedCount += 1;
 }
+
+// Hand-written pages keep their own content but share the header and footer above.
+function syncChrome(file) {
+  const target = path.join(SITE_DIR, file);
+  let html = fs.readFileSync(target, 'utf8');
+  for (const [name, content] of [
+    ['site-header', renderHeader()],
+    ['site-footer', renderFooter()],
+  ]) {
+    const pattern = new RegExp(`(<!-- ${name} -->)[\\s\\S]*?(<!-- /${name} -->)`);
+    if (!pattern.test(html)) throw new Error(`${file}: missing <!-- ${name} --> markers`);
+    html = html.replace(pattern, (_, open, close) => `${open}\n    ${content}\n    ${close}`);
+  }
+  html = html
+    .replace(/href="\/styles\.css[^"]*"/, `href="${STYLES_URL}"`)
+    .replace(/src="\/app\.js[^"]*"/, `src="${SCRIPT_URL}"`);
+  fs.writeFileSync(target, html, 'utf8');
+}
+
+for (const file of ['index.html', '404.html', 'privacy/index.html', 'support/index.html']) syncChrome(file);
 
 // Generate canonical sitemap.xml covering hand-authored + generated routes (all 200 OK, zero trailing slashes except /)
 const SITEMAP_ENTRIES = [

@@ -41,7 +41,7 @@ Prerequisites: Cloudflare Workers Paid plan (for SQLite Durable Objects + Rate L
 ## 2. Deploy Public Web & Compliance Site (`herdall.dev`)
 
 The `site/` directory is a zero-dependency static site deployed on Cloudflare Workers Static Assets (`html_handling: "drop-trailing-slash"`, `not_found_handling: "404-page"`):
-- `https://herdall.dev/` (Overview, interactive Mission Control preview, specs & FAQ)
+- `https://herdall.dev/` (Overview, interactive approval demo, install steps)
 - `https://herdall.dev/agents` + `/agents/{claude-code,codex-cli,antigravity,gemini-cli,cursor,opencode,windsurf,cline}`
 - `https://herdall.dev/compare`, `/features/baton-pass`, `/docs/linux-vps`, `/security`, `/changelog`
 - `https://herdall.dev/privacy` (App Store & Play Store Privacy Policy URL)
@@ -49,6 +49,8 @@ The `site/` directory is a zero-dependency static site deployed on Cloudflare Wo
 - Crawl & GEO assets: `robots.txt`, `sitemap.xml`, `llms.txt`, `llms-full.txt`, `404.html`, `og-image.png`, `site.webmanifest`, and `site/_headers` (Strict CSP, HSTS, `Cache-Control`, `Referrer-Policy: strict-origin-when-cross-origin`)
 
 Regenerate generated pages/sitemap (and icons/OG image if needed), then deploy:
+Run the generator after every edit to `site/styles.css`, `site/app.js` or the page data. It writes the shared header and footer into all pages (hand-written ones too, between the `site-header` / `site-footer` comments) and puts a content hash in the CSS and JS addresses, so returning visitors never get new HTML with old styles. For a release, first update `VERSION`, `RELEASE_DATE` and `LASTMOD` in the script.
+
 ```bash
 node scripts/generate-site-pages.mjs
 npx --prefix relay wrangler deploy --config packaging/cloudflare/site-wrangler.jsonc

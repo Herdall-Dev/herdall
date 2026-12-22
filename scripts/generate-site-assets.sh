@@ -233,142 +233,60 @@ renderIconFile(px: 180, rounded: false, filename: "apple-touch-icon.png")
 renderIconFile(px: 192, rounded: true, filename: "icon-192.png")
 renderIconFile(px: 512, rounded: true, filename: "icon-512.png")
 
-// 2. 1200x630 Open Graph Social Card
+// 2. 1200x630 Open Graph card: the site's headline on amber, with one of nine darts turned towards the reader
 let W = 1200, H = 630
+let ink = color(0x12161A)
 let og = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4, space: cs, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
 og.setAllowsAntialiasing(true)
 og.setShouldAntialias(true)
-og.setShouldSmoothFonts(true)
-
-// Background obsidian base
-og.setFillColor(color(0x07090E))
+og.setFillColor(color(0xFBBF24))
 og.fill(CGRect(x: 0, y: 0, width: W, height: H))
 
-// Ambient emerald + sky radial glows (matching site --hero-glow-dark)
-let emeraldGlow = CGGradient(colorsSpace: cs, colors: [color(0x34D399, alpha: 0.15), color(0x34D399, alpha: 0.0)] as CFArray, locations: [0, 1])!
-og.drawRadialGradient(emeraldGlow, startCenter: CGPoint(x: 920, y: 500), startRadius: 0, endCenter: CGPoint(x: 920, y: 500), endRadius: 480, options: [])
-let skyGlow = CGGradient(colorsSpace: cs, colors: [color(0x38BDF8, alpha: 0.11), color(0x38BDF8, alpha: 0.0)] as CFArray, locations: [0, 1])!
-og.drawRadialGradient(skyGlow, startCenter: CGPoint(x: 240, y: 540), startRadius: 0, endCenter: CGPoint(x: 240, y: 540), endRadius: 420, options: [])
-
-// Subtle instrument grid lines
-og.saveGState()
-og.setStrokeColor(color(0xFFFFFF, alpha: 0.03))
-og.setLineWidth(1)
-for gx in stride(from: 60, to: W, by: 60) {
-    og.move(to: CGPoint(x: gx, y: 0)); og.addLine(to: CGPoint(x: gx, y: H))
+let fontURL = URL(fileURLWithPath: "\(outDir)/fonts/schibsted-grotesk.woff2") as CFURL
+guard let siteFont = (CTFontManagerCreateFontDescriptorsFromURL(fontURL) as? [CTFontDescriptor])?.first else {
+    fatalError("Could not read the site font")
 }
-for gy in stride(from: 60, to: H, by: 60) {
-    og.move(to: CGPoint(x: 0, y: gy)); og.addLine(to: CGPoint(x: W, y: gy))
-}
-og.strokePath()
-og.restoreGState()
 
-func drawText(_ text: String, x: CGFloat, yFromTop: CGFloat, size: CGFloat, weight: CGFloat, hex: UInt32, mono: Bool = false) {
-    let fontName: CFString = mono
-        ? (weight >= 0.3 ? "Menlo-Bold" : "Menlo-Regular") as CFString
-        : (weight >= 0.4 ? "HelveticaNeue-Bold" : (weight >= 0.15 ? "HelveticaNeue-Medium" : "HelveticaNeue")) as CFString
-    let font = CTFontCreateWithName(fontName, size, nil)
+func drawText(_ text: String, x: CGFloat, baselineFromTop: CGFloat, size: CGFloat, weight: Int, tracking: CGFloat = 0) {
+    let wght = 0x77676874 // 'wght'
+    let descriptor = CTFontDescriptorCreateCopyWithAttributes(siteFont, [kCTFontVariationAttribute: [wght: weight]] as CFDictionary)
     let attrs: [NSAttributedString.Key: Any] = [
-        kCTFontAttributeName as NSAttributedString.Key: font,
-        kCTForegroundColorAttributeName as NSAttributedString.Key: color(hex)
+        kCTFontAttributeName as NSAttributedString.Key: CTFontCreateWithFontDescriptor(descriptor, size, nil),
+        kCTForegroundColorAttributeName as NSAttributedString.Key: ink,
+        kCTKernAttributeName as NSAttributedString.Key: size * tracking
     ]
-    let attrStr = NSAttributedString(string: text, attributes: attrs)
-    let line = CTLineCreateWithAttributedString(attrStr)
-    og.saveGState()
     og.textMatrix = .identity
-    og.textPosition = CGPoint(x: x, y: CGFloat(H) - yFromTop - size * 0.85)
-    CTLineDraw(line, og)
-    og.restoreGState()
+    og.textPosition = CGPoint(x: x, y: CGFloat(H) - baselineFromTop)
+    CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attrs)), og)
 }
 
-func fillRoundedRect(_ rectFromTop: CGRect, radius: CGFloat, fillHex: UInt32, fillAlpha: CGFloat = 1.0, strokeHex: UInt32? = nil, strokeAlpha: CGFloat = 1.0, lineWidth: CGFloat = 1.0) {
-    let cgRect = CGRect(x: rectFromTop.minX, y: CGFloat(H) - rectFromTop.maxY, width: rectFromTop.width, height: rectFromTop.height)
-    let path = CGPath(roundedRect: cgRect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+drawBrandMark(in: og, rect: CGRect(x: 64, y: CGFloat(H) - 52 - 52, width: 52, height: 52), cornerRadius: 12, drawBorder: false)
+drawText("Herdall", x: 130, baselineFromTop: 90, size: 34, weight: 700, tracking: -0.02)
+
+drawText("Know which agent", x: 60, baselineFromTop: 252, size: 124, weight: 700, tracking: -0.045)
+drawText("is waiting on you.", x: 60, baselineFromTop: 372, size: 124, weight: 700, tracking: -0.045)
+
+// Nine darts in a 40-unit view box
+for i in 0..<9 {
+    let waiting = i == 0
+    let size: CGFloat = 92
     og.saveGState()
-    og.addPath(path)
-    og.setFillColor(color(fillHex, alpha: fillAlpha))
-    og.fillPath()
-    if let sh = strokeHex {
-        og.addPath(path)
-        og.setStrokeColor(color(sh, alpha: strokeAlpha))
-        og.setLineWidth(lineWidth)
-        og.strokePath()
+    og.translateBy(x: 64 + CGFloat(i) * 122.5 + size / 2, y: CGFloat(H) - 478)
+    if waiting { og.rotate(by: -135 * .pi / 180) }
+    og.scaleBy(x: size / 40, y: -size / 40)
+    og.translateBy(x: -32, y: -32)
+    for (points, alpha) in [
+        ([(16, 32), (48, 16), (30, 34)], waiting ? 0.78 : 0.34),
+        ([(48, 16), (32, 48), (30, 34)], waiting ? 1.0 : 0.56)
+    ] as [([(CGFloat, CGFloat)], CGFloat)] {
+        og.addPath(rawPolygon(points.map { CGPoint(x: $0.0, y: $0.1) }))
+        og.setFillColor(color(0x12161A, alpha: alpha))
+        og.fillPath()
     }
     og.restoreGState()
 }
 
-// Left Column: Brand mark + Wordmark
-let markRect = CGRect(x: 68, y: CGFloat(H) - 68 - 54, width: 54, height: 54)
-drawBrandMark(in: og, rect: markRect, cornerRadius: 12, drawBorder: true)
-drawText("Herdall", x: 138, yFromTop: 77, size: 34, weight: 0.5, hex: 0xF1F5F9)
-
-// Eyebrow pill
-fillRoundedRect(CGRect(x: 68, y: 156, width: 326, height: 34), radius: 17, fillHex: 0x34D399, fillAlpha: 0.14, strokeHex: 0x34D399, strokeAlpha: 0.35)
-og.setFillColor(color(0x34D399))
-og.fillEllipse(in: CGRect(x: 84, y: CGFloat(H) - 177, width: 8, height: 8))
-drawText("LOCAL-FIRST · END-TO-END ENCRYPTED", x: 102, yFromTop: 165, size: 13, weight: 0.4, hex: 0x34D399, mono: true)
-
-// Headline
-drawText("Mission control for", x: 68, yFromTop: 218, size: 54, weight: 0.5, hex: 0xF1F5F9)
-drawText("coding agents.", x: 68, yFromTop: 282, size: 54, weight: 0.5, hex: 0x34D399)
-
-// Subhead
-drawText("Live runs, quota runways, 1-tap Baton Pass handoffs", x: 68, yFromTop: 368, size: 22, weight: 0.1, hex: 0x94A3B8)
-drawText("& opt-in approvals on macOS, Linux, iPhone & Android.", x: 68, yFromTop: 400, size: 22, weight: 0.1, hex: 0x94A3B8)
-
-// Agent tags row
-let tags = ["Claude Code", "Codex CLI", "Antigravity", "Gemini CLI", "+5 more"]
-var tx: CGFloat = 68
-for t in tags {
-    let tw = CGFloat(t.count) * 8.4 + 24
-    fillRoundedRect(CGRect(x: tx, y: 462, width: tw, height: 32), radius: 16, fillHex: 0x141A26, strokeHex: 0xFFFFFF, strokeAlpha: 0.14)
-    drawText(t, x: tx + 12, yFromTop: 470, size: 13.5, weight: 0.2, hex: 0xCBD5E1, mono: true)
-    tx += tw + 10
-}
-
-// Footer domain & open source line
-drawText("herdall.dev   ·   MIT Open Source   ·   0 Accounts", x: 68, yFromTop: 552, size: 15, weight: 0.2, hex: 0x64748B, mono: true)
-
-// Right Column: Instrument HUD Card
-fillRoundedRect(CGRect(x: 716, y: 76, width: 416, height: 478), radius: 22, fillHex: 0x0E121B, strokeHex: 0xFFFFFF, strokeAlpha: 0.14, lineWidth: 1.2)
-
-// Top bar inside card
-og.setFillColor(color(0x34D399))
-og.fillEllipse(in: CGRect(x: 744, y: CGFloat(H) - 114, width: 9, height: 9))
-drawText("MacBook Pro · Linux VPS", x: 762, yFromTop: 100, size: 13.5, weight: 0.2, hex: 0x94A3B8, mono: true)
-fillRoundedRect(CGRect(x: 1004, y: 94, width: 102, height: 28), radius: 8, fillHex: 0x38BDF8, fillAlpha: 0.16)
-drawText("5G E2EE", x: 1022, yFromTop: 100, size: 13, weight: 0.4, hex: 0x38BDF8, mono: true)
-
-// Timer + status pill
-drawText("06:36", x: 744, yFromTop: 152, size: 52, weight: 0.5, hex: 0xF1F5F9, mono: true)
-fillRoundedRect(CGRect(x: 984, y: 166, width: 122, height: 30), radius: 8, fillHex: 0x34D399, fillAlpha: 0.15)
-drawText("Build active", x: 998, yFromTop: 173, size: 13, weight: 0.4, hex: 0x34D399, mono: true)
-drawText("herdall", x: 744, yFromTop: 222, size: 23, weight: 0.5, hex: 0xF1F5F9)
-drawText("Claude Code · main · 2 subagents", x: 744, yFromTop: 254, size: 15, weight: 0.1, hex: 0x94A3B8)
-
-// Phase strip
-let phases = [("Read", true), ("Edit", true), ("Build", true), ("Done", false)]
-for (i, ph) in phases.enumerated() {
-    let px = 744 + CGFloat(i) * 92
-    fillRoundedRect(CGRect(x: px, y: 294, width: 82, height: 6), radius: 3, fillHex: ph.1 ? 0x34D399 : 0x1E293B)
-    drawText(ph.0, x: px, yFromTop: 307, size: 13, weight: ph.0 == "Build" ? 0.4 : 0.1, hex: ph.0 == "Build" ? 0xF1F5F9 : 0x94A3B8)
-}
-
-// Runway card inside HUD
-fillRoundedRect(CGRect(x: 744, y: 344, width: 360, height: 112), radius: 14, fillHex: 0x141A26, strokeHex: 0xFFFFFF, strokeAlpha: 0.08)
-drawText("5H BURST", x: 762, yFromTop: 362, size: 12, weight: 0.4, hex: 0x94A3B8, mono: true)
-drawText("92% · 14m left", x: 970, yFromTop: 362, size: 12.5, weight: 0.4, hex: 0xFBBF24, mono: true)
-fillRoundedRect(CGRect(x: 762, y: 384, width: 324, height: 8), radius: 4, fillHex: 0x0E121B)
-fillRoundedRect(CGRect(x: 762, y: 384, width: 298, height: 8), radius: 4, fillHex: 0xFBBF24)
-
-drawText("7D WEEKLY", x: 762, yFromTop: 408, size: 12, weight: 0.4, hex: 0x94A3B8, mono: true)
-drawText("38% · 4d left", x: 978, yFromTop: 408, size: 12.5, weight: 0.4, hex: 0xF1F5F9, mono: true)
-fillRoundedRect(CGRect(x: 762, y: 430, width: 324, height: 8), radius: 4, fillHex: 0x0E121B)
-fillRoundedRect(CGRect(x: 762, y: 430, width: 123, height: 8), radius: 4, fillHex: 0x38BDF8)
-
-// Baton pass CTA strip inside HUD
-fillRoundedRect(CGRect(x: 744, y: 476, width: 360, height: 50), radius: 12, fillHex: 0x34D399, fillAlpha: 0.14, strokeHex: 0x34D399, strokeAlpha: 0.45)
-drawText("Baton Pass  →  Codex CLI · Gemini CLI", x: 766, yFromTop: 492, size: 14.5, weight: 0.4, hex: 0x34D399, mono: true)
+drawText("Claude Code, Codex, Gemini CLI and six more. Free and open source.", x: 64, baselineFromTop: 582, size: 29, weight: 500)
 
 savePNG(og.makeImage()!, to: "\(outDir)/og-image.png")
 print("Generated site icons and og-image.png successfully.")

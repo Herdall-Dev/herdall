@@ -3,9 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#07090e" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f6f8fb" media="(prefers-color-scheme: light)">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#e4eae7">
   <meta name="apple-itunes-app" content="app-id=6845359298">
   <title>OpenCode Mission Control &amp; Mobile Companion | Herdall</title>
   <meta name="description" content="Pair open-source OpenCode terminal runs with Herdall for macOS Menu Bar status, iPhone Dynamic Island Live Activities, Android 16 Live Updates, and end-to-end encrypted 5G sync.">
@@ -26,9 +25,9 @@
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
-  <link rel="preload" as="style" href="/styles.css">
-  <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js" defer></script>
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/schibsted-grotesk.woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css?v=9e426da080">
+  <script src="/app.js?v=190c5c40f8" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -96,42 +95,23 @@
   </script>
 </head>
 <body>
-  <svg class="svg-defs" aria-hidden="true" focusable="false">
-    <symbol id="icon-copy" viewBox="0 0 24 24">
-      <rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
-      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-    </symbol>
-    <symbol id="icon-check" viewBox="0 0 24 24">
-      <path d="M20 6L9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="icon-arrow" viewBox="0 0 24 24">
-      <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-  </svg>
-
   <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
 
-  <header class="site-header">
-    <div class="container header-inner">
-      <a href="/" class="brand">
-        <img src="/favicon.svg" alt="" width="28" height="28">
-        <span>Herdall</span>
-      </a>
-      <nav class="primary-nav" aria-label="Primary">
-        <ul>
-          <li><a href="/#capabilities">Features</a></li>
-          <li><a href="/agents" aria-current="page">Agents</a></li>
-          <li><a href="/compare">Compare</a></li>
-          <li><a href="/guides">Guides</a></li>
-          <li><a href="/support">Support</a></li>
-        </ul>
+    <header class="site-header wrap">
+      <a href="/" class="brand"><img src="/favicon.svg" alt="" width="32" height="32">Herdall</a>
+      <nav class="site-nav" aria-label="Main">
+        <a class="nav-wide" href="/agents" aria-current="page">Agents</a>
+        <a class="nav-wide" href="/guides">Guides</a>
+        <a class="nav-wide" href="/security">Security</a>
+        <a class="nav-wide" href="/changelog">Changelog</a>
+        <a href="https://github.com/Herdall-Dev/herdall">GitHub</a>
+        <a class="nav-install" href="/#install">Install</a>
       </nav>
-    </div>
-    <div class="scroll-progress" aria-hidden="true"></div>
-  </header>
+    </header>
 
-  <main class="section">
-    <article class="container-prose prose">
+  <main>
+    <article class="wrap page">
+      <div class="prose">
       <nav class="breadcrumbs" aria-label="Breadcrumb">
         <ol>
           <li><a href="/">Home</a></li>
@@ -140,10 +120,9 @@
         </ol>
       </nav>
 
-      <p class="eyebrow">OpenCode · Open-Source Terminal Agent Companion</p>
       <h1 id="main-content" tabindex="-1">OpenCode Mission Control &amp; Mobile Companion</h1>
+      <p class="page-lead">Bring native macOS Menu Bar visibility, iPhone Dynamic Island Live Activities, and end-to-end encrypted Android push notifications to OpenCode — completely local-first and MIT open source.</p>
       <p class="meta-note">Updated December 22, 2026 · Herdall v0.8.2 · Works on macOS 14+, Linux VPS, iOS & Android</p>
-      <p class="hero-lead">Bring native macOS Menu Bar visibility, iPhone Dynamic Island Live Activities, and end-to-end encrypted Android push notifications to OpenCode — completely local-first and MIT open source.</p>
 
       
       <div class="callout">
@@ -151,7 +130,7 @@
       </div>
 
       <h2>Key Capabilities for OpenCode</h2>
-      <div class="card-grid-2 mb-lg">
+      <div class="card-grid-2">
         <article class="card">
           <h3>End-to-End Open-Source Stack</h3>
           <p>Pair OpenCode with Herdall’s MIT-licensed Rust daemon and self-hostable Cloudflare Workers E2EE relay for zero vendor lock-in.</p>
@@ -167,25 +146,10 @@
       </div>
 
       <h2>60-Second Setup</h2>
-      <figure class="code-figure mb-lg">
+      <figure class="code-figure">
         <div class="code-figure-head">
           <figcaption id="setup-opencode-caption">Install Herdall for OpenCode</figcaption>
-          <span class="copy-wrap">
-            <button
-              type="button"
-              class="copy-button"
-              command="--copy"
-              commandfor="setup-opencode-code"
-              aria-label="Copy Install Herdall for OpenCode"
-            >
-              <span class="icon-swap" aria-hidden="true">
-                <svg class="icon-copy" width="14" height="14" focusable="false"><use href="#icon-copy"></use></svg>
-                <svg class="icon-check" width="14" height="14" focusable="false"><use href="#icon-check"></use></svg>
-              </span>
-              <span>Copy</span>
-            </button>
-            <span class="copy-tip" role="status"></span>
-          </span>
+          <button type="button" class="copy-button" command="--copy" commandfor="setup-opencode-code" aria-label="Copy Install Herdall for OpenCode"><span data-copy-label>Copy</span></button><span class="visually-hidden" role="status"></span>
         </div>
         <pre role="region" aria-labelledby="setup-opencode-caption" tabindex="0"><code id="setup-opencode-code">brew install --cask herdall-dev/tap/herdall
 herdall setup --pair</code></pre>
@@ -200,48 +164,43 @@ herdall setup --pair</code></pre>
           </div>
         </details>
       </section>
-      <section aria-labelledby="related-heading" class="mt-md">
+      <section aria-labelledby="related-heading">
         <h2 id="related-heading">Related guides</h2>
         <ul class="related-links">
-          <li><a href="/agents">All 9+ Supported Agents</a></li>
+          <li><a href="/agents">What works with each agent</a></li>
           <li><a href="/features/baton-pass">Baton Pass v2 Quota Handoff</a></li>
           <li><a href="/compare">Herdall vs Alternatives</a></li>
           <li><a href="/docs/linux-vps">Linux / VPS Setup</a></li>
         </ul>
       </section>
-      <section class="cta-band" aria-labelledby="cta-band-heading">
-        <h2 id="cta-band-heading">Start monitoring in 60 seconds</h2>
-        <p>Install on Apple Silicon macOS 14+ or headless Linux / VPS, enable passive fail-open hooks, and pair iPhone or Android by QR &mdash; zero accounts, zero cloud database.</p>
-        <div class="actions">
-          <a href="https://github.com/Herdall-Dev/herdall-releases/releases/latest" class="btn primary btn-icon-end">
-            <span>Download for macOS</span>
-            <svg width="16" height="16" aria-hidden="true" focusable="false"><use href="#icon-arrow"></use></svg>
-          </a>
-          <a href="https://apps.apple.com/us/app/herdall/id6845359298" target="_blank" rel="noopener noreferrer" class="btn">iOS App Store</a>
-          <a href="/docs/linux-vps" class="btn">Linux / VPS Guide</a>
-        </div>
-      </section>
+      </div>
     </article>
   </main>
 
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <span>Herdall &mdash; Mission control for coding agents.</span>
-      <nav aria-label="Footer">
-        <ul class="footer-links">
-          <li><a href="/">Overview</a></li>
-          <li><a href="/agents">Agents</a></li>
-          <li><a href="/compare">Compare</a></li>
-          <li><a href="/guides">Guides</a></li>
-          <li><a href="/security">Security</a></li>
-          <li><a href="/changelog">Changelog</a></li>
-          <li><a href="/privacy">Privacy</a></li>
-          <li><a href="/support">Support</a></li>
-          <li><a href="https://github.com/Herdall-Dev/herdall">GitHub</a></li>
-          <li><a href="/llms.txt">llms.txt</a></li>
-        </ul>
+  <div class="closing">
+    <section class="wrap closing-inner" aria-labelledby="closing-heading">
+      <div class="closing-row">
+        <h2 id="closing-heading" class="display">Try it on the agent you have open.</h2>
+        <div class="cmd cmd-long">
+          <code id="closing-brew">brew install --cask herdall-dev/tap/herdall</code>
+          <button type="button" class="copy-button" command="--copy" commandfor="closing-brew" aria-label="Copy the Homebrew command"><span data-copy-label>Copy</span></button><span class="visually-hidden" role="status"></span>
+        </div>
+      </div>
+      <p class="closing-note">Apple Silicon, macOS 14 or later. <a class="tap" href="/docs/linux-vps">Install on Linux</a></p>
+    </section>
+    <footer class="site-footer wrap">
+      <span>Herdall 0.8.2, 22 December 2026. MIT licensed.</span>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="/agents">Agents</a>
+        <a href="/compare">Compare</a>
+        <a href="/guides">Guides</a>
+        <a href="/security">Security</a>
+        <a href="/changelog">Changelog</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/support">Support</a>
+        <a href="https://github.com/Herdall-Dev/herdall">Source on GitHub</a>
       </nav>
-    </div>
-  </footer>
+    </footer>
+  </div>
 </body>
 </html>
