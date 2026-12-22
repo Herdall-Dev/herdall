@@ -92,8 +92,8 @@
           {
             "@type": "HowToStep",
             "position": 2,
-            "name": "Verify passive agent hooks",
-            "text": "Run herdall doctor (or complete the 3-step macOS Setup Wizard) to install fail-open (<50ms) hooks for Claude Code, Codex CLI, Antigravity, Gemini CLI, and other installed agents."
+            "name": "Set up passive agent hooks",
+            "text": "Run herdall setup (or complete the 3-step macOS Setup Wizard) to install fail-open (<50ms) hooks for Claude Code, Codex CLI, Antigravity, Gemini CLI, and other installed agents."
           },
           {
             "@type": "HowToStep",
@@ -236,14 +236,14 @@
       <h2>Step-by-Step Setup (Under 2 Minutes)</h2>
       <figure class="code-figure mb-lg">
         <div class="code-figure-head">
-          <figcaption id="di-setup-caption">Install, verify hooks, and pair iPhone Dynamic Island</figcaption>
+          <figcaption id="di-setup-caption">Install, set up hooks, and pair iPhone Dynamic Island</figcaption>
           <span class="copy-wrap">
             <button
               type="button"
               class="copy-button"
               command="--copy"
               commandfor="di-setup-code"
-              aria-label="Copy Install, verify hooks, and pair iPhone Dynamic Island"
+              aria-label="Copy Install, set up hooks, and pair iPhone Dynamic Island"
             >
               <span class="icon-swap" aria-hidden="true">
                 <svg class="icon-copy" width="14" height="14" focusable="false"><use href="#icon-copy"></use></svg>
@@ -257,11 +257,9 @@
         <pre role="region" aria-labelledby="di-setup-caption" tabindex="0"><code id="di-setup-code"># 1. Install Herdall on macOS (or use install-linux.sh on Linux/VPS)
 brew install --cask herdall-dev/tap/herdall
 
-# 2. Verify passive hooks (&lt;50ms fail-open) and daemon health
-herdall doctor
-
-# 3. Print a single-use QR code (embeds SHA-256 TLS pin + E2EE key)
-herdall pair
+# 2. Install passive hooks (&lt;50ms fail-open), start the daemon, and print a
+#    single-use QR code (embeds SHA-256 TLS pin + E2EE key)
+herdall setup --pair
 
 # Optional: hide project names &amp; prompts from iOS Lock-Screen APNs alerts
 herdall relay privacy on</code></pre>

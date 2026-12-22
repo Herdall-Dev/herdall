@@ -85,7 +85,7 @@ All secrets and credentials are redacted locally before copying to clipboard (`h
 
 ### macOS
 - Download notarized Apple Silicon DMG from https://github.com/Herdall-Dev/herdall-releases/releases/latest
-- Or via Homebrew Cask: `brew install --cask herdall-dev/tap/herdall`
+- Or via Homebrew Cask: `brew install --cask herdall-dev/tap/herdall`, then `herdall setup --pair`
 
 ### Linux / Headless VPS (`x86_64` & `aarch64`)
 ```sh
@@ -106,7 +106,7 @@ Installs SHA-256-verified binary to `~/.herdall/bin/herdall` (`0700`), configure
 - `herdall channel` — Claude Code Channels bridge for live Agent Post-It steering
 - `herdall relay status|enable|disable|privacy on|rotate|url <url>` — Manage E2EE Relay
 - `herdall devices list|revoke <id>` — Manage paired mobile devices and publish signed offline revocation proofs
-- `herdall hooks status|sync` / `herdall uninstall-hooks` — Manage passive agent hooks with backups in `~/.herdall/backups`
+- `herdall install-hooks` / `herdall uninstall-hooks` — Manage passive agent hooks with backups in `~/.herdall/backups`
 
 ---
 

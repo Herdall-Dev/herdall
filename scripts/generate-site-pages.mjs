@@ -326,8 +326,7 @@ const AGENT_DEFINITIONS = [
       ['Live Agent Post-It Steering', 'Send non-blocking redirect notes or Pause Turn signals from your phone via herdall channel and herdall mcp.'],
     ],
     setupCode: `brew install --cask herdall-dev/tap/herdall
-herdall hooks sync
-herdall pair
+herdall setup --pair
 
 # Optional: enable Claude Code Channels bridge for live Post-It steering
 herdall channel`,
@@ -364,8 +363,7 @@ herdall channel`,
       ['Headless Linux / VPS Support', 'Run Codex CLI on remote Ubuntu/Debian servers and monitor runs on 5G with zero open inbound ports via herdall setup --profile vps --pair.'],
     ],
     setupCode: `brew install --cask herdall-dev/tap/herdall
-herdall doctor
-herdall pair
+herdall setup --pair
 
 # Hand off an active Claude Code session directly into Codex CLI
 herdall handoff --copy`,
@@ -398,8 +396,7 @@ herdall handoff --copy`,
       ['Respects Native Antigravity Sandbox Controls', 'Herdall keeps Antigravity PreToolUse strictly neutral pass-through so native out-of-workspace and sandbox-escape prompts always remain enforced.'],
     ],
     setupCode: `brew install --cask herdall-dev/tap/herdall
-herdall hooks status
-herdall pair`,
+herdall setup --pair`,
     faqs: [
       {
         q: 'Why does Herdall keep Antigravity PreToolUse strictly passive?',
@@ -428,8 +425,7 @@ herdall pair`,
       ['Hardened File & Diff Preview', 'Inspect touched files, Markdown plans, and diffs from your phone with O_NOFOLLOW containment, secret redaction, and 96 KiB safety caps.'],
     ],
     setupCode: `brew install --cask herdall-dev/tap/herdall
-herdall hooks sync
-herdall pair`,
+herdall setup --pair`,
     faqs: [
       {
         q: 'Can I monitor Gemini CLI running on both my MacBook and a Linux VPS?',
@@ -454,8 +450,7 @@ herdall pair`,
       ['Mobile Diff & Offline HTML Previews', 'Review UI prototypes and diffs directly from your phone in a sandboxed offline WebView with JavaScript disabled by default.'],
     ],
     setupCode: `brew install --cask herdall-dev/tap/herdall
-herdall hooks sync
-herdall pair`,
+herdall setup --pair`,
     faqs: [
       {
         q: 'Does Herdall work when I run Cursor and terminal coding agents together?',
@@ -480,8 +475,7 @@ herdall pair`,
       ['Safety Radar & Catch-Up Digests', 'Spot repetitive fix loops, tool stalls, and context rot early, and read concise While You Were Away digests when returning to your desk.'],
     ],
     setupCode: `brew install --cask herdall-dev/tap/herdall
-herdall hooks sync
-herdall pair`,
+herdall setup --pair`,
     faqs: [
       {
         q: 'Can I self-host the entire Herdall + OpenCode pipeline?',
@@ -506,8 +500,7 @@ herdall pair`,
       ['Instant Diff & Plan Inspection', 'Tap touched files or Markdown plans on iPhone or Android to verify agent progress before returning to your IDE.'],
     ],
     setupCode: `brew install --cask herdall-dev/tap/herdall
-herdall hooks sync
-herdall pair`,
+herdall setup --pair`,
     faqs: [
       {
         q: 'Does Herdall slow down Windsurf or send code to external servers?',
@@ -532,8 +525,7 @@ herdall pair`,
       ['Zero Accounts, MIT Open Source', 'Pair in seconds with a single-use QR code; revoke access anytime from your host.'],
     ],
     setupCode: `brew install --cask herdall-dev/tap/herdall
-herdall hooks sync
-herdall pair`,
+herdall setup --pair`,
     faqs: [
       {
         q: 'Can I pair Cline sessions with Baton Pass handoffs to CLI agents?',
@@ -1448,6 +1440,7 @@ codex "Read HANDOFF.md and git status. Verify current tests first, then continue
         'handoff-herdall',
         'Install Herdall & trigger automated Baton Pass v2',
         `brew install --cask herdall-dev/tap/herdall
+herdall setup           # Install passive hooks and start the daemon
 herdall status          # Check live 5h burst, 7d weekly & spend runways
 herdall handoff --copy  # Copy secret-redacted Baton Pass v2 brief locally`,
       )}
@@ -1546,8 +1539,8 @@ herdall handoff --copy  # Copy secret-redacted Baton Pass v2 brief locally`,
           text: 'Run brew install --cask herdall-dev/tap/herdall (or download the notarized macOS DMG, or use install-linux.sh on a VPS).',
         },
         {
-          name: 'Verify passive agent hooks',
-          text: 'Run herdall doctor (or complete the 3-step macOS Setup Wizard) to install fail-open (<50ms) hooks for Claude Code, Codex CLI, Antigravity, Gemini CLI, and other installed agents.',
+          name: 'Set up passive agent hooks',
+          text: 'Run herdall setup (or complete the 3-step macOS Setup Wizard) to install fail-open (<50ms) hooks for Claude Code, Codex CLI, Antigravity, Gemini CLI, and other installed agents.',
         },
         {
           name: 'Pair your iPhone via single-use QR',
@@ -1605,15 +1598,13 @@ herdall handoff --copy  # Copy secret-redacted Baton Pass v2 brief locally`,
       <h2>Step-by-Step Setup (Under 2 Minutes)</h2>
       ${renderCodeBlock(
         'di-setup',
-        'Install, verify hooks, and pair iPhone Dynamic Island',
+        'Install, set up hooks, and pair iPhone Dynamic Island',
         `# 1. Install Herdall on macOS (or use install-linux.sh on Linux/VPS)
 brew install --cask herdall-dev/tap/herdall
 
-# 2. Verify passive hooks (<50ms fail-open) and daemon health
-herdall doctor
-
-# 3. Print a single-use QR code (embeds SHA-256 TLS pin + E2EE key)
-herdall pair
+# 2. Install passive hooks (<50ms fail-open), start the daemon, and print a
+#    single-use QR code (embeds SHA-256 TLS pin + E2EE key)
+herdall setup --pair
 
 # Optional: hide project names & prompts from iOS Lock-Screen APNs alerts
 herdall relay privacy on`,
