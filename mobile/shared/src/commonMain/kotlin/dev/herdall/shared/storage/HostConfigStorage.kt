@@ -16,6 +16,9 @@ interface HostConfigStorage {
         )
     }
 
+    /** Null while the computers cannot be read yet, see `IosKeychainHostStore`. */
+    fun loadFleetOrNull(): PairedHostsStoreState? = loadFleet()
+
     fun saveFleet(state: PairedHostsStoreState) {
         val active = state.activeHost
         if (active == null) clear() else save(active)

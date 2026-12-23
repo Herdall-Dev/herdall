@@ -69,4 +69,5 @@ data class AgentFunctionResponsePayload(
     val ok: Boolean,
     val result: JsonElement? = null,
     val error: String? = null,
+    val errorCode: String? = null,
 )

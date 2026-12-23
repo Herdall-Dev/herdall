@@ -2,38 +2,15 @@ import ActivityKit
 import Foundation
 import HerdallShared
 
-/// Manages the Mission Control Dynamic Island, Lock Screen & Watch/StandBy Live Activity via ActivityKit.
-/// Uses shared KMP LiveSurfaceProjector for spotlight selection, segmented progress, live timer anchor,
-/// completion celebration dismissal, deep-link routing, and APNs pushToken / pushToStartToken sync.
+/// Starts, updates and ends the one Live Activity, and hands its push tokens to the computer. What it
+/// shows comes from the shared `LiveSurfaceProjector`, so it says the same as the list.
 @MainActor
 final class LiveActivityManager {
-    private struct DedupeKey: Equatable {
-        let hostId: String?
-        let hostName: String
-        let phase: String
-        let sessionKey: String
-        let deepLinkUri: String
-        let runningCount: Int
-        let waitingCount: Int
-        let errorCount: Int
-        let headlineAgent: String
-        let harnessName: String
-        let headlineProject: String
-        let headlineDetail: String
-        let heroMetric: String?
-        let compactChipText: String
-        let progressBucket: Int?
-        let steps: [HerdallActivityAttributes.StepItem]
-        let startedAtMs: Int64
-        let isAttention: Bool
-        let gateId: String?
-        let payloadDigest: String?
-        let queueItems: [HerdallActivityAttributes.QueueItem]
-    }
+    private typealias State = HerdallActivityAttributes.ContentState
 
     var onPushTokenEvent: ((_ liveActivityToken: String?, _ startedAtMs: Int64?, _ pushToStartToken: String?, _ clearLiveToken: Bool) -> Void)?
 
-    private var lastKey: DedupeKey?
+    private var lastState: State?
     private var lastActiveSessionKey: String?
     private var pendingTask: Task<Void, Never>?
     private var pushToStartTask: Task<Void, Never>?
@@ -72,113 +49,68 @@ final class LiveActivityManager {
         }
     }
 
-    func reconcileOnForeground(mission: MissionControlUiState, hostName: String, hostId: String? = nil) {
+    func reconcileOnForeground(
+        mission: MissionControlUiState, hostName: String, hostId: String?, canAnswer: Bool
+    ) {
         for activity in activeActivities() {
             observePushTokens(for: activity)
         }
         if mission.isInitialLoaded {
-            sync(mission: mission, hostName: hostName, hostId: hostId)
+            sync(mission: mission, hostName: hostName, hostId: hostId, canAnswer: canAnswer)
         }
     }
 
-    func sync(mission: MissionControlUiState, hostName: String, hostId: String? = nil) {
+    func sync(mission: MissionControlUiState, hostName: String, hostId: String?, canAnswer: Bool) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
 
-        guard let snapshot = mission.projectLiveSurface(
+        guard let snapshot = LiveSurfaceProjector.shared.project(
+            mission: mission,
             hostName: hostName,
+            nowMs: currentTimeMs(),
             lastActiveSessionKey: lastActiveSessionKey,
-            hostId: hostId
+            hostId: hostId,
+            canAnswer: canAnswer
         ) else {
             lastActiveSessionKey = nil
-            if lastKey != nil || !activeActivities().isEmpty {
+            if lastState != nil || !activeActivities().isEmpty {
                 endAll()
             }
             return
         }
 
-        let phaseWire = snapshot.phase.wireName
-        let isCompleted = (snapshot.phase == .completed)
-        let isAttention = (snapshot.phase == .waiting || snapshot.phase == .error)
-        let progressValue = snapshot.progressFraction?.doubleValue
-        let progressBucket = progressValue.map { Int(($0 * 100.0).rounded()) }
-        let stepItems = snapshot.steps.map {
-            HerdallActivityAttributes.StepItem(label: $0.label, state: $0.state)
-        }
-        let queueItems = snapshot.queueItems.map {
-            HerdallActivityAttributes.QueueItem(
-                sessionKey: $0.sessionKey,
-                badgeKind: $0.badgeKind,
-                badgeLabel: $0.badgeLabel,
-                agentName: $0.agentName,
-                summary: $0.summary,
-                expiresAtMs: $0.expiresAtMs?.int64Value,
-                deepLinkUri: $0.deepLinkUri
-            )
-        }
-
-        let key = DedupeKey(
-            hostId: snapshot.hostId ?? hostId,
-            hostName: snapshot.hostName,
-            phase: phaseWire,
-            sessionKey: snapshot.sessionKey,
-            deepLinkUri: snapshot.deepLinkUri,
-            runningCount: Int(snapshot.runningCount),
-            waitingCount: Int(snapshot.waitingCount),
-            errorCount: Int(snapshot.errorCount),
-            headlineAgent: snapshot.agentBadge,
-            harnessName: snapshot.harnessName,
-            headlineProject: snapshot.title,
-            headlineDetail: snapshot.detail,
-            heroMetric: snapshot.heroMetric,
-            compactChipText: snapshot.compactChipText,
-            progressBucket: progressBucket,
-            steps: stepItems,
-            startedAtMs: snapshot.startedAtMs,
-            isAttention: isAttention,
-            gateId: snapshot.pendingGateId,
-            payloadDigest: snapshot.pendingGateDigest,
-            queueItems: queueItems
-        )
-
-        if isCompleted {
+        let state = State(snapshot)
+        if snapshot.phase == .completed {
             lastActiveSessionKey = nil
-            lastKey = nil
+            lastState = nil
             pendingTask?.cancel()
             pendingTask = Task { @MainActor [weak self] in
-                guard let self else { return }
-                await self.finishWithCompletionSummary(key: key, progressFraction: progressValue)
+                await self?.finish(with: state)
             }
             return
         }
+        lastActiveSessionKey = state.sessionKey
 
-        lastActiveSessionKey = snapshot.sessionKey
+        let live = activeActivities()
+        let hostMatches = live.first?.attributes.hostName == snapshot.hostName
+        if let lastState, lastState.showsSame(as: state), live.count == 1, hostMatches { return }
 
-        let liveActivities = activeActivities()
-        let hostMatches = liveActivities.first?.attributes.hostName == key.hostName
-        if key == lastKey, liveActivities.count == 1, hostMatches {
-            return
-        }
-
-        let phaseChanged = (lastKey?.phase != key.phase)
-        let attentionFlipped = (lastKey?.isAttention != key.isAttention)
-        let shouldUpdateImmediately = isAttention || attentionFlipped || phaseChanged || liveActivities.isEmpty || !hostMatches
-        lastKey = key
-
+        // Whatever calls for you goes out at once; the steps of a working agent are collected.
+        let isUrgent = state.isAttention || lastState?.phase != state.phase || live.isEmpty || !hostMatches
+        lastState = state
         pendingTask?.cancel()
         pendingTask = Task { @MainActor [weak self] in
-            if !shouldUpdateImmediately {
-                try? await Task.sleep(nanoseconds: 1_200_000_000)
+            if !isUrgent {
+                try? await Task.sleep(for: .milliseconds(1200))
                 if Task.isCancelled { return }
             }
-            guard let self else { return }
-            await self.applyActiveUpdate(key: key, progressFraction: progressValue)
+            await self?.apply(state, hostName: snapshot.hostName)
         }
     }
 
     func endAll() {
         pendingTask?.cancel()
         pendingTask = nil
-        lastKey = nil
+        lastState = nil
         lastActiveSessionKey = nil
         tokenTasksByActivityId.values.forEach { $0.cancel() }
         tokenTasksByActivityId.removeAll()
@@ -220,43 +152,11 @@ final class LiveActivityManager {
         }
     }
 
-    private func buildContentState(key: DedupeKey, progressFraction: Double?) -> HerdallActivityAttributes.ContentState {
-        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
-        return HerdallActivityAttributes.ContentState(
-            phase: key.phase,
-            sessionKey: key.sessionKey,
-            deepLinkUri: key.deepLinkUri,
-            runningCount: key.runningCount,
-            waitingCount: key.waitingCount,
-            errorCount: key.errorCount,
-            headlineAgent: key.headlineAgent,
-            harnessName: key.harnessName,
-            headlineProject: key.headlineProject,
-            headlineDetail: key.headlineDetail,
-            heroMetric: key.heroMetric,
-            compactChipText: key.compactChipText,
-            progressFraction: progressFraction,
-            steps: key.steps,
-            startedAtMs: key.startedAtMs,
-            isAttention: key.isAttention,
-            updatedAtMs: nowMs,
-            hostId: key.hostId,
-            hostName: key.hostName,
-            gateId: key.gateId,
-            payloadDigest: key.payloadDigest,
-            queueItems: key.queueItems.isEmpty ? nil : key.queueItems
-        )
-    }
-
-    private func applyActiveUpdate(key: DedupeKey, progressFraction: Double?) async {
-        let state = buildContentState(key: key, progressFraction: progressFraction)
-        let content = ActivityContent(
-            state: state,
-            staleDate: Date().addingTimeInterval(30 * 60)
-        )
+    private func apply(_ state: State, hostName: String) async {
+        let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(30 * 60))
 
         let live = activeActivities()
-        if let primary = live.first, primary.attributes.hostName == key.hostName {
+        if let primary = live.first, primary.attributes.hostName == hostName {
             if live.count > 1 {
                 for extra in live.dropFirst() {
                     await extra.end(nil, dismissalPolicy: .immediate)
@@ -268,7 +168,7 @@ final class LiveActivityManager {
             for existing in Activity<HerdallActivityAttributes>.activities {
                 await existing.end(nil, dismissalPolicy: .immediate)
             }
-            let attributes = HerdallActivityAttributes(hostName: key.hostName)
+            let attributes = HerdallActivityAttributes(hostName: hostName)
             let created: Activity<HerdallActivityAttributes>? = {
                 if let withToken = try? Activity.request(
                     attributes: attributes,
@@ -288,12 +188,13 @@ final class LiveActivityManager {
                 observePushTokens(for: created)
             } else {
                 // Retry cleanly on next foreground/update if Activity.request was rejected mid-transition.
-                lastKey = nil
+                lastState = nil
             }
         }
     }
 
-    private func finishWithCompletionSummary(key: DedupeKey, progressFraction: Double?) async {
+    /// The result stays for a quarter of an hour, then the activity goes.
+    private func finish(with state: State) async {
         let live = activeActivities()
         guard let primary = live.first else { return }
 
@@ -303,11 +204,77 @@ final class LiveActivityManager {
             }
         }
 
-        let state = buildContentState(key: key, progressFraction: progressFraction ?? 1.0)
         let finalContent = ActivityContent(state: state, staleDate: nil)
         let dismissAt = Date().addingTimeInterval(15 * 60)
         await primary.end(finalContent, dismissalPolicy: .after(dismissAt))
         tokenTasksByActivityId.removeValue(forKey: primary.id)?.cancel()
         onPushTokenEvent?(nil, nil, nil, true)
+    }
+}
+
+// MARK: - From the shared snapshot
+
+extension GlanceState {
+    init(_ section: InboxSection) {
+        self = switch section {
+        case .needsYou: .needsYou
+        case .failed: .failed
+        case .working: .working
+        case .done, .earlier: .done
+        }
+    }
+}
+
+extension GlanceItem {
+    init(_ item: LiveSurfaceItem) {
+        self.init(
+            sessionKey: item.sessionKey,
+            state: GlanceState(item.section),
+            title: item.title,
+            line: item.line,
+            deepLinkUri: item.deepLinkUri,
+            gateId: item.gateId,
+            payloadDigest: item.payloadDigest,
+            expiresAtMs: item.expiresAtMs?.int64Value
+        )
+    }
+}
+
+extension GlanceCounts {
+    init(_ snapshot: LiveSurfaceSnapshot) {
+        self.init(
+            needsYou: Int(snapshot.needsYou), failed: Int(snapshot.failed), working: Int(snapshot.working)
+        )
+    }
+}
+
+private extension HerdallActivityAttributes.ContentState {
+    init(_ snapshot: LiveSurfaceSnapshot) {
+        let first = snapshot.first
+        self.init(
+            phase: snapshot.phase.wireName,
+            sessionKey: first.sessionKey,
+            deepLinkUri: first.deepLinkUri,
+            runningCount: Int(snapshot.working),
+            waitingCount: Int(snapshot.needsYou),
+            errorCount: Int(snapshot.failed),
+            headlineProject: first.title,
+            headlineDetail: first.line,
+            startedAtMs: first.sinceMs,
+            isAttention: snapshot.phase == .waiting || snapshot.phase == .error,
+            updatedAtMs: currentTimeMs(),
+            gateId: first.gateId,
+            payloadDigest: first.payloadDigest,
+            hostId: snapshot.hostId,
+            hostName: snapshot.hostName,
+            items: snapshot.items.map(GlanceItem.init)
+        )
+    }
+
+    /// Equal apart from the time it was written.
+    func showsSame(as other: Self) -> Bool {
+        var copy = other
+        copy.updatedAtMs = updatedAtMs
+        return self == copy
     }
 }

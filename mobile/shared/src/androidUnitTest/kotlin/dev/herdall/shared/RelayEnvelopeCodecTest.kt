@@ -168,6 +168,22 @@ class RelayEnvelopeCodecTest {
     }
 
     @Test
+    fun lowLimitAlertKeepsTheFieldsTheAppBuildsItsTextFrom() {
+        val e2eeKey = ByteArray(32) { 0x2C }
+        val deviceId = "dev_fcm_quota"
+        val json = """{"title":"Claude: 24% left","body":"5-hour limit. Resets at 16:40.","session_key":"","status":"quota_low.claude.5h","since_ms":1800000000000,"is_completion":true,"agent":"claude","host_name":"studio-mac","room_id":"room","kind":"quota_low","quota_window":"5h","remaining_pct":24,"resets_at_ms":1800007200000}"""
+        val envelope = RelayEnvelopeCodec.encryptFcmEnvelopeWithNonce(
+            crypto, e2eeKey, deviceId, ByteArray(12) { 0x31 }, json.encodeToByteArray(),
+        )
+        val payload = RelayEnvelopeCodec.decryptAndroidFcmPayload(crypto, Base64Url.encode(e2eeKey), deviceId, envelope)
+        assertNotNull(payload)
+        assertEquals("quota_low", payload.kind)
+        assertEquals("5h", payload.quotaWindow)
+        assertEquals(24, payload.remainingPct)
+        assertEquals(1800007200000L, payload.resetsAtMs)
+    }
+
+    @Test
     fun androidFcmAlertPayloadEncryptDecryptRoundTripsOptionalBrandFieldsAndLegacyJson() {
         val e2eeKey = ByteArray(32) { 0x6B }
         val keyB64 = Base64Url.encode(e2eeKey)

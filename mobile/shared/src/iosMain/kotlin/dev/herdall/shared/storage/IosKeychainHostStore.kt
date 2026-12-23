@@ -31,6 +31,7 @@ import platform.Security.SecItemAdd
 import platform.Security.SecItemCopyMatching
 import platform.Security.SecItemDelete
 import platform.Security.SecItemUpdate
+import platform.Security.errSecInteractionNotAllowed
 import platform.Security.errSecItemNotFound
 import platform.Security.errSecSuccess
 import platform.Security.kSecAttrAccessible
@@ -95,6 +96,7 @@ class IosKeychainHostStore : HostConfigStorage {
             CFDictionaryAddValue(query, kSecMatchLimit, kSecMatchLimitOne)
             val result = alloc<CFTypeRefVar>()
             val status = SecItemCopyMatching(query, result.ptr)
+            if (status == errSecInteractionNotAllowed) throw KeychainLockedException()
             if (status != errSecSuccess) return@withBaseQuery null
             val data = CFBridgingRelease(result.value) as? NSData ?: return@withBaseQuery null
             val len = data.length.toInt()
@@ -159,6 +161,19 @@ class IosKeychainHostStore : HostConfigStorage {
             SecItemDelete(query)
         }
     }
+
+    /**
+     * After a restart the Keychain stays locked until the first unlock, and iOS can start the app
+     * before that. This must not look like a phone without a paired computer.
+     */
+    private class KeychainLockedException : IllegalStateException("Keychain is locked")
+
+    override fun loadFleetOrNull(): PairedHostsStoreState? =
+        try {
+            loadFleet()
+        } catch (_: KeychainLockedException) {
+            null
+        }
 
     override fun loadFleet(): PairedHostsStoreState = withLocked {
         val v2Raw = readRaw(ACCOUNT_V2)

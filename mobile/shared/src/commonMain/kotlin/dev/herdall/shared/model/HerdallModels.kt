@@ -2,8 +2,11 @@ package dev.herdall.shared.model
 
 import dev.herdall.shared.i18n.HerdallSharedStrings
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.nullable
@@ -41,17 +44,12 @@ enum class AgentKind {
             CUSTOM -> "Harness"
         }
 
-    val shortTag: String
+    /** Everyday name for sentences: "Gemini", not "Gemini CLI". */
+    val plainName: String
         get() = when (this) {
-            ANTIGRAVITY -> "AG"
-            CLAUDE -> "CL"
-            GROK -> "GK"
-            CODEX -> "CX"
-            GEMINI -> "GM"
-            OPENCODE -> "OC"
-            WINDSURF -> "WS"
-            CLINE -> "CN"
-            CUSTOM -> "RN"
+            GEMINI -> "Gemini"
+            CUSTOM -> HerdallSharedStrings.genericAgentName()
+            else -> displayName
         }
 
     val wireName: String
@@ -170,17 +168,6 @@ enum class ProactiveHandoffSignal {
     LOW_RUNWAY,
     CONTEXT_ROT;
 
-    val isCritical: Boolean
-        get() = this == QUOTA_EXHAUSTED || this == FIX_LOOP
-
-    val nudgeLabel: String
-        get() = when (this) {
-            QUOTA_EXHAUSTED -> "Quota limit reached · Baton Pass handoff"
-            FIX_LOOP -> "Fix loop detected · Hand off to fresh agent"
-            TOOL_STALL -> "Tool stalled · Hand off to backup agent"
-            LOW_RUNWAY -> "Low runway · Hand off to backup agent"
-            CONTEXT_ROT -> "Context heavy · Hand off with clean brief"
-        }
 }
 
 @Serializable
@@ -246,8 +233,8 @@ data class PendingGateInfo(
     @SerialName("session_rule_suggestion") val sessionRuleSuggestion: String? = null,
     val questions: List<GateQuestionItem> = emptyList(),
     /**
-     * Latest deadline "More time" can reach. Present only for lease-capable gates (Claude Code
-     * on a daemon that supports `/v1/gate/extend`); absent on older daemons and other agents.
+     * Latest deadline "More time" can reach. Present only for lease-capable gates (Claude Code and
+     * Codex on a daemon that supports `/v1/gate/extend`); absent on older daemons and other agents.
      */
     @SerialName("max_expires_at_ms") val maxExpiresAtMs: Long? = null,
 ) {
@@ -258,39 +245,16 @@ data class PendingGateInfo(
     /** Whole seconds left in the window, never negative. */
     fun remainingSeconds(nowMs: Long): Long = gateRemainingSeconds(expiresAtMs, nowMs)
 
-    /** Visible countdown, e.g. "2:54 left". */
-    fun countdownLabel(nowMs: Long): String = formatGateCountdown(expiresAtMs, nowMs)
+    /** "Answer here for 0:47": how long this device can still answer. */
+    fun answerWindowLabel(nowMs: Long): String {
+        val rem = remainingSeconds(nowMs)
+        return HerdallSharedStrings.answerHereFor("${rem / 60L}:${(rem % 60L).toString().padStart(2, '0')}")
+    }
 
     /** Spoken countdown, e.g. "Expires in 2 minutes 54 seconds". */
     fun countdownAccessibilityLabel(nowMs: Long): String =
         formatGateCountdownAccessibility(expiresAtMs, nowMs)
 
-    val contextualSteerChips: List<String>
-        get() = when (kind) {
-            GatePromptKind.COMMAND -> listOf(
-                "Run read-only first",
-                "Run tests first",
-                "Don't push or reset git",
-                "Explain command first",
-            )
-            GatePromptKind.FILE_EDIT -> listOf(
-                "Keep changes narrow",
-                "Explain plan first",
-                "Don't touch unrelated files",
-                "Add tests alongside",
-            )
-            GatePromptKind.PLAN_APPROVAL -> listOf(
-                "Simplify the plan",
-                "Split into smaller steps",
-                "Avoid breaking API changes",
-                "Focus on core fix only",
-            )
-            GatePromptKind.QUESTION, GatePromptKind.GENERIC -> listOf(
-                "Explain tradeoffs first",
-                "Take safest approach",
-                "Pause and summarize",
-            )
-        }
 }
 
 @Serializable
@@ -369,7 +333,35 @@ data class HostCapabilities(
     @SerialName("remote_handoff_enabled") val remoteHandoffEnabled: Boolean = false,
     @SerialName("remote_idle_reply_enabled") val remoteIdleReplyEnabled: Boolean = false,
     @SerialName("file_preview_mode") val filePreviewMode: String? = null,
-)
+    /** Null for computers from before this was sent. Read it with [announcesTurnsAfterSecs]. */
+    @SerialName("long_turn_notify_secs") val longTurnNotifySecs: Long? = null,
+    /** How this computer names itself in the id of a low-limit alert. */
+    @SerialName("alert_host_tag") val alertHostTag: String? = null,
+) {
+    /** A finished turn is announced from this length on; 0 means never. */
+    val announcesTurnsAfterSecs: Long
+        get() = longTurnNotifySecs?.coerceAtLeast(0L) ?: DEFAULT_LONG_TURN_SECS
+}
+
+private const val DEFAULT_LONG_TURN_SECS = 60L
+
+/**
+ * Whether the phone itself announces that a turn finished while it is connected: a long turn, by the
+ * computer's own setting [announcesTurnsAfterSecs], or a watched one. The same rule as the daemon's
+ * (`is_alertable_state` in src/apns.rs).
+ */
+fun isFinishedTurnWorthAnAlert(
+    before: SessionSnapshot,
+    now: SessionSnapshot,
+    announcesTurnsAfterSecs: Long,
+): Boolean {
+    if (before.status != SessionStatus.RUNNING || now.muted) return false
+    val isDone = now.status == SessionStatus.IDLE || (now.status == SessionStatus.ENDED && now.run != null)
+    // A turn the user stopped has no result.
+    if (!isDone || now.outcomeCollapsedLead == null) return false
+    if (before.watched || now.watched) return true
+    return announcesTurnsAfterSecs > 0L && (now.lastTurnDurationMs ?: 0L) / 1_000L >= announcesTurnsAfterSecs
+}
 
 @Serializable
 data class HealthResponse(
@@ -385,6 +377,8 @@ data class HealthResponse(
     @SerialName("remote_idle_reply_enabled") val remoteIdleReplyEnabled: Boolean = false,
     @SerialName("file_preview_mode") val filePreviewMode: String? = null,
     @SerialName("file_preview_remote_enabled") val filePreviewRemoteEnabled: Boolean = false,
+    @SerialName("long_turn_notify_secs") val longTurnNotifySecs: Long? = null,
+    @SerialName("alert_host_tag") val alertHostTag: String? = null,
 ) {
     fun toHostCapabilities(): HostCapabilities = HostCapabilities(
         gateEnabled = gateEnabled,
@@ -395,6 +389,8 @@ data class HealthResponse(
         remoteHandoffEnabled = remoteHandoffEnabled,
         remoteIdleReplyEnabled = remoteIdleReplyEnabled,
         filePreviewMode = filePreviewMode,
+        longTurnNotifySecs = longTurnNotifySecs,
+        alertHostTag = alertHostTag,
     )
 }
 
@@ -411,10 +407,39 @@ data class SessionReplyResponse(
     val launched: String = "",
 )
 
+/** The image fields are only sent when asked for, so a text request is what it always was. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class FilePreviewRequest(
     val path: String,
     val mode: String = "auto",
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("accept_images") val acceptImages: Boolean = false,
+    /** Where the wanted part of the image starts. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("image_offset") val imageOffset: Long = 0L,
+    /** [FilePreviewImagePart.tag] of the first part; required for every later one. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("image_tag") val imageTag: String? = null,
+) {
+    /** A part of an image is far bigger than a text and needs longer on a slow network. */
+    internal val replyTimeoutMs: Long
+        get() = if (acceptImages && (imageTag != null || isImagePath(path))) 30_000L else 10_000L
+}
+
+private fun isImagePath(path: String): Boolean =
+    path.substringAfterLast('.', "").lowercase() in setOf("png", "jpg", "jpeg", "gif", "webp")
+
+/** One part of an image as it travels. The apps get a whole [PreviewImage]. */
+@Serializable
+data class FilePreviewImagePart(
+    @SerialName("media_type") val mediaType: String = "",
+    @SerialName("total_bytes") val totalBytes: Long = 0L,
+    /** Changes with the file. */
+    val tag: String = "",
+    val offset: Long = 0L,
+    /** Standard Base64 with padding. */
+    val data: String = "",
 )
 
 @Serializable
@@ -431,11 +456,8 @@ data class FilePreviewResponse(
     @SerialName("original_bytes") val originalBytes: Long? = null,
     @SerialName("error_code") val errorCode: String? = null,
     @SerialName("error_message") val errorMessage: String? = null,
-) {
-    /** Non-boxed Swift-friendly helper (-1 when absent). */
-    val originalBytesOrMinusOne: Long
-        get() = originalBytes ?: -1L
-}
+    val image: FilePreviewImagePart? = null,
+)
 
 @Serializable
 data class HandoffCandidate(
@@ -458,7 +480,16 @@ data class HandoffResponse(
     @SerialName("recommended_target") val recommendedTarget: AgentKind? = null,
     @SerialName("brief_markdown") val briefMarkdown: String = "",
     val candidates: List<HandoffCandidate> = emptyList(),
-)
+    /**
+     * The agent [briefMarkdown] names as the one who continues, null when it names nobody. Not on
+     * the wire: the controller fills it in. [recommendedTarget] stays the suggestion of the computer.
+     */
+    @Transient val briefTarget: AgentKind? = null,
+) {
+    /** True when the brief can be given to [agent]. */
+    fun isBriefFor(agent: AgentKind): Boolean =
+        briefMarkdown.isNotBlank() && (briefTarget == null || briefTarget == agent)
+}
 
 @Serializable
 data class WaitingState(
@@ -498,11 +529,14 @@ const val GATE_FALLBACK_VISIBLE_MS: Long = 10L * 60_000L
 /** How long clients show a `quotaAutoResume` line after `atMs` (daemon `QUOTA_AUTO_RESUME_VISIBLE_MS`). */
 const val QUOTA_AUTO_RESUME_VISIBLE_MS: Long = 30L * 60_000L
 
+/** Same list as the daemon's `is_quota_or_rate_limit_error` (`src/usage.rs`). */
+private val QUOTA_ERROR_MARKERS = listOf(
+    "429", "resource_exhausted", "resourceexhausted", "quota", "rate limit", "rate_limit",
+    "usage limit", "usage_limit_exceeded", "spend_limit_exceeded",
+)
+
 /** Host names the daemon or pairing use when the real name is unknown. */
 private val HOST_NAME_PLACEHOLDERS = setOf("herdall host", "this mac")
-
-/** Line shown in the gate area when the session's approvals cannot reach the phone. */
-const val REMOTE_APPROVALS_OFF_LINE: String = "Remote approvals are off for this session."
 
 /**
  * Typed view of `GateFallbackInfo.reason`. Not `@Serializable` on purpose: the wire value stays a
@@ -638,14 +672,6 @@ data class PullRequestInfo(
     /** "Approved", "Changes requested", "Review pending", "Draft", or null for an absent/unknown state. */
     val reviewStateLabel: String?
         get() = reviewStateKind.displayText
-
-    /** Chip text plus the review state when known, e.g. "PR #1234 · Approved". */
-    val fullText: String?
-        get() {
-            val chip = chipText ?: return null
-            val state = reviewStateLabel ?: return chip
-            return "$chip · $state"
-        }
 
     /**
      * The url only when it is safe to hand to the system browser: `https://` with a host, no
@@ -799,10 +825,6 @@ fun deferActionLabel(hostPlatform: String? = null): String =
 fun deferActionAccessibilityLabel(hostName: String?): String =
     HerdallSharedStrings.deferActionAccessibilityLabel(hostDisplayName(hostName))
 
-/** Text shown in place of the gate buttons once the countdown hits 0 with the gate still open. */
-fun gateWaitingForHostLabel(hostName: String?): String =
-    HerdallSharedStrings.gateWaitingForHost(hostDisplayName(hostName))
-
 /** One-line pre-expiry explanation shown inside the approval card before the countdown reaches 0. */
 fun gateTimeoutHint(hostName: String?): String {
     val resolved = hostDisplayName(hostName)
@@ -820,22 +842,6 @@ enum class SubagentStatus {
     @SerialName("waiting") WAITING,
     @SerialName("done") DONE,
     @SerialName("error") ERROR,
-}
-
-fun formatSubagentDuration(startMs: Long, endMs: Long): String {
-    if (startMs <= 0L) return ""
-    val totalSec = ((endMs - startMs) / 1000L).coerceAtLeast(0L)
-    if (totalSec < 60L) {
-        return "${totalSec}s"
-    }
-    val totalMin = totalSec / 60L
-    val remSec = totalSec % 60L
-    if (totalMin < 60L) {
-        return if (remSec == 0L) "${totalMin}m" else "${totalMin}m ${remSec}s"
-    }
-    val hours = totalMin / 60L
-    val remMin = totalMin % 60L
-    return if (remMin == 0L) "${hours}h" else "${hours}h ${remMin}m"
 }
 
 @Serializable
@@ -859,15 +865,6 @@ data class ActiveSubagent(
     val updatedAtMsOrZero: Long
         get() = updatedAtMs ?: 0L
 
-    fun stableId(index: Int): String {
-        val trimmed = id?.trim().orEmpty()
-        return trimmed.ifEmpty { "idx-$index-$startedAtMs" }
-    }
-
-    fun formattedDuration(nowMs: Long): String {
-        val endMs = if (isActive) nowMs else (updatedAtMs ?: startedAtMs)
-        return formatSubagentDuration(startedAtMs, endMs)
-    }
 }
 
 @Serializable
@@ -914,33 +911,12 @@ enum class ActivityPhase {
         }
 }
 
-enum class StageStep(val label: String) {
-    READ("Read"),
-    EDIT("Edit"),
-    BUILD("Build"),
-    DONE("Done"),
-}
-
 @Serializable
 data class InstrumentFact(
     val label: String,
     val value: String,
     /** Spoken form when [value] does not read well aloud (e.g. "+156 −23"); null to read the value. */
     @SerialName("accessibility_label") val accessibilityLabel: String? = null,
-)
-
-@Serializable
-data class InstrumentStage(
-    val label: String,
-    val state: String,
-)
-
-@Serializable
-data class InstrumentTrailItem(
-    val tag: String,
-    val title: String,
-    val detail: String? = null,
-    val isAlert: Boolean = false,
 )
 
 @Serializable
@@ -1037,34 +1013,6 @@ data class RunMetadata(
             return null
         }
 
-    val derivedBadge: String?
-        get() {
-            badge?.trim()?.takeIf { it.isNotEmpty() }?.let { return it.uppercase().take(3) }
-            val h = harness?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-            val words = h.split(' ', '-', '_').filter { it.isNotBlank() }
-            return if (words.size >= 2) {
-                "${words[0].first()}${words[1].first()}".uppercase()
-            } else {
-                h.take(2).uppercase()
-            }
-        }
-}
-
-fun formatLongElapsed(elapsedMs: Long): String {
-    val sec = (elapsedMs / 1000L).coerceAtLeast(0L)
-    if (sec < 3600L) {
-        val m = sec / 60L
-        val s = sec % 60L
-        return "${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}"
-    }
-    val totalHours = sec / 3600L
-    if (totalHours < 24L) {
-        val remMin = (sec % 3600L) / 60L
-        return "${totalHours}h ${remMin}m"
-    }
-    val days = totalHours / 24L
-    val remHours = totalHours % 24L
-    return "${days}d ${remHours}h"
 }
 
 @Serializable
@@ -1074,16 +1022,10 @@ data class SessionUsage(
     @SerialName("context_used_pct") val contextUsedPct: Int? = null,
     @SerialName("cost_usd_micros") val costUsdMicros: Long? = null,
 ) {
-    val hasDisplayableData: Boolean
-        get() = contextUsedPct != null || (contextTokens ?: 0L) > 0L || (costUsdMicros ?: 0L) > 0L
 
     /** Non-boxed Swift-friendly helper (-1 when absent). */
     val contextUsedPctOrMinusOne: Int
         get() = contextUsedPct?.coerceIn(0, 100) ?: -1
-
-    /** Non-boxed Swift-friendly progress fraction (0f..1f). */
-    val contextFraction: Float
-        get() = (contextUsedPct?.coerceIn(0, 100) ?: 0) / 100f
 
     val formattedTokensSummary: String?
         get() {
@@ -1099,19 +1041,6 @@ data class SessionUsage(
     val formattedCost: String?
         get() = costUsdMicros?.let { formatUsdMicros(it) }
 
-    val compactHeaderBadge: String?
-        get() = when {
-            contextUsedPct != null -> "CTX ${contextUsedPct.coerceIn(0, 100)}%"
-            (contextTokens ?: 0L) > 0L -> "${formatCompactTokens(contextTokens!!)} tok"
-            else -> null
-        }
-
-    val accessibilityDescription: String
-        get() = buildList {
-            contextUsedPct?.let { add("Context ${it.coerceIn(0, 100)} percent used") }
-            formattedTokensSummary?.let { add(it) }
-            formattedCost?.let { add("cost $it") }
-        }.joinToString(", ")
 }
 
 /** Wire label of the agent's spend-limit window (Claude `rate_limits.spend_limit`). */
@@ -1144,15 +1073,6 @@ data class QuotaWindow(
             }
         }
 
-    /** Spoken window name: "5 hour window", "7 day window", "monthly spend", or "<label> window". */
-    val accessibilityWindowName: String
-        get() = when {
-            label.equals("5h", ignoreCase = true) -> "5 hour window"
-            label.equals("7d", ignoreCase = true) -> "7 day window"
-            isSpend -> displayLabel.lowercase()
-            else -> "$label window"
-        }
-
     /** Runway order: 5h, then 7d, then any other window, then spend. */
     internal val displayRank: Int
         get() = when {
@@ -1171,10 +1091,6 @@ data class QuotaWindow(
         return nowMs - updatedAtMs <= ttlMs
     }
 
-    fun formattedResetCountdown(nowMs: Long): String? {
-        val reset = resetsAtMs ?: return null
-        return formatResetCountdown(reset, nowMs)
-    }
 }
 
 @Serializable
@@ -1183,8 +1099,6 @@ data class AgentQuota(
     val windows: List<QuotaWindow> = emptyList(),
     @SerialName("updated_at_ms") val updatedAtMs: Long = 0L,
 ) {
-    val agentRawName: String
-        get() = agent.name.lowercase()
 
     fun visibleWindows(nowMs: Long): List<QuotaWindow> {
         if (nowMs - updatedAtMs > 24L * 3600L * 1000L) return emptyList()
@@ -1192,12 +1106,6 @@ data class AgentQuota(
     }
 
     fun isStale(nowMs: Long): Boolean = nowMs - updatedAtMs > STALE_THRESHOLD_MS
-
-    fun staleAgeLabel(nowMs: Long): String? {
-        if (!isStale(nowMs)) return null
-        val mins = ((nowMs - updatedAtMs) / 60_000L).coerceAtLeast(1L)
-        return if (mins < 60L) "${mins}m ago" else "${mins / 60L}h ago"
-    }
 
     fun bindingWindow(nowMs: Long): QuotaWindow? {
         val active = visibleWindows(nowMs)
@@ -1208,18 +1116,13 @@ data class AgentQuota(
         )
     }
 
-    fun accessibilityDescription(nowMs: Long): String {
-        val parts = visibleWindows(nowMs).map { w ->
-            val windowName = w.accessibilityWindowName
-            val cd = w.formattedResetCountdown(nowMs)
-            if (cd != null) {
-                "${w.remainingPct} percent remaining in $windowName, resets in $cd"
-            } else {
-                "${w.remainingPct} percent remaining in $windowName"
-            }
-        }
-        return "${agent.displayName} quota: ${parts.joinToString("; ")}"
-    }
+    /**
+     * What is left on this account, or null when no window is current.
+     *
+     * The headline is the shortest running window (the 5-hour one), because that is what stops the
+     * next request. A longer window takes over once it is low ([LOW_LIMIT_PERCENT]) and tighter.
+     */
+    fun limitSummary(nowMs: Long): LimitSummary? = InboxPresenter.limitSummary(this, nowMs)
 
     companion object {
         const val STALE_THRESHOLD_MS: Long = 15L * 60_000L
@@ -1247,19 +1150,6 @@ data class DailyFlightLog(
     val weekTotalMissions: Int
         get() = last7Days.sumOf { it.missions }
 
-    val heroHeadline: String
-        get() = when {
-            todayActiveMs >= 60_000L -> formatFlightDuration(todayActiveMs)
-            todayMissions > 0 -> if (todayMissions == 1) "1 mission" else "$todayMissions missions"
-            else -> "Quiet today"
-        }
-
-    val statsSubtitle: String?
-        get() = buildList {
-            if (todayEdits > 0) add(if (todayEdits == 1) "1 edit" else "$todayEdits edits")
-            if (todayCommands > 0) add(if (todayCommands == 1) "1 command" else "$todayCommands commands")
-            if (todayRepos > 0) add(if (todayRepos == 1) "1 repo" else "$todayRepos repos")
-        }.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
 
 fun formatFlightDuration(ms: Long): String {
@@ -1300,22 +1190,6 @@ fun formatUsdMicros(micros: Long): String? {
     val dollars = cents / 100L
     val remCents = (cents % 100L).toString().padStart(2, '0')
     return "$$dollars.$remCents"
-}
-
-fun formatResetCountdown(resetsAtMs: Long, nowMs: Long): String? {
-    val deltaSec = (resetsAtMs - nowMs) / 1000L
-    if (deltaSec <= 0L) return null
-    if (deltaSec < 3600L) {
-        return "${(deltaSec / 60L).coerceAtLeast(1L)}m"
-    }
-    val hours = deltaSec / 3600L
-    if (hours < 24L) {
-        val mins = (deltaSec % 3600L) / 60L
-        return if (mins > 0L) "${hours}h ${mins}m" else "${hours}h"
-    }
-    val days = hours / 24L
-    val remHours = hours % 24L
-    return if (remHours > 0L) "${days}d ${remHours}h" else "${days}d"
 }
 
 @Serializable
@@ -1437,12 +1311,6 @@ data class SessionSnapshot(
     val visiblePullRequest: PullRequestInfo?
         get() = pullRequest?.takeIf { it.number > 0L }
 
-    /** Grouping key (spec 4.3): `repo_root` ?: `project_root` ?: `project_name`. */
-    val repoGroupKey: String
-        get() = repoRoot?.trim()?.trimEnd('/', '\\')?.takeIf { it.isNotEmpty() }
-            ?: projectRoot?.trim()?.trimEnd('/', '\\')?.takeIf { it.isNotEmpty() }
-            ?: projectName
-
     /** Group title: last path component of `repo_root`, else `project_name`. */
     val repoGroupTitle: String
         get() = lastPathComponent(repoRoot) ?: projectName
@@ -1461,6 +1329,76 @@ data class SessionSnapshot(
             }
         }
 
+    /** Agent name for sentences: the run's harness, "Cursor", or [AgentKind.plainName]. */
+    val plainAgentName: String
+        get() = run?.harness?.trim()?.takeIf { it.isNotEmpty() }
+            ?: if (agent == AgentKind.GROK && surface != AgentSurface.CLI) "Cursor" else agent.plainName
+
+    // region Inbox (see InboxModels.kt)
+
+    /** Which inbox section the session belongs to right now. */
+    fun inboxSection(seenOutcomes: Map<String, Long>): InboxSection =
+        InboxPresenter.section(this, seenOutcomes)
+
+    /** The session as one inbox row. Pass [hostName] only where the row should name the computer. */
+    fun inboxRow(seenOutcomes: Map<String, Long>, nowMs: Long, hostName: String? = null): InboxRow =
+        InboxPresenter.row(this, InboxPresenter.section(this, seenOutcomes), nowMs, hostName)
+
+    /** The one plain line ("Wants to edit src/routes/login.ts", "Finished in 18 min"). */
+    val inboxLine: String
+        get() = InboxPresenter.line(this)
+
+    /** "Step 4 of 5" (or "Round 14 of 20" for a loop), null without real steps. */
+    val stepText: String?
+        get() {
+            if (planSteps.isNotEmpty()) {
+                val active = planSteps.indexOfFirst { it.state.equals("active", ignoreCase = true) }
+                val current = if (active >= 0) active + 1 else (completedStepsCount + 1).coerceAtMost(planSteps.size)
+                return HerdallSharedStrings.stepOf(current, planSteps.size)
+            }
+            val round = run?.iterationCurrent ?: return null
+            val total = run.iterationTotal?.takeIf { it > 0 } ?: return null
+            return HerdallSharedStrings.roundOf(round.coerceIn(0, total), total)
+        }
+
+    /** First header line of the detail screen: "repo · branch". */
+    val repoBranchLine: String
+        get() = listOfNotNull(repoGroupTitle.trim().takeIf { it.isNotEmpty() }, branchLabel).joinToString(" · ")
+
+    /** Second header line: "Claude on studio-mac · waiting 1m". A null [hostName] leaves the host out. */
+    fun detailStatusLine(hostName: String?, nowMs: Long): String =
+        InboxPresenter.detailStatus(this, hostName, nowMs)
+
+    /**
+     * Whether and where the open request can be answered; null unless the session is waiting.
+     * Phones pass the paired computer's name; the computer itself passes null.
+     */
+    fun answerState(capabilities: HostCapabilities, hostName: String?, nowMs: Long): AnswerState? =
+        InboxPresenter.answerState(this, capabilities, hostName, nowMs)
+
+    /** What the text box does right now, or why there is none. */
+    fun messageBox(capabilities: HostCapabilities, hostName: String?, nowMs: Long): MessageBox =
+        InboxPresenter.messageBox(this, capabilities, hostName, nowMs)
+
+    /**
+     * Agents that read notes at a step and at the end of a turn (`hook_supports_whisper` and
+     * `hook_supports_turn_end`). Codex and Cline know one of the two, so there is nothing to choose.
+     */
+    val canChooseNoteTime: Boolean
+        get() = when (agent) {
+            AgentKind.CLAUDE, AgentKind.ANTIGRAVITY, AgentKind.GEMINI, AgentKind.OPENCODE -> true
+            else -> false
+        }
+
+    /** "Claude gets it at the next step." for a note sent with [mode]. */
+    fun noteConfirmation(mode: SteeringMode): String =
+        InboxPresenter.noteConfirmation(this, mode)
+
+    /** "Claude continued." after Allow or an answer, "Denied. Claude continued." after Deny. */
+    fun continuedNotice(denied: Boolean): String = HerdallSharedStrings.continuedNotice(plainAgentName, denied)
+
+    // endregion
+
     val shortModelName: String?
         get() = formatShortModelName(model)
 
@@ -1471,9 +1409,6 @@ data class SessionSnapshot(
         get() = run?.currentNode?.trim()?.takeIf { it.isNotEmpty() }
             ?: gitBranch?.trim()?.takeIf { it.isNotEmpty() }
             ?: surface.displayName.takeIf { it != "Local" }
-
-    val stageSubtitleModel: String?
-        get() = shortModelName
 
     val repoFilesTouchedCount: Int
         get() = filesTouched.count { classifyTouchedPath(it).fileClass == TouchedFileClass.REPO }
@@ -1528,16 +1463,6 @@ data class SessionSnapshot(
             return plain.takeIf { it.isNotEmpty() && it.length <= 320 }
         }
 
-    val outcomeHasRichStructure: Boolean
-        get() {
-            val detail = lastOutcomeDetail?.trim()?.takeIf { it.isNotEmpty() } ?: return false
-            if (detail.contains('\n')) return true
-            if (detail.startsWith("# ") || detail.startsWith("## ") || detail.startsWith("### ")) return true
-            if (detail.startsWith("- ") || detail.startsWith("* ") || detail.startsWith("• ") || detail.startsWith("> ")) return true
-            if (detail.contains("```")) return true
-            return outcomeClosingQuestion != null
-        }
-
     val prioritizedShowcaseFiles: List<String>
         get() {
             if (filesTouched.isEmpty()) return emptyList()
@@ -1567,9 +1492,6 @@ data class SessionSnapshot(
             return if (nonScratch.isNotEmpty()) nonScratch else scratch
         }
 
-    val harnessBadge: String
-        get() = run?.derivedBadge ?: agent.shortTag
-
     val isCustomRun: Boolean
         get() = run != null || agent == AgentKind.CUSTOM
 
@@ -1587,7 +1509,7 @@ data class SessionSnapshot(
             if (status != SessionStatus.ERROR) return false
             if (digest?.headline.equals("Quota / rate limit reached", ignoreCase = true)) return true
             val err = lastError?.lowercase() ?: return false
-            return err.contains("429") || err.contains("rate limit") || err.contains("quota")
+            return QUOTA_ERROR_MARKERS.any { it in err }
         }
 
     val missionReceiptLine: String?
@@ -1650,41 +1572,6 @@ data class SessionSnapshot(
         return null
     }
 
-    fun hasRunwayContent(quotas: List<AgentQuota>, nowMs: Long): Boolean {
-        if (usage?.hasDisplayableData == true) return true
-        if (isQuotaLimitError) return true
-        if (proactiveHandoffSignal(quotas, nowMs) != null) return true
-        if (quotaObserved) {
-            val matched = quotas.firstOrNull { it.agent == agent }
-            if (matched?.bindingWindow(nowMs) != null) return true
-        }
-        return false
-    }
-
-    val dialHeroValue: String?
-        get() {
-            val r = run ?: return null
-            val cur = r.iterationCurrent
-            val tot = r.iterationTotal
-            if (cur != null && tot != null && tot > 0) {
-                return "$cur / $tot"
-            }
-            if (r.progressPct != null) {
-                return "${r.progressPct.coerceIn(0, 100)}%"
-            }
-            return null
-        }
-
-    val totalElapsedAnchorMs: Long
-        get() = startedAtMs.takeIf { it > 0L } ?: timerAnchorMs
-
-    val displayBadge: String
-        get() = when {
-            status == SessionStatus.RUNNING && digest != null -> digest.phase.badge
-            status == SessionStatus.RUNNING && activeTools.isNotEmpty() -> "TOOL"
-            else -> status.badge
-        }
-
     val primaryActivityLine: String
         get() = digest?.headline?.takeIf { it.isNotBlank() } ?: when {
             waiting != null -> listOfNotNull(waiting.toolName, waiting.targetSummary)
@@ -1701,65 +1588,11 @@ data class SessionSnapshot(
             else -> status.badge
         }
 
-    val secondarySummaryLine: String?
-        get() = digest?.goal?.takeIf { it.isNotBlank() }
-            ?: digest?.detail?.takeIf { it.isNotBlank() }
-
     val canDismiss: Boolean
         get() = status == SessionStatus.IDLE ||
             status == SessionStatus.ENDED ||
             status == SessionStatus.STALE ||
             status == SessionStatus.ERROR
-
-    val stageStepIndex: Int
-        get() {
-            val phase = digest?.phase
-            if (phase != null) {
-                return when (phase) {
-                    ActivityPhase.PLANNING, ActivityPhase.EXPLORING -> 0
-                    ActivityPhase.EDITING -> 1
-                    ActivityPhase.BUILDING_TESTING, ActivityPhase.DELEGATING -> 2
-                    ActivityPhase.IDLE, ActivityPhase.ENDED -> 3
-                    ActivityPhase.WAITING_APPROVAL,
-                    ActivityPhase.WAITING_ANSWER,
-                    ActivityPhase.ERROR,
-                    ActivityPhase.STALE -> when {
-                        (digest.stats.commands) > 0 -> 2
-                        (digest.stats.edits) > 0 || filesTouched.isNotEmpty() -> 1
-                        else -> 0
-                    }
-                }
-            }
-            return when (status) {
-                SessionStatus.RUNNING -> if (activeTools.isNotEmpty()) 2 else 0
-                SessionStatus.IDLE, SessionStatus.ENDED -> 3
-                else -> if (filesTouched.isNotEmpty()) 1 else 0
-            }
-        }
-
-    val stageRingProgress: Float
-        get() {
-            if (isCompletedState) return 1.0f
-            val runFrac = run?.effectiveProgressFraction
-            if (runFrac != null) {
-                return when (status) {
-                    SessionStatus.STALE -> runFrac.coerceAtMost(0.35f).coerceAtLeast(0.12f)
-                    else -> runFrac.coerceIn(0.06f, 1.0f)
-                }
-            }
-            return when (status) {
-                SessionStatus.WAITING_INPUT -> 0.78f
-                SessionStatus.ERROR -> 0.38f
-                SessionStatus.IDLE, SessionStatus.ENDED -> 1.0f
-                SessionStatus.STALE -> 0.25f
-                SessionStatus.RUNNING -> when (stageStepIndex) {
-                    0 -> 0.28f
-                    1 -> 0.56f
-                    2 -> 0.82f
-                    else -> 0.94f
-                }
-            }
-        }
 
     val stagePhaseLabel: String
         get() = when (status) {
@@ -1812,42 +1645,6 @@ data class SessionSnapshot(
             }
         }
 
-    val stageSubtitle: String
-        get() = listOfNotNull(
-            stageSubtitleAgent,
-            stageSubtitleBranch,
-            stageSubtitleModel,
-        ).joinToString(" · ")
-
-    val dockLabel: String
-        get() = displayTitle
-
-    fun smartDockLabel(allSessions: List<SessionSnapshot>): String {
-        val base = displayTitle
-        val duplicates = allSessions.filter { it.displayTitle.equals(base, ignoreCase = true) }
-        if (duplicates.size <= 1) return base
-
-        val node = run?.currentNode?.trim()?.takeIf { it.isNotEmpty() }
-        if (node != null) return "$base · $node"
-
-        val branch = gitBranch?.trim()?.takeIf { it.isNotEmpty() }
-        if (branch != null && duplicates.count { it.gitBranch.equals(branch, ignoreCase = true) } == 1) {
-            return "$base · $branch"
-        }
-
-        val topic = digest?.goal
-            ?.split(' ', '/', '-', '_', ':')
-            ?.firstOrNull { word ->
-                val w = word.trim()
-                w.length >= 4 && !w.equals(base, ignoreCase = true) &&
-                    w.lowercase() !in setOf("this", "that", "with", "from", "into", "your", "have", "make", "code")
-            }
-        if (topic != null) return "$base · $topic"
-
-        val idx = duplicates.indexOfFirst { it.sessionKey == sessionKey }
-        return if (idx >= 0) "$base #${idx + 1}" else base
-    }
-
     val timerAnchorMs: Long
         get() = when (status) {
             SessionStatus.WAITING_INPUT ->
@@ -1873,31 +1670,13 @@ data class SessionSnapshot(
     val finishedSubagentsCount: Int
         get() = activeSubagents.size - runningSubagentsCount
 
-    val subagentFlightPill: String?
-        get() {
-            if (activeSubagents.isEmpty()) return null
-            val total = activeSubagents.size
-            val finished = finishedSubagentsCount
-            return if (finished > 0) "$finished/$total SUB" else "$total SUB"
-        }
-
     val completedStepsCount: Int
         get() = planSteps.count {
             it.state.equals("done", ignoreCase = true) || it.state.equals("skipped", ignoreCase = true)
         }
 
-    val activeStepsCount: Int
-        get() = planSteps.count { it.state.equals("active", ignoreCase = true) }
-
     val hasFailedSteps: Boolean
         get() = planSteps.any { it.state.equals("error", ignoreCase = true) }
-
-    val stepProgressFraction: Float?
-        get() = if (planSteps.isEmpty()) {
-            null
-        } else {
-            ((completedStepsCount + 0.5f * activeStepsCount) / planSteps.size.toFloat()).coerceIn(0.06f, 1.0f)
-        }
 
     val activeStepHeadline: String?
         get() {
@@ -1913,131 +1692,6 @@ data class SessionSnapshot(
                 }
             }
             return first
-        }
-
-    val hasChecklistSteps: Boolean
-        get() = planSteps.isNotEmpty() && run?.nodes.orEmpty().isEmpty()
-
-    fun compactPlanSteps(limit: Int): List<RunNode> {
-        if (limit <= 0 || planSteps.isEmpty()) return emptyList()
-        if (planSteps.size <= limit) return planSteps
-
-        fun isError(n: RunNode): Boolean = n.state.equals("error", ignoreCase = true)
-        fun isActive(n: RunNode): Boolean = n.state.equals("active", ignoreCase = true)
-        fun isDone(n: RunNode): Boolean =
-            n.state.equals("done", ignoreCase = true) || n.state.equals("skipped", ignoreCase = true)
-        fun isPending(n: RunNode): Boolean = !isError(n) && !isActive(n) && !isDone(n)
-
-        val selected = linkedSetOf<Int>()
-        fun tryAdd(idx: Int) {
-            if (idx in planSteps.indices && selected.size < limit) {
-                selected.add(idx)
-            }
-        }
-
-        // 1. All error steps
-        for (i in planSteps.indices) {
-            if (isError(planSteps[i])) tryAdd(i)
-        }
-        // 2. All active steps
-        for (i in planSteps.indices) {
-            if (isActive(planSteps[i])) tryAdd(i)
-        }
-        // 3. Immediately preceding done/skipped step
-        val firstFocusIdx = planSteps.indexOfFirst { isActive(it) || isError(it) }
-        val prevDoneIdx = if (firstFocusIdx >= 0) {
-            (firstFocusIdx - 1 downTo 0).firstOrNull { isDone(planSteps[it]) }
-        } else {
-            planSteps.indexOfLast { isDone(it) }.takeIf { it >= 0 }
-        }
-        if (prevDoneIdx != null) tryAdd(prevDoneIdx)
-
-        // 4. Immediately following pending step
-        val lastFocusIdx = planSteps.indexOfLast { isActive(it) || isError(it) }
-            .takeIf { it >= 0 }
-            ?: planSteps.indexOfLast { isDone(it) }
-        val nextPendingIdx = ((lastFocusIdx + 1) until planSteps.size).firstOrNull { isPending(planSteps[it]) }
-            ?: planSteps.indexOfFirst { isPending(it) }.takeIf { it >= 0 }
-        if (nextPendingIdx != null) tryAdd(nextPendingIdx)
-
-        // Fill remaining window slots with upcoming pending steps, then recent done steps, then any remaining
-        if (selected.size < limit) {
-            for (i in (lastFocusIdx + 1) until planSteps.size) {
-                if (isPending(planSteps[i])) tryAdd(i)
-            }
-        }
-        if (selected.size < limit) {
-            val doneSearchStart = if (firstFocusIdx >= 0) firstFocusIdx - 1 else planSteps.lastIndex
-            for (i in doneSearchStart downTo 0) {
-                if (isDone(planSteps[i])) tryAdd(i)
-            }
-        }
-        if (selected.size < limit) {
-            for (i in planSteps.indices) {
-                tryAdd(i)
-            }
-        }
-
-        return selected.sorted().map { planSteps[it] }
-    }
-
-    val instrumentCompactStat: String
-        get() = when {
-            status == SessionStatus.WAITING_INPUT -> "WAIT"
-            status == SessionStatus.ERROR -> "ERR"
-            status == SessionStatus.STALE -> "STALE"
-            isCompletedState -> "DONE"
-            run?.iterationCurrent != null && (run.iterationTotal ?: 0) > 0 ->
-                "${run.iterationCurrent}/${run.iterationTotal}"
-            run?.progressPct != null -> "${run.progressPct.coerceIn(0, 100)}%"
-            status == SessionStatus.RUNNING && runningSubagentsCount > 0 ->
-                if (runningSubagentsCount == 1) "SUB" else "SUB · $runningSubagentsCount"
-            else -> displayBadge
-        }
-
-    val instrumentStages: List<InstrumentStage>
-        get() {
-            val customNodes = run?.nodes.orEmpty()
-            if (customNodes.isNotEmpty()) {
-                return customNodes.take(5).map { node ->
-                    val normalized = when {
-                        isCompletedState -> "done"
-                        node.state.equals("error", ignoreCase = true) -> "error"
-                        node.state.equals("done", ignoreCase = true) -> "done"
-                        node.state.equals("active", ignoreCase = true) ->
-                            if (status == SessionStatus.ERROR) "error" else "active"
-                        else -> "pending"
-                    }
-                    InstrumentStage(label = node.label, state = normalized)
-                }
-            }
-            val r = run
-            if (r?.iterationTotal != null && r.iterationTotal > 0) {
-                val labels = listOf("Init", "Loop", "Check", "Done")
-                val frac = r.effectiveProgressFraction ?: 0f
-                val activeIdx = when {
-                    isCompletedState -> 4
-                    frac >= 0.85f -> 2
-                    frac >= 0.10f -> 1
-                    else -> 0
-                }
-                return labels.mapIndexed { idx, label ->
-                    val st = when {
-                        isCompletedState || idx < activeIdx -> "done"
-                        idx == activeIdx -> if (status == SessionStatus.ERROR) "error" else "active"
-                        else -> "pending"
-                    }
-                    InstrumentStage(label = label, state = st)
-                }
-            }
-            return StageStep.entries.mapIndexed { idx, step ->
-                val st = when {
-                    isCompletedState || idx < stageStepIndex -> "done"
-                    idx == stageStepIndex -> if (status == SessionStatus.ERROR) "error" else "active"
-                    else -> "pending"
-                }
-                InstrumentStage(label = step.label, state = st)
-            }
         }
 
     val instrumentFacts: List<InstrumentFact>
@@ -2144,106 +1798,6 @@ data class SessionSnapshot(
             return out.take(3)
         }
 
-    val instrumentTrail: List<InstrumentTrailItem>
-        get() {
-            val out = mutableListOf<InstrumentTrailItem>()
-            fun addUnique(tag: String, title: String?, detail: String? = null, isAlert: Boolean = false) {
-                val cleanTitle = title?.trim()?.takeIf { it.isNotEmpty() } ?: return
-                val cleanDetail = detail?.trim()?.takeIf { it.isNotEmpty() && !it.equals(cleanTitle, ignoreCase = true) }
-                if (out.none { it.title.equals(cleanTitle, ignoreCase = true) }) {
-                    out += InstrumentTrailItem(tag = tag, title = cleanTitle, detail = cleanDetail, isAlert = isAlert)
-                }
-            }
-
-            val explicitGoal = digest?.goal?.trim()?.takeIf { it.isNotEmpty() }
-            val initialGoalTrimmed = initialGoal?.trim()?.takeIf { it.isNotEmpty() }
-
-            if (isCompletedState) {
-                // On DONE: suppress OUT when InstrumentOutcomeCard renders lastOutcomeDetail above,
-                // and never lead with raw LAST shell commands.
-                if (lastOutcomeDetail.isNullOrBlank() && !lastOutcomePreview.isNullOrBlank()) {
-                    addUnique("OUT", lastOutcomePreview)
-                }
-                if (explicitGoal != null) {
-                    addUnique("GOAL", explicitGoal, digest?.detail)
-                } else if (initialGoalTrimmed != null) {
-                    addUnique("GOAL", initialGoalTrimmed)
-                } else if (!lastPromptPreview.isNullOrBlank()) {
-                    addUnique("TASK", lastPromptPreview)
-                }
-                val showcase = prioritizedShowcaseFiles
-                if (showcase.isNotEmpty()) {
-                    val topFiles = showcase
-                        .take(2)
-                        .joinToString(", ") { classifyTouchedPath(it).fileName }
-                    val extra = if (showcase.size > 2) "+${showcase.size - 2} more" else null
-                    addUnique("FILE", topFiles, extra)
-                }
-                if (out.isEmpty()) {
-                    if (!run?.pulse.isNullOrBlank()) {
-                        addUnique("PULSE", run!!.pulse, run.currentNode)
-                    } else {
-                        addUnique("DONE", missionReceiptLine ?: "Turn finished")
-                    }
-                }
-                return out.take(3)
-            }
-
-            when (status) {
-                SessionStatus.WAITING_INPUT -> {
-                    val msg = waiting?.messagePreview?.takeIf { it.isNotBlank() }
-                        ?: waiting?.toolName?.let { "Approve $it" }
-                        ?: "Waiting for input on Mac"
-                    addUnique("WAIT", msg, waiting?.targetSummary, isAlert = true)
-                }
-                SessionStatus.ERROR -> {
-                    val err = lastError?.takeIf { it.isNotBlank() }
-                        ?: digest?.headline?.takeIf { it.isNotBlank() }
-                        ?: "Blocked by error"
-                    addUnique("ERR", err, lastToolSummary, isAlert = true)
-                }
-                else -> {
-                    if (activeTools.isNotEmpty()) {
-                        val t = activeTools.last()
-                        addUnique("NOW", t.name, t.targetSummary)
-                    } else if (!run?.pulse.isNullOrBlank()) {
-                        addUnique("PULSE", run!!.pulse, run.currentNode)
-                    }
-                }
-            }
-
-            if (!lastToolSummary.isNullOrBlank()) {
-                val dur = lastToolDurationMs?.takeIf { it > 0L }?.let { ms ->
-                    if (ms >= 1000L) "${ms / 1000L}s" else "${ms}ms"
-                }
-                addUnique("LAST", lastToolSummary, dur)
-            }
-
-            val hasOutcomeDetail = !lastOutcomeDetail.isNullOrBlank()
-            if (explicitGoal != null) {
-                addUnique("GOAL", explicitGoal, digest?.detail)
-            } else if (initialGoalTrimmed != null) {
-                addUnique("GOAL", initialGoalTrimmed)
-            } else if (!hasOutcomeDetail && !lastOutcomePreview.isNullOrBlank()) {
-                addUnique("OUT", lastOutcomePreview)
-            } else if (!lastPromptPreview.isNullOrBlank()) {
-                addUnique("TASK", lastPromptPreview)
-            }
-
-            val showcase = prioritizedShowcaseFiles
-            if (showcase.isNotEmpty()) {
-                val topFiles = showcase
-                    .take(2)
-                    .joinToString(", ") { classifyTouchedPath(it).fileName }
-                val extra = if (showcase.size > 2) "+${showcase.size - 2} more" else null
-                addUnique("FILE", topFiles, extra)
-            }
-
-            if (out.isEmpty()) {
-                addUnique("LIVE", "Connected to $stageSubtitleAgent", "Listening for activity")
-            }
-            return out.take(3)
-        }
 }
 
 @Serializable
@@ -2367,6 +1921,8 @@ data class PairedHostConfig(
     val cachedPushGrants: Map<String, String> = emptyMap(),
     val syncedFcmToken: String? = null,
     val lastConnectedAtMs: Long = 0L,
+    /** [HostCapabilities.alertHostTag]; null until the computer sent it. */
+    val alertHostTag: String? = null,
 ) {
     val hostId: String
         get() = roomId?.takeIf { it.isNotBlank() } ?: fingerprintB64Url
@@ -2467,39 +2023,9 @@ enum class TransportKind {
             LOOPBACK -> "Local"
         }
 
-    val plainDisplayLabel: String
-        get() = HerdallSharedStrings.transportDisplayLabel(this)
 }
-
-enum class InboxTier {
-    WAITING_DECISION,
-    ERROR_OR_HANDOFF,
-    UNSEEN_OUTCOME,
-}
-
-data class InboxItem(
-    val session: SessionSnapshot,
-    val tier: InboxTier,
-    val inlineLowRiskEligible: Boolean = false,
-)
 
 const val MAX_SEEN_OUTCOMES: Int = 200
-
-/**
- * True ONLY when an in-app Inbox row may offer inline 1-tap Allow/Deny (strictly in-app;
- * Lock Screen / notifications / Dynamic Island never offer Allow).
- */
-fun isLowRiskInlineEligible(session: SessionSnapshot): Boolean {
-    if (session.status != SessionStatus.WAITING_INPUT || session.muted) return false
-    val gate = session.waiting?.gate ?: return false
-    if (!gate.remoteAllowed) return false
-    if (gate.riskLevel != GateRiskLevel.LOW) return false
-    if (gate.questions.isNotEmpty()) return false
-    if (gate.kind == GatePromptKind.PLAN_APPROVAL) return false
-    if (!gate.diffPreview.isNullOrBlank()) return false
-    val preview = gate.commandPreview.trim()
-    return preview.isNotEmpty() && !preview.contains('\n') && !preview.contains('\r') && preview.length <= 160
-}
 
 /**
  * True when a completed or idle session has a fresh outcome (closing question, preview, or detail)
@@ -2535,28 +2061,6 @@ sealed class ConnectionState {
     data class Reconnecting(val attempt: Int, val lastError: String?) : ConnectionState()
     data object Revoked : ConnectionState()
 }
-
-/**
- * Sessions of one repository (spec 4.3). [projectName] is the visible group title, [groupKey] the
- * grouping identity (`repo_root` ?: `project_root` ?: `project_name`).
- */
-data class ProjectSessionGroup(
-    val projectName: String,
-    val sessions: List<SessionSnapshot>,
-    val groupKey: String = projectName,
-) {
-    /** True when the group spans more than one branch, so each row must show its branch. */
-    val spansMultipleBranches: Boolean
-        get() = sessions.map { it.branchLabel }.distinct().size > 1
-}
-
-/**
- * Repository section headers earn their space only when they group something: two or more
- * repositories, and at least one of them holding two or more runs (for example two worktrees).
- * Otherwise every header would sit over a single run and double the rows, so the board stays flat.
- */
-fun repositorySectionsIfNeeded(groups: List<ProjectSessionGroup>): List<ProjectSessionGroup>? =
-    groups.takeIf { it.size >= 2 && it.any { group -> group.sessions.size >= 2 } }
 
 object PairingUriParser {
     private const val PREFIX = "herdall://pair?"
@@ -2930,32 +2434,6 @@ fun formatShortModelName(raw: String?): String? {
     return cleaned.take(18).trimEnd('-', ' ')
 }
 
-fun formatAgentDisplayName(
-    rawAgent: String,
-    surface: AgentSurface? = null,
-    harnessName: String? = null,
-): String {
-    harnessName?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
-    val norm = rawAgent.trim().lowercase()
-    val kind = AgentKind.entries.firstOrNull { it.wireName == norm }
-    if (kind != null) {
-        if (kind == AgentKind.GROK && surface != AgentSurface.CLI) return "Cursor"
-        return kind.displayName
-    }
-    return when (norm) {
-        "cursor" -> "Cursor"
-        "grok_build", "grok build" -> "Grok Build"
-        "gemini_cli", "gemini cli" -> "Gemini CLI"
-        "opencode", "open_code" -> "OpenCode"
-        "antigravity" -> "Antigravity"
-        "claude" -> "Claude"
-        "codex" -> "Codex"
-        "windsurf" -> "Windsurf"
-        "cline" -> "Cline"
-        else -> rawAgent.trim().ifEmpty { "Agent" }
-    }
-}
-
 fun shortenFilePath(raw: String): String {
     val clean = raw.trim().replace('\\', '/')
     val parts = clean.split('/').filter { it.isNotEmpty() }
@@ -3054,6 +2532,10 @@ private fun stripInlineMarkdownPlain(line: String): String {
     return sb.toString()
 }
 
+/** Every kind of space counts, no-break spaces too: `\s` leaves those out on Android. */
+private fun String.withSingleSpaces(): String =
+    map { if (it.isWhitespace()) ' ' else it }.joinToString("").split(' ').filter { it.isNotEmpty() }.joinToString(" ")
+
 internal fun stripOutcomeMarkdownToPlainText(raw: String): String {
     val s1 = outcomeTruncatedRegex.replace(raw, " … ")
     val parts = mutableListOf<String>()
@@ -3073,7 +2555,7 @@ internal fun stripOutcomeMarkdownToPlainText(raw: String): String {
             line.startsWith("* ") -> "• " + line.removePrefix("* ").trimStart()
             else -> line
         }
-        val cleaned = stripInlineMarkdownPlain(bulleted).split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+        val cleaned = stripInlineMarkdownPlain(bulleted).withSingleSpaces()
         if (cleaned.isNotEmpty()) {
             parts += cleaned
         }
@@ -3081,7 +2563,7 @@ internal fun stripOutcomeMarkdownToPlainText(raw: String): String {
     return if (parts.isNotEmpty()) {
         parts.joinToString(" ")
     } else {
-        s1.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+        s1.withSingleSpaces()
     }
 }
 

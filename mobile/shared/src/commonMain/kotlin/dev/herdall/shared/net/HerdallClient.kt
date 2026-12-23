@@ -13,6 +13,7 @@ import dev.herdall.shared.model.GateExtendResponse
 import dev.herdall.shared.model.HandoffResponse
 import dev.herdall.shared.model.HealthResponse
 import dev.herdall.shared.model.HostCapabilities
+import dev.herdall.shared.model.HostRefusedException
 import dev.herdall.shared.model.PairExchangeRequest
 import dev.herdall.shared.model.PairExchangeResponse
 import dev.herdall.shared.model.PairedHostConfig
@@ -76,7 +77,11 @@ sealed class DirectProbeResult {
 class DeviceRevokedException(message: String = "Device token revoked or unauthorized") :
     Exception(message)
 
-class HerdallHttpException(val statusCode: Int, message: String) : Exception(message)
+/** [code] is the daemon's word for the problem, if it sent one. */
+class HerdallHttpException(val statusCode: Int, message: String, val code: String? = null) : Exception(message)
+
+/** Tells why a decision was refused; the body stays the plain text it always was. */
+private const val ERROR_CODE_HEADER = "X-Herdall-Error-Code"
 
 open class HerdallClient(
     internal val json: Json = Json {
@@ -388,7 +393,10 @@ open class HerdallClient(
                 Result.success(decoded)
             } else {
                 Result.failure(
-                    IllegalStateException(decoded.agentFunctionResponse.error ?: "Action failed")
+                    HostRefusedException(
+                        decoded.agentFunctionResponse.errorCode,
+                        decoded.agentFunctionResponse.error ?: "Action failed",
+                    )
                 )
             }
         } catch (ce: CancellationException) {
@@ -484,6 +492,7 @@ open class HerdallClient(
                     HerdallHttpException(
                         resp.status.value,
                         bodyText.ifBlank { "Approval decision rejected (HTTP ${resp.status.value})" },
+                        resp.headers[ERROR_CODE_HEADER],
                     )
                 )
             }
@@ -528,6 +537,7 @@ open class HerdallClient(
                     HerdallHttpException(
                         resp.status.value,
                         bodyText.ifBlank { "Couldn't add time (HTTP ${resp.status.value})" },
+                        resp.headers[ERROR_CODE_HEADER],
                     )
                 )
             }
@@ -587,7 +597,7 @@ open class HerdallClient(
         }
     }
 
-    suspend fun fetchHandoff(
+    open suspend fun fetchHandoff(
         config: PairedHostConfig,
         host: String,
         sessionKey: String? = null,
@@ -631,7 +641,7 @@ open class HerdallClient(
         }
     }
 
-    suspend fun enqueueSteering(
+    open suspend fun enqueueSteering(
         config: PairedHostConfig,
         host: String,
         sessionKey: String,
@@ -781,15 +791,25 @@ open class HerdallClient(
         sessionKey: String,
         path: String,
         mode: String = "auto",
+    ): Result<FilePreviewResponse> =
+        fetchFilePreviewPart(config, host, sessionKey, FilePreviewRequest(path = path, mode = mode))
+
+    /** One request for a text, or for one part of an image if [request] accepts images. */
+    open suspend fun fetchFilePreviewPart(
+        config: PairedHostConfig,
+        host: String,
+        sessionKey: String,
+        request: FilePreviewRequest,
     ): Result<FilePreviewResponse> {
-        val client = clientFactory(config.fingerprintB64Url, 5_000L, 10_000L)
+        val path = request.path
+        val client = clientFactory(config.fingerprintB64Url, 5_000L, request.replyTimeoutMs)
         return try {
             val encodedKey = sessionKey.encodeURLPathPart()
             val url = "${baseUrl(host, config.tlsPort)}/v1/sessions/$encodedKey/file-preview"
-            val bodyJson = json.encodeToString(FilePreviewRequest(path = path, mode = mode))
+            val bodyJson = json.encodeToString(request)
             val displayName = path.substringAfterLast('/')
             val fileClass = classifyTouchedPath(path).fileClass.wireName
-            withTimeoutOrNull(10_000L) {
+            withTimeoutOrNull(request.replyTimeoutMs) {
                 val resp = client.post(url) {
                     header(HttpHeaders.Authorization, "Bearer ${config.deviceToken}")
                     contentType(ContentType.Application.Json)

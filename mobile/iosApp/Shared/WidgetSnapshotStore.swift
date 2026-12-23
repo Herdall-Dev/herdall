@@ -1,76 +1,48 @@
 import Foundation
 import WidgetKit
 
-/// Compact, Codable Home Screen / StandBy widget snapshot shared between `Herdall` and
-/// `HerdallWidgetExtension` via App Group `group.dev.herdall.ios`.
-/// Strictly pure Foundation + WidgetKit (never links `HerdallShared` into the widget extension).
-struct HerdallWidgetSnapshot: Codable, Equatable, Hashable {
-    let hostName: String
-    let updatedAtMs: Int64
-    let waitingCount: Int
-    let runningCount: Int
-    let errorCount: Int
-    let primaryDeepLinkUri: String
-    let items: [HerdallActivityAttributes.QueueItem]
-
-    static let empty = HerdallWidgetSnapshot(
-        hostName: "Herdall",
-        updatedAtMs: 0,
-        waitingCount: 0,
-        runningCount: 0,
-        errorCount: 0,
-        primaryDeepLinkUri: "herdall://",
-        items: []
-    )
+/// What the home screen widget shows. The app writes it into the App Group; the extension reads it.
+struct HerdallWidgetSnapshot: Codable, Hashable {
+    var updatedAtMs: Int64
+    var counts = GlanceCounts()
+    var items: [GlanceItem] = []
 }
 
 enum HerdallWidgetStore {
-    static let appGroupId = "group.dev.herdall.ios"
     static let widgetKind = "HerdallMissionHomeWidget"
-    private static let storageKey = "herdall.widget.snapshot.v1"
-    private static var lastSavedKey: DedupeKey?
+    private static let appGroupId = "group.dev.herdall.ios"
+    private static let storageKey = "herdall.widget.snapshot.v2"
+    private static let oldStorageKey = "herdall.widget.snapshot.v1"
 
-    private struct DedupeKey: Equatable {
-        let hostName: String
-        let waitingCount: Int
-        let runningCount: Int
-        let errorCount: Int
-        let primaryDeepLinkUri: String
-        let items: [HerdallActivityAttributes.QueueItem]
-    }
+    /// The same content is written again only to keep it fresh, and rarely: reloads are rationed.
+    private static let refreshAfterMs: Int64 = 10 * 60 * 1000
+    private static var lastSaved: HerdallWidgetSnapshot?
 
     static func save(_ snapshot: HerdallWidgetSnapshot) {
-        let key = DedupeKey(
-            hostName: snapshot.hostName,
-            waitingCount: snapshot.waitingCount,
-            runningCount: snapshot.runningCount,
-            errorCount: snapshot.errorCount,
-            primaryDeepLinkUri: snapshot.primaryDeepLinkUri,
-            items: snapshot.items
-        )
-        if key == lastSavedKey { return }
-        lastSavedKey = key
-
+        if let last = lastSaved, last.counts == snapshot.counts, last.items == snapshot.items,
+           snapshot.updatedAtMs - last.updatedAtMs < refreshAfterMs
+        {
+            return
+        }
         guard let defaults = UserDefaults(suiteName: appGroupId),
               let data = try? JSONEncoder().encode(snapshot)
         else { return }
+        lastSaved = snapshot
         defaults.set(data, forKey: storageKey)
+        defaults.removeObject(forKey: oldStorageKey)
         WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
     }
 
     static func clear() {
-        lastSavedKey = nil
-        if let defaults = UserDefaults(suiteName: appGroupId) {
-            defaults.removeObject(forKey: storageKey)
-        }
+        lastSaved = nil
+        let defaults = UserDefaults(suiteName: appGroupId)
+        defaults?.removeObject(forKey: storageKey)
+        defaults?.removeObject(forKey: oldStorageKey)
         WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
     }
 
     static func load() -> HerdallWidgetSnapshot? {
-        guard let defaults = UserDefaults(suiteName: appGroupId),
-              let data = defaults.data(forKey: storageKey),
-              let decoded = try? JSONDecoder().decode(HerdallWidgetSnapshot.self, from: data)
-        else { return nil }
-        return decoded
+        guard let data = UserDefaults(suiteName: appGroupId)?.data(forKey: storageKey) else { return nil }
+        return try? JSONDecoder().decode(HerdallWidgetSnapshot.self, from: data)
     }
 }

@@ -8,15 +8,22 @@ import dev.herdall.shared.a2ui.SessionDetailUiState
 import dev.herdall.shared.crypto.PlatformCrypto
 import dev.herdall.shared.demo.DemoMissionData
 import dev.herdall.shared.i18n.HerdallSharedStrings
-import dev.herdall.shared.model.ActivityPhase
 import dev.herdall.shared.model.AgentKind
 import dev.herdall.shared.model.CatchUpDigest
 import dev.herdall.shared.model.ConnectionState
+import dev.herdall.shared.model.FilePreviewRequest
 import dev.herdall.shared.model.FilePreviewResponse
+import dev.herdall.shared.model.FilePreviewResult
 import dev.herdall.shared.model.GateDecision
 import dev.herdall.shared.model.HandoffCandidate
 import dev.herdall.shared.model.HandoffResponse
+import dev.herdall.shared.model.HostAction
 import dev.herdall.shared.model.HostCapabilities
+import dev.herdall.shared.model.HostNoReplyException
+import dev.herdall.shared.model.HostProblem
+import dev.herdall.shared.model.HostUnreachableException
+import dev.herdall.shared.model.hostProblemText
+import dev.herdall.shared.model.loadPreview
 import dev.herdall.shared.model.PairedHostConfig
 import dev.herdall.shared.model.PairedHostsStoreState
 import dev.herdall.shared.model.PairingUriParser
@@ -123,7 +130,9 @@ class HerdallController(
     val missionState: StateFlow<MissionControlUiState> = store.missionState
     val detailState: StateFlow<SessionDetailUiState?> = store.detailState
 
-    private val initialFleet = storage.loadFleet()
+    /** True while the saved computers cannot be read yet, which is not the same as having none. */
+    private var fleetLocked = false
+    private val initialFleet = storage.loadFleetOrNull() ?: PairedHostsStoreState().also { fleetLocked = true }
     private val _pairedHosts = MutableStateFlow(initialFleet.hosts)
     val pairedHosts: StateFlow<List<PairedHostConfig>> = _pairedHosts.asStateFlow()
 
@@ -139,8 +148,8 @@ class HerdallController(
     val fcmTokenSynced: StateFlow<Boolean> = _fcmTokenSynced.asStateFlow()
 
     private val _connectionState = MutableStateFlow<ConnectionState>(
-        if (_pairedHost.value == null) ConnectionState.Unpaired
-        else ConnectionState.Connecting(_pairedHost.value!!.hosts.firstOrNull().orEmpty())
+        if (_pairedHost.value == null && !fleetLocked) ConnectionState.Unpaired
+        else ConnectionState.Connecting(_pairedHost.value?.hosts?.firstOrNull().orEmpty())
     )
     val connectionState: StateFlow<ConnectionState> = _connectionState.asStateFlow()
 
@@ -156,6 +165,13 @@ class HerdallController(
     val gateBusyIds: StateFlow<Set<String>> = _gateBusyIds.asStateFlow()
 
     /**
+     * Requests whose answer the computer accepted; set before the id leaves [gateBusyIds]. Only this
+     * proves that an answer arrived: a missing [actionError] or a request that went away does not.
+     */
+    private val _deliveredGateIds = MutableStateFlow<Set<String>>(emptySet())
+    val deliveredGateIds: StateFlow<Set<String>> = _deliveredGateIds.asStateFlow()
+
+    /**
      * Gates with a "More time" request in flight. Separate from [gateBusyIds] so an extend never
      * swallows an Allow/Deny tap (decideGate drops taps for ids in [gateBusyIds]).
      */
@@ -168,8 +184,13 @@ class HerdallController(
     private val _steeringBusy = MutableStateFlow(false)
     val steeringBusy: StateFlow<Boolean> = _steeringBusy.asStateFlow()
 
+    /** Whether the last note or reply arrived. Final once [steeringBusy] is false again. */
+    private val _messageDelivered = MutableStateFlow(false)
+    val messageDelivered: StateFlow<Boolean> = _messageDelivered.asStateFlow()
+
     private val _inboxBusy = MutableStateFlow(false)
     val inboxBusy: StateFlow<Boolean> = _inboxBusy.asStateFlow()
+    private val inboxUploadMutex = Mutex()
 
     private val _ruleRevokeBusyKeys = MutableStateFlow<Set<String>>(emptySet())
     val ruleRevokeBusyKeys: StateFlow<Set<String>> = _ruleRevokeBusyKeys.asStateFlow()
@@ -184,6 +205,10 @@ class HerdallController(
     private var pendingCatchUpSinceMs: Long? = null
     private var relayTransferCounter: Long = 0L
 
+    /** Counts brief requests: only the latest one may change what is shown. */
+    private var handoffRequest = 0
+
+    /** The brief for [HandoffResponse.briefTarget], which can still be the agent picked before. */
     private val _handoffState = MutableStateFlow<HandoffResponse?>(null)
     val handoffState: StateFlow<HandoffResponse?> = _handoffState.asStateFlow()
 
@@ -233,8 +258,7 @@ class HerdallController(
         if (!_isDemoMode.value) return@withLock
         _isDemoMode.value = false
         _hostCapabilities.value = HostCapabilities()
-        _handoffState.value = null
-        _handoffError.value = null
+        clearHandoff()
         store.reset()
         val cfg = _pairedHost.value
         if (cfg == null) {
@@ -247,9 +271,10 @@ class HerdallController(
     fun start() = lock.withLock {
         if (_isDemoMode.value) return@withLock
         if (_connectionState.value is ConnectionState.Revoked) return@withLock
+        readLockedFleetLocked()
         val cfg = _pairedHost.value
         if (cfg == null) {
-            _connectionState.value = ConnectionState.Unpaired
+            if (!fleetLocked) _connectionState.value = ConnectionState.Unpaired
             return@withLock
         }
         if (streamJob?.isActive == true) return@withLock
@@ -304,7 +329,29 @@ class HerdallController(
         return updated
     }
 
+    /** Keeps how the computer names itself in limit alerts, so a tap finds it also while it is away. */
+    private fun rememberAlertTag(hostId: String, caps: HostCapabilities) = lock.withLock {
+        val host = _pairedHosts.value.firstOrNull { it.hostId == hostId } ?: return@withLock
+        val updated = host.withAlertTag(caps)
+        if (updated != host) upsertHostInFleetLocked(updated)
+    }
+
+    private fun PairedHostConfig.withAlertTag(caps: HostCapabilities): PairedHostConfig =
+        caps.alertHostTag?.takeIf { it.isNotBlank() }?.let { copy(alertHostTag = it) } ?: this
+
+    /** Reads the computers that were still locked away when the app started. */
+    private fun readLockedFleetLocked() {
+        if (!fleetLocked) return
+        val fleet = storage.loadFleetOrNull() ?: return
+        fleetLocked = false
+        _pairedHosts.value = fleet.hosts
+        _activeHostId.value = fleet.activeHost?.hostId
+        _pairedHost.value = fleet.activeHost
+        recomputeFcmSyncedLocked()
+    }
+
     private fun resolveHostLocked(hostIdOrRoomId: String?): PairedHostConfig? {
+        readLockedFleetLocked()
         val query = hostIdOrRoomId?.trim()?.takeIf { it.isNotEmpty() } ?: return _pairedHost.value
         return _pairedHosts.value.firstOrNull { it.hostId == query || it.roomId == query }
             ?: _pairedHost.value
@@ -316,9 +363,10 @@ class HerdallController(
             if (_isDemoMode.value || _connectionState.value is ConnectionState.Revoked) {
                 return@withLock null
             }
+            readLockedFleetLocked()
             val c = _pairedHost.value
             if (c == null) {
-                _connectionState.value = ConnectionState.Unpaired
+                if (!fleetLocked) _connectionState.value = ConnectionState.Unpaired
                 return@withLock null
             }
             val restart = wasBackgrounded || streamJob?.isActive != true
@@ -350,6 +398,16 @@ class HerdallController(
         lock.withLock { lastRetryableAction = retryAction }
         _canRetryActionError.value = retryAction != null
         _actionError.value = message
+    }
+
+    /** An answer, note, reply or picture did not arrive. Always leaves an error, also when this phone was removed. */
+    private fun reportUndelivered(err: Throwable, message: String, retryAction: (() -> Unit)? = null) {
+        if (err is DeviceRevokedException) {
+            handleRevoked()
+            setActionError(hostProblemText(err, HostAction.OTHER))
+        } else {
+            setActionError(message, retryAction)
+        }
     }
 
     fun retryLastAction() {
@@ -434,7 +492,7 @@ class HerdallController(
                             if (latestBase.deviceId != candidateCfg.deviceId) return@withLock
                             lanProbeBackoff.remove(cleanedIp)
                             _hostCapabilities.value = probe.capabilities
-                            val latest = latestBase.withPrioritizedHost(cleanedIp)
+                            val latest = latestBase.withPrioritizedHost(cleanedIp).withAlertTag(probe.capabilities)
                             upsertHostInFleetLocked(latest, makeActive = true)
                             activeHost = cleanedIp
                             restartStreamLocked(latest)
@@ -500,8 +558,8 @@ class HerdallController(
                 lastEventId = null
                 lanProbeBackoff.clear()
                 _hostCapabilities.value = HostCapabilities()
-                _handoffState.value = null
-                _handoffError.value = null
+                clearHandoff()
+                clearError()
                 recomputeFcmSyncedLocked()
                 store.reset()
                 restartStreamLocked(enrichedExchanged)
@@ -546,8 +604,8 @@ class HerdallController(
             watchedDetailSession = null
             lanProbeBackoff.clear()
             _hostCapabilities.value = HostCapabilities()
-            _handoffState.value = null
-            _handoffError.value = null
+            clearHandoff()
+            clearError()
             recomputeFcmSyncedLocked()
             store.setWatchedDetailSession(null)
             store.reset()
@@ -571,6 +629,21 @@ class HerdallController(
         return true
     }
 
+    /**
+     * The paired computer a low-limit alert came from. The alert only names it in its identifier,
+     * `herdall.quota.<computer>.<limit>[.<period>]` (`build_quota_alert` in src/apns.rs). The computer
+     * tells the phone its tag; for one that has not yet, it is the start of the SHA-256 of its room or name.
+     */
+    fun hostIdForLimitAlert(alertId: String): String? {
+        val wanted = alertId.removePrefix("herdall.quota.").substringBefore('.')
+        if (wanted.isBlank()) return null
+        _pairedHosts.value.firstOrNull { it.alertHostTag == wanted }?.let { return it.hostId }
+        val sha = crypto ?: return null
+        fun matches(name: String?) = !name.isNullOrBlank() && wanted == sha.sha256(name.encodeToByteArray())
+            .take(8).joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
+        return _pairedHosts.value.firstOrNull { matches(it.roomId) || matches(it.hostName) }?.hostId
+    }
+
     fun unpairHost(hostId: String) = lock.withLock {
         val cleanId = hostId.trim()
         if (cleanId.isEmpty()) return@withLock
@@ -592,8 +665,7 @@ class HerdallController(
         watchedDetailSession = null
         lanProbeBackoff.clear()
         _hostCapabilities.value = HostCapabilities()
-        _handoffState.value = null
-        _handoffError.value = null
+        clearHandoff()
         store.setWatchedDetailSession(null)
         store.reset()
         val nextActive = persistFleetLocked(remaining, remaining.firstOrNull()?.hostId)
@@ -635,6 +707,9 @@ class HerdallController(
 
     fun openSessionDetail(sessionKey: String) {
         if (_isDemoMode.value) {
+            mutateDemoSessions { map ->
+                map[sessionKey]?.let { map[sessionKey] = DemoMissionData.withFreshGate(it, DemoMissionData.nowMs()) }
+            }
             val sess = missionState.value.sessions[sessionKey]
             store.setDirectDetailState(sess?.let { DemoMissionData.buildDetailState(it) })
             return
@@ -856,7 +931,7 @@ class HerdallController(
         if (cfg.hasRelay && relayClient != null) {
             return executeOneShotOverRelay(cfg, BACKGROUND_RELAY_BUDGET_MS, relayCall)
         }
-        return Result.failure(IllegalStateException("Host unreachable"))
+        return Result.failure(HostUnreachableException("Host unreachable"))
     }
 
     private suspend fun <T> executeOneShotOverRelay(
@@ -864,8 +939,8 @@ class HerdallController(
         timeoutMs: Long,
         op: suspend (RelaySessionHandle) -> Result<T>,
     ): Result<T> {
-        val rc = relayClient ?: return Result.failure(IllegalStateException("Relay unavailable"))
-        if (!cfg.hasRelay) return Result.failure(IllegalStateException("Relay not configured"))
+        val rc = relayClient ?: return Result.failure(HostUnreachableException("Relay unavailable"))
+        if (!cfg.hasRelay) return Result.failure(HostUnreachableException("Relay not configured"))
         val outcome = CompletableDeferred<Result<T>>()
         val job = scope.launch {
             val streamScope = this
@@ -875,7 +950,7 @@ class HerdallController(
                     includeEnded = false,
                     getDetailSession = { null },
                     onHostOffline = {
-                        outcome.complete(Result.failure(IllegalStateException("Host is offline")))
+                        outcome.complete(Result.failure(HostUnreachableException("Host is offline")))
                     },
                     onSessionReady = { handle ->
                         // Launch on streamScope so the incoming loop keeps reading the RPC ack frame!
@@ -892,7 +967,7 @@ class HerdallController(
                     },
                     onA2uiRawJson = {},
                 )
-                outcome.complete(Result.failure(IllegalStateException("Relay stream ended before ack")))
+                outcome.complete(Result.failure(HostNoReplyException("Relay stream ended before ack")))
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: DeviceRevokedException) {
@@ -906,7 +981,7 @@ class HerdallController(
         }
         return try {
             withTimeoutOrNull(timeoutMs) { outcome.await() }
-                ?: Result.failure(IllegalStateException("Relay background action timed out"))
+                ?: Result.failure(HostNoReplyException("Relay background action timed out"))
         } finally {
             job.cancel()
         }
@@ -930,25 +1005,31 @@ class HerdallController(
         dispatchSafeAction(if (watched) "watch_turn" else "unwatch_turn", sessionKey)
     }
 
-    fun enqueueSteering(sessionKey: String, mode: SteeringMode, text: String) {
+    /** False when nothing was sent because another message, pause or cancel is still on its way. */
+    fun enqueueSteering(sessionKey: String, mode: SteeringMode, text: String): Boolean {
         val clean = text.trim()
-        if (clean.isEmpty()) return
+        if (clean.isEmpty()) return false
         if (_isDemoMode.value) {
+            _messageDelivered.value = true
             mutateDemoSessions { map ->
                 map[sessionKey]?.let {
                     map[sessionKey] = it.copy(pendingSteeringCount = (it.pendingSteeringCount + 1).coerceAtMost(3))
                 }
             }
-            return
+            continueDemoSession(sessionKey) { sess, now ->
+                if (sess.pendingSteeringCount == 0) sess
+                else sess.copy(
+                    pendingSteeringCount = sess.pendingSteeringCount - 1,
+                    lastSteeringDeliveredAtMs = now,
+                )
+            }
+            return true
         }
-        val (cfg, transport) = lock.withLock {
-            if (_steeringBusy.value) return@withLock null
-            _steeringBusy.value = true
-            _pairedHost.value to activeTransport
-        } ?: return
+        val (cfg, transport) = startMessage() ?: return false
         if (cfg == null) {
+            setActionError(HerdallSharedStrings.errNotConnected())
             _steeringBusy.value = false
-            return
+            return true
         }
         clearError()
         scope.launch {
@@ -959,19 +1040,26 @@ class HerdallController(
                     null -> {
                         val h = lock.withLock { activeHost ?: cfg.hosts.firstOrNull() }
                         if (h != null) client.enqueueSteering(cfg, h, sessionKey, mode, clean).exceptionOrNull()
-                        else IllegalStateException(HerdallSharedStrings.errNotConnected())
+                        else HostUnreachableException()
                     }
                 }
-                if (err != null) {
-                    if (err is DeviceRevokedException) handleRevoked()
-                    else setActionError(err.message ?: HerdallSharedStrings.errQueueNote()) {
-                        enqueueSteering(sessionKey, mode, clean)
-                    }
-                }
+                // No retry: the apps put the text back into the box, and a second way to send it
+                // would deliver it twice.
+                if (err == null) _messageDelivered.value = true
+                else reportUndelivered(err, hostProblemText(err, HostAction.NOTE))
             } finally {
                 _steeringBusy.value = false
             }
         }
+        return true
+    }
+
+    /** Takes the one slot for messages; null when it is in use. [messageDelivered] is about this one now. */
+    private fun startMessage(): Pair<PairedHostConfig?, ActiveTransport?>? = lock.withLock {
+        if (_steeringBusy.value) return@withLock null
+        _messageDelivered.value = false
+        _steeringBusy.value = true
+        _pairedHost.value to activeTransport
     }
 
     fun cancelSteering(sessionKey: String) {
@@ -999,12 +1087,12 @@ class HerdallController(
                     null -> {
                         val h = lock.withLock { activeHost ?: cfg.hosts.firstOrNull() }
                         if (h != null) client.cancelSteering(cfg, h, sessionKey, null).exceptionOrNull()
-                        else IllegalStateException(HerdallSharedStrings.errNotConnected())
+                        else HostUnreachableException()
                     }
                 }
                 if (err != null) {
                     if (err is DeviceRevokedException) handleRevoked()
-                    else setActionError(err.message ?: HerdallSharedStrings.errClearNotes()) {
+                    else setActionError(hostProblemText(err, HostAction.CLEAR_NOTES)) {
                         cancelSteering(sessionKey)
                     }
                 }
@@ -1043,12 +1131,12 @@ class HerdallController(
                     null -> {
                         val h = lock.withLock { activeHost ?: cfg.hosts.firstOrNull() }
                         if (h != null) client.requestSafeBrake(cfg, h, sessionKey, reason).exceptionOrNull()
-                        else IllegalStateException(HerdallSharedStrings.errNotConnected())
+                        else HostUnreachableException()
                     }
                 }
                 if (err != null) {
                     if (err is DeviceRevokedException) handleRevoked()
-                    else setActionError(err.message ?: HerdallSharedStrings.errPauseTurn()) {
+                    else setActionError(hostProblemText(err, HostAction.PAUSE)) {
                         requestSafeBrake(sessionKey, reason)
                     }
                 }
@@ -1139,74 +1227,78 @@ class HerdallController(
             _inboxNotice.value = HerdallSharedStrings.noticeScreenshotSent(demo = true)
             return
         }
-        val (cfg, initialTransport) = lock.withLock {
-            if (_inboxBusy.value) return@withLock null
-            _inboxBusy.value = true
-            _pairedHost.value to activeTransport
-        } ?: return
+        val cfg = lock.withLock { _pairedHost.value }
         if (cfg == null) {
-            _inboxBusy.value = false
+            setActionError(HerdallSharedStrings.errNotConnected())
             return
         }
         val cleanCaption = caption?.trim()?.take(MAX_INBOX_CAPTION_CHARS)?.takeIf { it.isNotEmpty() }
         clearError()
         _inboxNotice.value = null
         scope.launch {
-            try {
-                // Cold-start safeguard: if the stream loop is actively connecting (LAN probe -> Relay),
-                // await transport establishment instead of prematurely failing against a LAN-only host.
-                val transport = initialTransport ?: awaitTransportIfConnecting()
-                val err: Throwable? = when (transport) {
-                    is ActiveTransport.Relay -> {
-                        val chunks = chunkRawBytes(imageBytes, RELAY_INBOX_RAW_CHUNK_BYTES)
-                        val seqNum = lock.withLock {
-                            relayTransferCounter += 1L
-                            relayTransferCounter
-                        }
-                        val transferId = "img-${Clock.System.now().toEpochMilliseconds()}-$seqNum"
-                        uploadRelayChunksPipelined(
-                            chunks = chunks,
-                            caption = cleanCaption,
-                            maxInFlight = RELAY_INBOX_PIPELINE_WINDOW,
-                        ) { idx, total, dataB64, chunkCaption ->
-                            transport.handle.sendInboxChunk(
-                                transferId = transferId,
-                                sessionKey = sessionKey,
-                                chunkIndex = idx,
-                                totalChunks = total,
-                                dataB64 = dataB64,
-                                caption = chunkCaption,
-                            )
-                        }
+            // One after the other. A second picture waits; dropping it would lose the drawing.
+            inboxUploadMutex.withLock {
+                _inboxBusy.value = true
+                try {
+                    // Cold-start safeguard: if the stream loop is actively connecting (LAN probe -> Relay),
+                    // await transport establishment instead of prematurely failing against a LAN-only host.
+                    val transport = lock.withLock { activeTransport } ?: awaitTransportIfConnecting()
+                    if (lock.withLock { _activeHostId.value } != cfg.hostId) {
+                        // Another computer was picked while this waited: the picture is not for it.
+                        setActionError(HerdallSharedStrings.errOtherComputerPicked())
+                        return@withLock
                     }
-                    is ActiveTransport.Direct -> {
-                        val b64 = Base64Url.encode(imageBytes)
-                        client.uploadInboxImage(cfg, transport.host, sessionKey, b64, cleanCaption).exceptionOrNull()
-                    }
-                    null -> {
-                        if (_connectionState.value is ConnectionState.HostOffline) {
-                            IllegalStateException(HerdallSharedStrings.errHostOffline())
-                        } else {
-                            val h = lock.withLock { activeHost ?: cfg.hosts.firstOrNull() }
-                            if (h != null) {
-                                val b64 = Base64Url.encode(imageBytes)
-                                client.uploadInboxImage(cfg, h, sessionKey, b64, cleanCaption).exceptionOrNull()
+                    val err: Throwable? = when (transport) {
+                        is ActiveTransport.Relay -> {
+                            val chunks = chunkRawBytes(imageBytes, RELAY_INBOX_RAW_CHUNK_BYTES)
+                            val seqNum = lock.withLock {
+                                relayTransferCounter += 1L
+                                relayTransferCounter
+                            }
+                            val transferId = "img-${Clock.System.now().toEpochMilliseconds()}-$seqNum"
+                            uploadRelayChunksPipelined(
+                                chunks = chunks,
+                                caption = cleanCaption,
+                                maxInFlight = RELAY_INBOX_PIPELINE_WINDOW,
+                            ) { idx, total, dataB64, chunkCaption ->
+                                transport.handle.sendInboxChunk(
+                                    transferId = transferId,
+                                    sessionKey = sessionKey,
+                                    chunkIndex = idx,
+                                    totalChunks = total,
+                                    dataB64 = dataB64,
+                                    caption = chunkCaption,
+                                )
+                            }
+                        }
+                        is ActiveTransport.Direct -> {
+                            val b64 = Base64Url.encode(imageBytes)
+                            client.uploadInboxImage(cfg, transport.host, sessionKey, b64, cleanCaption).exceptionOrNull()
+                        }
+                        null -> {
+                            if (_connectionState.value is ConnectionState.HostOffline) {
+                                HostUnreachableException()
                             } else {
-                                IllegalStateException(HerdallSharedStrings.errNotConnected())
+                                val h = lock.withLock { activeHost ?: cfg.hosts.firstOrNull() }
+                                if (h != null) {
+                                    val b64 = Base64Url.encode(imageBytes)
+                                    client.uploadInboxImage(cfg, h, sessionKey, b64, cleanCaption).exceptionOrNull()
+                                } else {
+                                    HostUnreachableException()
+                                }
                             }
                         }
                     }
-                }
-                if (err != null) {
-                    if (err is DeviceRevokedException) handleRevoked()
-                    else setActionError(err.message ?: HerdallSharedStrings.errScreenshotUpload()) {
-                        uploadInboxImage(sessionKey, imageBytes, cleanCaption)
+                    if (err != null) {
+                        reportUndelivered(err, hostProblemText(err, HostAction.SCREENSHOT)) {
+                            uploadInboxImage(sessionKey, imageBytes, cleanCaption)
+                        }
+                    } else {
+                        _inboxNotice.value = HerdallSharedStrings.noticeScreenshotSent(demo = false)
                     }
-                } else {
-                    _inboxNotice.value = HerdallSharedStrings.noticeScreenshotSent(demo = false)
+                } finally {
+                    _inboxBusy.value = false
                 }
-            } finally {
-                _inboxBusy.value = false
             }
         }
     }
@@ -1238,7 +1330,7 @@ class HerdallController(
     fun launchRemotePlanHandoff(sessionKey: String, targetAgent: AgentKind) {
         if (_isDemoMode.value) {
             _handoffError.value = null
-            _inboxNotice.value = "Launched ${targetAgent.displayName} in Read-Only Plan Mode (demo)"
+            _inboxNotice.value = HerdallSharedStrings.planLaunched(targetAgent.plainName)
             return
         }
         val (cfg, transport) = lock.withLock {
@@ -1261,14 +1353,14 @@ class HerdallController(
                     null -> {
                         val h = lock.withLock { activeHost ?: cfg.hosts.firstOrNull() }
                         if (h != null) client.launchPlanModeHandoff(cfg, h, sessionKey, targetAgent).exceptionOrNull()
-                        else IllegalStateException("Not connected")
+                        else HostUnreachableException()
                     }
                 }
                 if (err != null) {
                     if (err is DeviceRevokedException) handleRevoked()
-                    else _handoffError.value = err.message ?: "Plan-Mode launch failed"
+                    else _handoffError.value = hostProblemText(err, HostAction.PLAN)
                 } else {
-                    _inboxNotice.value = "Launched ${targetAgent.displayName} in Plan Mode on Mac"
+                    _inboxNotice.value = HerdallSharedStrings.planLaunched(targetAgent.plainName)
                 }
             } finally {
                 _handoffBusy.value = false
@@ -1277,25 +1369,28 @@ class HerdallController(
     }
 
     /** Phase 4 (D1): Zero-TCC CLI session resume for idle Claude, Codex, or Gemini sessions. */
-    fun replyIdleSession(sessionKey: String, text: String) {
+    /** False when nothing was sent, as for [enqueueSteering]. */
+    fun replyIdleSession(sessionKey: String, text: String): Boolean {
         val clean = text.trim()
-        if (clean.isEmpty()) return
-        val agentName = missionState.value.sessions[sessionKey]?.agent?.displayName ?: "CLI"
+        if (clean.isEmpty()) return false
+        val agentName = missionState.value.sessions[sessionKey]?.plainAgentName
+            ?: HerdallSharedStrings.genericAgentName()
         if (_isDemoMode.value) {
+            _messageDelivered.value = true
             _actionError.value = null
+            mutateDemoSessions { map ->
+                map[sessionKey]?.let { map[sessionKey] = DemoMissionData.afterReply(it, clean, DemoMissionData.nowMs()) }
+            }
             _inboxNotice.value = HerdallSharedStrings.replyResumedNotice(agentName, demo = true)
-            return
+            return true
         }
-        val (cfg, transport) = lock.withLock {
-            if (_steeringBusy.value) return@withLock null
-            _steeringBusy.value = true
-            _pairedHost.value to activeTransport
-        } ?: return
+        val (cfg, transport) = startMessage() ?: return false
         if (cfg == null) {
+            setActionError(HerdallSharedStrings.errNotConnected())
             _steeringBusy.value = false
-            return
+            return true
         }
-        _actionError.value = null
+        clearError()
         scope.launch {
             try {
                 val err = when (transport) {
@@ -1306,22 +1401,21 @@ class HerdallController(
                     null -> {
                         val h = lock.withLock { activeHost ?: cfg.hosts.firstOrNull() }
                         if (h != null) client.replyIdleSession(cfg, h, sessionKey, clean).exceptionOrNull()
-                        else IllegalStateException("Not connected")
+                        else HostUnreachableException()
                     }
                 }
                 if (err != null) {
-                    if (err is DeviceRevokedException) handleRevoked()
-                    else setActionError(
-                        HerdallSharedStrings.errIdleReplyFailed(err.message),
-                        retryAction = { replyIdleSession(sessionKey, clean) },
-                    )
+                    // No retry, as for notes: a reply starts a run, so twice would run it twice.
+                    reportUndelivered(err, hostProblemText(err, HostAction.REPLY))
                 } else {
+                    _messageDelivered.value = true
                     _inboxNotice.value = HerdallSharedStrings.replyResumedNotice(agentName)
                 }
             } finally {
                 _steeringBusy.value = false
             }
         }
+        return true
     }
 
     companion object {
@@ -1329,6 +1423,7 @@ class HerdallController(
         const val MAX_INBOX_CAPTION_CHARS = 500
         const val RELAY_INBOX_RAW_CHUNK_BYTES = 14 * 1024
         const val RELAY_INBOX_PIPELINE_WINDOW = 4
+        private const val DEMO_NEXT_STEP_MS = 6_000L
 
         fun chunkRawBytes(bytes: ByteArray, maxChunkSize: Int = RELAY_INBOX_RAW_CHUNK_BYTES): List<ByteArray> {
             if (bytes.isEmpty()) return emptyList()
@@ -1411,54 +1506,37 @@ class HerdallController(
         val cleanReason = reason?.trim()?.takeIf { it.isNotEmpty() }
         val cleanAnswers = answers?.filterValues { it.isNotBlank() }?.takeIf { it.isNotEmpty() }
         if (_isDemoMode.value) {
+            val key = missionState.value.sessions.values
+                .firstOrNull { it.waiting?.gate?.gateId == gateId }?.sessionKey ?: return
             mutateDemoSessions { map ->
-                for ((k, sess) in map.entries.toList()) {
-                    if (sess.waiting?.gate?.gateId == gateId) {
-                        val updated = when (decision) {
-                            GateDecision.ALLOW -> sess.copy(
-                                status = SessionStatus.RUNNING,
-                                waiting = null,
-                                digest = sess.digest?.copy(
-                                    phase = ActivityPhase.BUILDING_TESTING,
-                                    headline = when {
-                                        cleanAnswers != null -> "Answered · resuming agent"
-                                        rememberForSession -> "Approved & remembered (30m)"
-                                        else -> "Approved · running command"
-                                    },
-                                ),
-                            )
-                            GateDecision.DENY -> sess.copy(
-                                status = SessionStatus.IDLE,
-                                waiting = null,
-                                digest = sess.digest?.copy(
-                                    phase = ActivityPhase.IDLE,
-                                    headline = cleanReason?.let { "Steered: $it" } ?: "Denied via Herdall",
-                                ),
-                            )
-                            GateDecision.DEFER_LOCAL -> sess.copy(
-                                status = SessionStatus.WAITING_INPUT,
-                                waiting = sess.waiting.copy(
-                                    messagePreview = "Returned prompt to Terminal on Mac",
-                                    gate = null,
-                                ),
-                                digest = sess.digest?.copy(
-                                    headline = "Returned prompt to Terminal on Mac",
-                                ),
-                            )
-                        }
-                        map[k] = updated
-                    }
+                map[key]?.let {
+                    map[key] = DemoMissionData.afterDecision(
+                        session = it,
+                        decision = decision,
+                        hasReason = cleanReason != null,
+                        rememberForSession = rememberForSession,
+                        now = DemoMissionData.nowMs(),
+                    )
                 }
             }
+            if (decision == GateDecision.ALLOW) {
+                when (gateId) {
+                    DemoMissionData.LOGIN_EDIT_GATE_ID -> continueDemoSession(key, DemoMissionData::askForPush)
+                    DemoMissionData.LOGIN_PUSH_GATE_ID -> continueDemoSession(key, DemoMissionData::afterPush)
+                }
+            }
+            lock.withLock { _deliveredGateIds.value = _deliveredGateIds.value + gateId }
             return
         }
         val (cfg, transport) = lock.withLock {
             if (gateId in _gateBusyIds.value) return@withLock null
             _gateBusyIds.value = _gateBusyIds.value + gateId
+            _deliveredGateIds.value = _deliveredGateIds.value - gateId
             _pairedHost.value to activeTransport
         } ?: return
         if (cfg == null) {
             lock.withLock { _gateBusyIds.value = _gateBusyIds.value - gateId }
+            setActionError(HerdallSharedStrings.errNotConnected())
             return
         }
         clearError()
@@ -1499,19 +1577,17 @@ class HerdallController(
                                 rememberForSession = rememberForSession,
                             ).exceptionOrNull()
                         } else {
-                            IllegalStateException(HerdallSharedStrings.errNotConnected())
+                            HostUnreachableException()
                         }
                     }
                 }
-                if (err != null) {
-                    if (err is DeviceRevokedException) {
-                        handleRevoked()
-                    } else {
-                        // SECURITY: Never auto-replay a gate decision (especially Allow); Retry
-                        // reconnects and refreshes live gate state so the user decides explicitly.
-                        setActionError(err.message ?: HerdallSharedStrings.errApprovalFailed()) {
-                            retryNow()
-                        }
+                if (err == null) {
+                    lock.withLock { _deliveredGateIds.value = _deliveredGateIds.value + gateId }
+                } else {
+                    // SECURITY: Never auto-replay a gate decision (especially Allow); Retry
+                    // reconnects and refreshes live gate state so the user decides explicitly.
+                    reportUndelivered(err, hostProblemText(err, HostAction.ANSWER)) {
+                        retryNow()
                     }
                 }
             } finally {
@@ -1561,7 +1637,7 @@ class HerdallController(
                         if (h != null) {
                             client.extendGate(cfg, h, gateId, payloadDigest)
                         } else {
-                            Result.failure(IllegalStateException(HerdallSharedStrings.errNotConnected()))
+                            Result.failure(HostUnreachableException())
                         }
                     }
                 }
@@ -1575,7 +1651,7 @@ class HerdallController(
                         if (err is DeviceRevokedException) {
                             handleRevoked()
                         } else {
-                            setActionError(err.message ?: HerdallSharedStrings.errExtendFailed()) {
+                            setActionError(hostProblemText(err, HostAction.MORE_TIME)) {
                                 extendGate(gateId, payloadDigest)
                             }
                         }
@@ -1626,7 +1702,7 @@ class HerdallController(
                         if (h != null) {
                             client.revokeSessionRule(cfg, h, sessionKey, pattern)
                         } else {
-                            Result.failure(IllegalStateException(HerdallSharedStrings.errNotConnected()))
+                            Result.failure(HostUnreachableException())
                         }
                     }
                 }
@@ -1634,7 +1710,7 @@ class HerdallController(
                     if (err is DeviceRevokedException) {
                         handleRevoked()
                     } else {
-                        setActionError(err.message ?: HerdallSharedStrings.errRuleRevokeFailed()) {
+                        setActionError(hostProblemText(err, HostAction.REVOKE_RULE)) {
                             revokeSessionRule(sessionKey, pattern)
                         }
                     }
@@ -1645,7 +1721,8 @@ class HerdallController(
         }
     }
 
-    fun clearHandoff() {
+    fun clearHandoff() = lock.withLock {
+        handoffRequest++
         _handoffState.value = null
         _handoffError.value = null
         _handoffBusy.value = false
@@ -1659,10 +1736,32 @@ class HerdallController(
         sessionKey: String,
         path: String,
         mode: String = "auto",
-    ): FilePreviewResponse {
+    ): FilePreviewResponse =
+        if (_isDemoMode.value) DemoMissionData.previewFor(path, mode)
+        else fetchPreviewPart(sessionKey, FilePreviewRequest(path = path, mode = mode))
+
+    /**
+     * As [fetchFilePreview], but a PNG, JPEG, GIF or WebP comes as a whole image. Computers from before
+     * images still answer `binary_file`.
+     */
+    suspend fun fetchFilePreviewWithImage(
+        sessionKey: String,
+        path: String,
+        mode: String = "auto",
+    ): FilePreviewResult {
         if (_isDemoMode.value) {
-            return DemoMissionData.previewFor(path, mode)
+            return DemoMissionData.imagePreviewFor(path) ?: FilePreviewResult(DemoMissionData.previewFor(path, mode))
         }
+        val hostId = _activeHostId.value
+        return loadPreview { offset, tag ->
+            // The rest of an image never comes from another computer that was picked meanwhile.
+            if (_activeHostId.value != hostId) FilePreviewResponse(path = path, errorCode = "offline")
+            else fetchPreviewPart(sessionKey, FilePreviewRequest(path, mode, acceptImages = true, offset, tag))
+        }
+    }
+
+    private suspend fun fetchPreviewPart(sessionKey: String, request: FilePreviewRequest): FilePreviewResponse {
+        val path = request.path
         val displayName = path.substringAfterLast('/')
         val fileClass = classifyTouchedPath(path).fileClass.wireName
         if (_hostCapabilities.value.filePreviewMode.isNullOrBlank()) {
@@ -1691,7 +1790,8 @@ class HerdallController(
         return when (transport) {
             is ActiveTransport.Relay -> {
                 val resp = try {
-                    transport.handle.fetchFilePreview(sessionKey, path, mode)
+                    if (request.acceptImages) transport.handle.fetchFilePreviewPart(sessionKey, request)
+                    else transport.handle.fetchFilePreview(sessionKey, path, request.mode)
                 } catch (ce: CancellationException) {
                     throw ce
                 } catch (t: Throwable) {
@@ -1711,7 +1811,9 @@ class HerdallController(
                 resp
             }
             is ActiveTransport.Direct -> {
-                val res = client.fetchFilePreview(cfg, transport.host, sessionKey, path, mode)
+                val res =
+                    if (request.acceptImages) client.fetchFilePreviewPart(cfg, transport.host, sessionKey, request)
+                    else client.fetchFilePreview(cfg, transport.host, sessionKey, path, request.mode)
                 res.fold(
                     onSuccess = { it },
                     onFailure = { err ->
@@ -1756,38 +1858,32 @@ class HerdallController(
         }
     }
 
+    /** Loads the brief for [targetAgent], or for the agent the computer suggests. The last call wins. */
     fun requestHandoff(sessionKey: String? = null, targetAgent: AgentKind? = null) {
+        val request = lock.withLock { ++handoffRequest }
         if (_isDemoMode.value) {
             val mission = store.missionState.value
             val sess = sessionKey?.let { mission.sessions[it] } ?: mission.stageSessions.firstOrNull()
             if (sess == null) {
-                _handoffError.value = "No active session available for handoff"
+                _handoffError.value = HerdallSharedStrings.hostProblem(HostProblem.SESSION_GONE, HostAction.BRIEF)
                 return
             }
             val src = if (sess.agent == AgentKind.CUSTOM) AgentKind.CLAUDE else sess.agent
-            val candidates = listOf(
-                HandoffCandidate(
-                    agent = AgentKind.CODEX,
-                    displayName = "Codex CLI",
-                    bindingWindowLabel = "5h",
-                    bindingRemainingPct = 94,
-                    exhausted = false,
-                ),
-                HandoffCandidate(
-                    agent = AgentKind.GEMINI,
-                    displayName = "Gemini CLI",
-                    bindingWindowLabel = "24h",
-                    bindingRemainingPct = 82,
-                    exhausted = false,
-                ),
-                HandoffCandidate(
-                    agent = AgentKind.CLAUDE,
-                    displayName = "Claude Code",
-                    bindingWindowLabel = "5h",
-                    bindingRemainingPct = 76,
-                    exhausted = false,
-                ),
-            ).filter { it.agent != src }
+            val limits = mission.limitSummaries(DemoMissionData.nowMs())
+            // Most left first; an agent without limit data comes last.
+            val candidates = listOf(AgentKind.CODEX, AgentKind.CLAUDE, AgentKind.GEMINI)
+                .filter { it != src }
+                .map { agent ->
+                    val limit = limits.firstOrNull { it.agent == agent }
+                    HandoffCandidate(
+                        agent = agent,
+                        displayName = agent.displayName,
+                        bindingWindowLabel = limit?.headline?.label,
+                        bindingRemainingPct = limit?.percentLeft,
+                        exhausted = limit?.percentLeft == 0,
+                    )
+                }
+                .sortedByDescending { it.bindingRemainingPct ?: -1 }
             val chosen = targetAgent?.takeIf { it != src && it != AgentKind.CUSTOM }
                 ?: candidates.firstOrNull()?.agent
                 ?: AgentKind.CODEX
@@ -1816,13 +1912,14 @@ class HerdallController(
                 recommendedTarget = chosen,
                 briefMarkdown = brief,
                 candidates = candidates,
+                briefTarget = chosen,
             )
             return
         }
 
         val (cfg, transport) = lock.withLock { _pairedHost.value to activeTransport }
         if (cfg == null) {
-            _handoffError.value = "Pair a host first"
+            _handoffError.value = HerdallSharedStrings.errNotConnected()
             return
         }
         _handoffBusy.value = true
@@ -1835,21 +1932,25 @@ class HerdallController(
                     null -> {
                         val h = lock.withLock { activeHost ?: cfg.hosts.firstOrNull() }
                         if (h != null) client.fetchHandoff(cfg, h, sessionKey, targetAgent)
-                        else Result.failure(IllegalStateException("Not connected to Mac"))
+                        else Result.failure(HostUnreachableException())
                     }
                 }
-                res.onSuccess { resp ->
-                    _handoffState.value = resp
-                    _handoffError.value = null
-                }.onFailure { err ->
-                    if (err is DeviceRevokedException) {
-                        handleRevoked()
-                    } else {
-                        _handoffError.value = err.message ?: "Could not prepare handoff brief"
+                lock.withLock {
+                    if (request == handoffRequest) {
+                        res.onSuccess { resp ->
+                            _handoffState.value = resp.copy(briefTarget = targetAgent ?: resp.recommendedTarget)
+                            _handoffError.value = null
+                        }.onFailure { err ->
+                            if (err is DeviceRevokedException) {
+                                handleRevoked()
+                            } else {
+                                _handoffError.value = hostProblemText(err, HostAction.BRIEF)
+                            }
+                        }
                     }
                 }
             } finally {
-                _handoffBusy.value = false
+                lock.withLock { if (request == handoffRequest) _handoffBusy.value = false }
             }
         }
     }
@@ -1880,7 +1981,7 @@ class HerdallController(
                             client.sendAction(cfg, h, MISSION_CONTROL_SURFACE_ID, "dismiss_ended", sessionKey)
                                 .exceptionOrNull()
                         } else {
-                            IllegalStateException("Not connected")
+                            HostUnreachableException()
                         }
                     }
                 }
@@ -1889,7 +1990,7 @@ class HerdallController(
                         handleRevoked()
                         return@launch
                     } else {
-                        setActionError(err.message ?: HerdallSharedStrings.errClearError()) {
+                        setActionError(hostProblemText(err, HostAction.CLEAR_ERROR)) {
                             dismissAllErrors()
                         }
                     }
@@ -1898,7 +1999,25 @@ class HerdallController(
         }
     }
 
-    private fun mutateDemoSessions(transform: (MutableMap<String, dev.herdall.shared.model.SessionSnapshot>) -> Unit) {
+    /** Lets a working demo session take its next step after a moment, unless something else happened. */
+    private fun continueDemoSession(
+        sessionKey: String,
+        next: (dev.herdall.shared.model.SessionSnapshot, Long) -> dev.herdall.shared.model.SessionSnapshot,
+    ) {
+        scope.launch {
+            delay(DEMO_NEXT_STEP_MS)
+            lock.withLock {
+                if (!_isDemoMode.value) return@withLock
+                val current = missionState.value.sessions[sessionKey] ?: return@withLock
+                if (current.status != SessionStatus.RUNNING) return@withLock
+                mutateDemoSessions { map -> map[sessionKey] = next(current, DemoMissionData.nowMs()) }
+            }
+        }
+    }
+
+    private fun mutateDemoSessions(
+        transform: (MutableMap<String, dev.herdall.shared.model.SessionSnapshot>) -> Unit,
+    ) = lock.withLock {
         val nextMap = missionState.value.sessions.toMutableMap()
         transform(nextMap)
         val rebuilt = DemoMissionData.rebuildState(nextMap, missionState.value.quotas, missionState.value.flightLog)
@@ -2311,7 +2430,7 @@ class HerdallController(
                         client.sendAction(cfg, h, MISSION_CONTROL_SURFACE_ID, function, sessionKey)
                             .exceptionOrNull()
                     } else {
-                        IllegalStateException("Not connected")
+                        HostUnreachableException()
                     }
                 }
             }
@@ -2319,7 +2438,7 @@ class HerdallController(
                 if (err is DeviceRevokedException) {
                     handleRevoked()
                 } else {
-                    setActionError(err.message ?: HerdallSharedStrings.errActionFailed()) {
+                    setActionError(hostProblemText(err, HostAction.OTHER)) {
                         dispatchSafeAction(function, sessionKey)
                     }
                 }
@@ -2403,6 +2522,7 @@ class HerdallController(
                             }
                             is DirectProbeResult.Reachable -> {
                                 _hostCapabilities.value = probe.capabilities
+                                rememberAlertTag(cfg.hostId, probe.capabilities)
                                 probe.host
                             }
                             is DirectProbeResult.Unreachable -> {
@@ -2488,6 +2608,7 @@ class HerdallController(
                                 },
                                 onCapabilities = { caps ->
                                     _hostCapabilities.value = caps
+                                    rememberAlertTag(cfg.hostId, caps)
                                 },
                             )
                         } catch (ce: CancellationException) {
@@ -2516,6 +2637,7 @@ class HerdallController(
                             }
                             is DirectProbeResult.Reachable -> {
                                 _hostCapabilities.value = probe.capabilities
+                                rememberAlertTag(cfg.hostId, probe.capabilities)
                             }
                             is DirectProbeResult.Unreachable -> {
                                 lastErr = probe.reason

@@ -27,9 +27,6 @@ final class HerdallAppModel {
         #endif
     }
 
-    private static let showRunwayKey = "herdall.ios.showRunway.v1"
-    private static let showIdleFlightLogKey = "herdall.ios.showIdleFlightLog.v1"
-    private static let showApprovalCardsKey = "herdall.ios.showApprovalCards.v1"
     private static let showHandoffPromptsKey = "herdall.ios.showHandoffPrompts.v1"
     private static let seenOutcomesKey = "herdall.ios.seenOutcomes.v1"
 
@@ -54,14 +51,6 @@ final class HerdallAppModel {
     var discoveredLanHost: String?
     var isDemoMode: Bool = false
 
-    var showRunway: Bool {
-        didSet { UserDefaults.standard.set(showRunway, forKey: Self.showRunwayKey) }
-    }
-    var showIdleFlightLog: Bool {
-        didSet { UserDefaults.standard.set(showIdleFlightLog, forKey: Self.showIdleFlightLogKey) }
-    }
-    /// Host `can_approve` capability is the single source of truth for remote approvals.
-    let showApprovalCards: Bool = true
     var showHandoffPrompts: Bool {
         didSet { UserDefaults.standard.set(showHandoffPrompts, forKey: Self.showHandoffPromptsKey) }
     }
@@ -91,11 +80,30 @@ final class HerdallAppModel {
     var pairingBusy: Bool = false
     var pairingError: String? = nil
     var showPairSheet: Bool = false
-    var showFlightLog: Bool = false
     var showHandoffSheet: Bool = false
+    /// The session the handoff sheet is about.
+    private(set) var handoffSessionKey: String = ""
     var pendingDeepLinkUri: String? = nil
     var pendingSessionDeepLinkKey: String? = nil
     var pendingSessionDeepLinkGateId: String? = nil
+    /// Set when a limit alert was tapped; the shell opens the Limits screen.
+    var pendingLimits: Bool = false
+    /// Notes and replies being written, by session. They outlive the page: an alert can open another one.
+    var messageDrafts: [String: String] = [:]
+
+    /// True while the note sheet is open. An alert or a link waits for it, so no text is lost.
+    var isWritingNote = false
+
+    /// An alert was tapped or a link opened, and its screen is not there yet.
+    var hasPendingLink: Bool {
+        pendingLimits || pendingDeepLinkUri != nil || pendingSessionDeepLinkKey != nil
+    }
+    /// A short "it worked" line above the bottom bar. Problems go to `actionError` instead.
+    private(set) var confirmation: String?
+    private(set) var confirmationSymbol = "checkmark"
+    @ObservationIgnored private var confirmationTask: Task<Void, Never>?
+    /// When the live connection was last up in this run of the app.
+    private(set) var lastLiveAt: Date?
     var ruleRevokeBusyKeys: Set<String> = []
 
     init() {
@@ -122,8 +130,6 @@ final class HerdallAppModel {
         self.discoveredLanHost = ctrl.discoveredLanHost.value as String?
         self.isDemoMode = ctrl.isDemoMode.value.boolValue
         let defaults = UserDefaults.standard
-        self.showRunway = defaults.object(forKey: Self.showRunwayKey) as? Bool ?? true
-        self.showIdleFlightLog = defaults.object(forKey: Self.showIdleFlightLogKey) as? Bool ?? true
         self.showHandoffPrompts = defaults.object(forKey: Self.showHandoffPromptsKey) as? Bool ?? true
         if let rawSeen = defaults.data(forKey: Self.seenOutcomesKey),
            let decoded = try? JSONDecoder().decode([String: Int64].self, from: rawSeen)
@@ -164,17 +170,21 @@ final class HerdallAppModel {
             )
         }
 
+        #if DEBUG
+        if let fixture = DebugLaunch.fixture {
+            // A frozen state for screenshots: nothing connects and nothing overwrites it.
+            apply(fixture)
+            showDebugGlance()
+            return
+        }
+        #endif
         startObserving()
         lanDiscovery?.start()
         controller.start()
         #if DEBUG
-        let launchArgs = ProcessInfo.processInfo.arguments
-        if launchArgs.contains("--demo") {
-            controller.enterDemoMode()
-        }
-        if let idx = launchArgs.firstIndex(of: "--select"), idx + 1 < launchArgs.count {
-            self.pendingSessionDeepLinkKey = launchArgs[idx + 1]
-        }
+        if DebugLaunch.isDemo { enterDemoMode() }
+        DebugLaunch.scheduleSampleAlert()
+        showDebugGlance()
         #endif
         if self.pairedHost != nil {
             notifier.requestAuthorizationIfNeeded()
@@ -200,11 +210,9 @@ final class HerdallAppModel {
             return (try? await controller.muteSessionBackground(sessionKey: sessionKey, muted: true, hostId: hostId))?.boolValue ?? false
         }
         if action == IosNotifier.actionDefer {
+            // Only the request the alert was about, never the one the session has now.
             if let gateId, let payloadDigest, !gateId.isEmpty, !payloadDigest.isEmpty {
                 return (try? await controller.deferGateBackground(gateId: gateId, payloadDigest: payloadDigest, hostId: hostId))?.boolValue ?? false
-            }
-            if let sessionKey, let gate = missionState.sessions[sessionKey]?.waiting?.gate {
-                return (try? await controller.deferGateBackground(gateId: gate.gateId, payloadDigest: gate.payloadDigest, hostId: hostId))?.boolValue ?? false
             }
         }
         return false
@@ -237,13 +245,16 @@ final class HerdallAppModel {
             let sessionKey = note.userInfo?["session_key"] as? String
             let roomId = note.userInfo?["room_id"] as? String
             let gateId = note.userInfo?["gate_id"] as? String
+            let limitAlert = note.userInfo?["limit_alert"] as? String
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                if let roomId, !roomId.isEmpty {
-                    if self.controller.selectHostByIdOrRoom(hostIdOrRoomId: roomId) {
+                let computer = roomId ?? limitAlert.flatMap { self.controller.hostIdForLimitAlert(alertId: $0) }
+                if let computer, !computer.isEmpty {
+                    if self.controller.selectHostByIdOrRoom(hostIdOrRoomId: computer) {
                         self.notifier.reset()
                     }
                 }
+                if limitAlert != nil { self.pendingLimits = true }
                 if let sessionKey, !sessionKey.isEmpty {
                     self.pendingSessionDeepLinkGateId = (gateId?.isEmpty == false) ? gateId : nil
                     self.pendingSessionDeepLinkKey = sessionKey
@@ -281,17 +292,15 @@ final class HerdallAppModel {
                 guard let self, !Task.isCancelled else { break }
                 self.missionState = state
                 if state.isInitialLoaded && !self.isDemoMode {
-                    let hostName = self.pairedHost?.hostName ?? state.host.name
-                    let hostId = self.pairedHost?.hostId
                     self.notifier.syncAttentionAlerts(
                         state.attention,
                         sessions: state.sessions,
-                        hostId: hostId,
-                        hostName: hostName,
-                        showHostBadge: self.pairedHosts.count > 1
+                        hostId: self.pairedHost?.hostId,
+                        hostName: self.pairedHost?.hostName ?? state.host.name,
+                        showHostName: self.pairedHosts.count > 1,
+                        canAnswer: self.hostCapabilities.canApprove
                     )
-                    self.liveActivity.sync(mission: state, hostName: hostName, hostId: hostId)
-                    self.syncHomeWidget(mission: state, hostName: hostName, hostId: hostId)
+                    self.syncGlance()
                 }
             }
         })
@@ -306,6 +315,7 @@ final class HerdallAppModel {
         observationTasks.append(Task { [weak self] in
             for await conn in connectionFlow {
                 guard let self, !Task.isCancelled else { break }
+                if self.isLive { self.lastLiveAt = .now }
                 self.connectionState = conn
                 switch onEnum(of: conn) {
                 case .unpaired, .revoked:
@@ -371,6 +381,8 @@ final class HerdallAppModel {
             for await caps in capsFlow {
                 guard let self, !Task.isCancelled else { break }
                 self.hostCapabilities = caps
+                // "Answer on computer" depends on what this phone may do.
+                if self.missionState.isInitialLoaded && !self.isDemoMode { self.syncGlance() }
             }
         })
 
@@ -450,12 +462,16 @@ final class HerdallAppModel {
         case .active:
             lanDiscovery?.start()
             controller.onAppForeground()
-            if pairedHost != nil {
+            // Not the observed copy: a computer that was locked away at the start was only read just now.
+            if controller.pairedHost.value != nil {
+                notifier.requestAuthorizationIfNeeded()
                 UIApplication.shared.registerForRemoteNotifications()
             }
             if !isDemoMode {
-                let hostName = pairedHost?.hostName ?? missionState.host.name
-                liveActivity.reconcileOnForeground(mission: missionState, hostName: hostName, hostId: pairedHost?.hostId)
+                liveActivity.reconcileOnForeground(
+                    mission: missionState, hostName: glanceHostName, hostId: pairedHost?.hostId,
+                    canAnswer: hostCapabilities.canApprove
+                )
             }
         case .background:
             lanDiscovery?.stop()
@@ -468,8 +484,8 @@ final class HerdallAppModel {
     func handleDeepLink(_ url: URL) {
         let raw = url.absoluteString
         if raw.hasPrefix("herdall://pair?") {
-            pendingDeepLinkUri = raw
-            showPairSheet = true
+            // Not while the computer from the last link is being paired.
+            if !pairingBusy { pendingDeepLinkUri = raw }
             return
         }
         if let target = LiveSurfaceProjector.shared.parseSessionDeepLink(rawUri: raw) {
@@ -509,12 +525,141 @@ final class HerdallAppModel {
         controller.revokeSessionRule(sessionKey: sessionKey, pattern: pattern)
     }
 
+    // MARK: - Texts and states for the screens
+
+    /// The connected computer's name, or "your computer" while it is unknown.
+    var hostName: String {
+        HerdallModelsKt.hostDisplayName(
+            pairedHostName: pairedHost?.hostName, missionHostName: missionState.host.name
+        )
+    }
+
+    /// False until a computer is paired, and after it removed this phone.
+    var isUsable: Bool {
+        if isDemoMode { return true }
+        switch onEnum(of: connectionState) {
+        case .unpaired, .revoked: return false
+        default: return true
+        }
+    }
+
+    var isLive: Bool {
+        if case .connected = onEnum(of: connectionState) { return true }
+        return false
+    }
+
+    var isOffline: Bool {
+        if !isDemoMode, case .hostOffline = onEnum(of: connectionState) { return true }
+        return false
+    }
+
+    /// "studio-mac is offline. Last seen 14:20."
+    var offlineText: String {
+        let offline = L10n.agentsOffline(hostName)
+        guard let seen = lastSeenLabel else { return offline }
+        return "\(offline) \(L10n.agentsLastSeen(seen))"
+    }
+
+    var isConnecting: Bool {
+        switch onEnum(of: connectionState) {
+        case .connecting, .reconnecting: return true
+        default: return false
+        }
+    }
+
+    /// "14:20", or with the date when that was not today; nil when it was never connected.
+    var lastSeenLabel: String? {
+        let paired = pairedHost?.lastConnectedAtMs ?? 0
+        let known = paired > 0 ? Date(timeIntervalSince1970: Double(paired) / 1000) : nil
+        guard let date = [lastLiveAt, known].compactMap({ $0 }).max() else { return nil }
+        return date.formatted(
+            date: Calendar.current.isDateInToday(date) ? .omitted : .abbreviated, time: .shortened
+        )
+    }
+
+    /// How a paired computer is connected, in words. Only the selected one has a live connection.
+    func connectionText(for hostId: String) -> String {
+        guard hostId == activeHostId else { return L10n.computerPaired }
+        switch onEnum(of: connectionState) {
+        case .connected(let live):
+            switch live.transport {
+            case .relay: return L10n.computerRelay
+            case .tailscale: return L10n.computerTailscale
+            default: return L10n.computerLan
+            }
+        case .connecting, .reconnecting: return L10n.computerConnecting
+        case .hostOffline: return L10n.computerOffline
+        case .revoked: return L10n.computerRemoved
+        case .unpaired: return L10n.computerPaired
+        }
+    }
+
+    /// The freshest snapshot of a session: the open detail first, then the list.
+    func session(_ key: String) -> SessionSnapshot? {
+        if let detail = detailState?.session, detail.sessionKey == key { return detail }
+        return missionState.sessions[key]
+    }
+
+    func confirm(_ text: String, symbol: String = "checkmark") {
+        confirmationTask?.cancel()
+        confirmationSymbol = symbol
+        confirmation = text
+        let seconds = max(3, Double(text.count) * 0.07)
+        confirmationTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled else { return }
+            self?.confirmation = nil
+        }
+    }
+
+    func clearConfirmation() {
+        confirmationTask?.cancel()
+        confirmation = nil
+    }
+
+    #if DEBUG
+    /// The surfaces outside the app from sample data, which never reaches them otherwise.
+    private func showDebugGlance() {
+        guard DebugLaunch.showsGlance else { return }
+        notifier.requestAuthorizationIfNeeded()
+        _ = UIApplication.shared.beginBackgroundTask()
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard let self else { return }
+            self.syncGlance()
+            // Time to leave the app: alerts stay silent while it is open.
+            try? await Task.sleep(for: .seconds(12))
+            // The first call only takes stock.
+            self.notifier.syncAttentionAlerts([])
+            self.notifier.syncAttentionAlerts(self.missionState.attention, sessions: self.missionState.sessions)
+        }
+    }
+
+    private func apply(_ fixture: DebugFixture) {
+        missionState = fixture.mission
+        connectionState = fixture.connection
+        pairedHosts = fixture.hosts
+        pairedHost = fixture.hosts.first
+        activeHostId = fixture.hosts.first?.hostId
+        hostCapabilities = fixture.capabilities
+        catchUpDigest = fixture.digest
+        actionError = fixture.error
+        canRetryActionError = fixture.error != nil
+        discoveredLanHost = fixture.foundHost
+        seenOutcomes = [:]
+    }
+    #endif
+
     func retryNow() {
         controller.retryNow()
     }
 
     func clearActionError() {
         controller.clearError()
+    }
+
+    func reportProblem(_ message: String) {
+        controller.reportActionError(message: message)
     }
 
     func retryActionError() {
@@ -529,9 +674,9 @@ final class HerdallAppModel {
         sessionKey: String,
         path: String,
         mode: String = "auto"
-    ) async -> FilePreviewResponse {
+    ) async -> FilePreviewResult {
         do {
-            return try await controller.fetchFilePreview(
+            return try await controller.fetchFilePreviewWithImage(
                 sessionKey: sessionKey,
                 path: path,
                 mode: mode
@@ -539,7 +684,7 @@ final class HerdallAppModel {
         } catch {
             let displayName = (path as NSString).lastPathComponent
             let fileClass = HerdallModelsKt.classifyTouchedPath(raw: path).fileClass.wireName
-            return FilePreviewResponse(
+            let response = FilePreviewResponse(
                 ok: false,
                 path: path,
                 displayName: displayName,
@@ -551,10 +696,10 @@ final class HerdallAppModel {
                 truncated: false,
                 originalBytes: nil,
                 errorCode: "offline",
-                errorMessage: error.localizedDescription.isEmpty
-                    ? "Mac host is offline. Reconnect to preview files."
-                    : error.localizedDescription
+                errorMessage: nil,
+                image: nil
             )
+            return FilePreviewResult(response: response, image: nil)
         }
     }
 
@@ -599,6 +744,31 @@ final class HerdallAppModel {
         )
     }
 
+    // The next three read the controller itself: the observed copies come on separate streams, so an
+    // error can still be missing when the busy flag is already gone.
+
+    /// Waits for the computer and tells whether it accepted the answer.
+    func answerArrived(_ gate: PendingGateInfo) async -> Bool {
+        while controller.gateBusyIds.value.contains(gate.gateId) {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return controller.deliveredGateIds.value.contains(gate.gateId)
+    }
+
+    /// The same for the last note or reply.
+    func messageArrived() async -> Bool {
+        while controller.steeringBusy.value.boolValue {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return controller.messageDelivered.value.boolValue
+    }
+
+    /// The problem for a sheet that shows it itself; it does not stay behind on the page.
+    func takeActionError() -> String? {
+        defer { controller.clearError() }
+        return controller.actionError.value as String?
+    }
+
     /// "More time" on a lease-capable gate. In-app only; never offered from the lock screen.
     func extendGate(_ gate: PendingGateInfo) {
         controller.extendGate(gateId: gate.gateId, payloadDigest: gate.payloadDigest)
@@ -608,7 +778,8 @@ final class HerdallAppModel {
         controller.watchTurn(sessionKey: sessionKey, watched: watched)
     }
 
-    func enqueueSteering(sessionKey: String, mode: SteeringMode, text: String) {
+    /// False when nothing was sent, because another message is still on its way.
+    func enqueueSteering(sessionKey: String, mode: SteeringMode, text: String) -> Bool {
         controller.enqueueSteering(sessionKey: sessionKey, mode: mode, text: text)
     }
 
@@ -632,52 +803,28 @@ final class HerdallAppModel {
         controller.launchRemotePlanHandoff(sessionKey: sessionKey, targetAgent: targetAgent)
     }
 
-    func replyIdleSession(sessionKey: String, text: String) {
+    /// False when nothing was sent, as for a note.
+    func replyIdleSession(sessionKey: String, text: String) -> Bool {
         controller.replyIdleSession(sessionKey: sessionKey, text: text)
     }
 
-    private func syncHomeWidget(mission: MissionControlUiState, hostName: String, hostId: String?) {
-        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
-        if let projected = mission.projectLiveSurface(
-            hostName: hostName,
-            lastActiveSessionKey: nil,
-            hostId: hostId
-        ) {
-            let items = projected.queueItems.map {
-                HerdallActivityAttributes.QueueItem(
-                    sessionKey: $0.sessionKey,
-                    badgeKind: $0.badgeKind,
-                    badgeLabel: $0.badgeLabel,
-                    agentName: $0.agentName,
-                    summary: $0.summary,
-                    expiresAtMs: $0.expiresAtMs?.int64Value,
-                    deepLinkUri: $0.deepLinkUri
-                )
-            }
-            HerdallWidgetStore.save(
-                HerdallWidgetSnapshot(
-                    hostName: hostName,
-                    updatedAtMs: nowMs,
-                    waitingCount: Int(projected.waitingCount),
-                    runningCount: Int(projected.runningCount),
-                    errorCount: Int(projected.errorCount),
-                    primaryDeepLinkUri: projected.deepLinkUri,
-                    items: items
-                )
-            )
-        } else {
-            HerdallWidgetStore.save(
-                HerdallWidgetSnapshot(
-                    hostName: hostName,
-                    updatedAtMs: nowMs,
-                    waitingCount: 0,
-                    runningCount: 0,
-                    errorCount: 0,
-                    primaryDeepLinkUri: "herdall://",
-                    items: []
-                )
-            )
-        }
+    private var glanceHostName: String { pairedHost?.hostName ?? missionState.host.name }
+
+    /// The Live Activity and the widget, from the same state.
+    private func syncGlance() {
+        let hostId = pairedHost?.hostId
+        let canAnswer = hostCapabilities.canApprove
+        liveActivity.sync(mission: missionState, hostName: glanceHostName, hostId: hostId, canAnswer: canAnswer)
+        let nowMs = currentTimeMs()
+        let snapshot = LiveSurfaceProjector.shared.project(
+            mission: missionState, hostName: glanceHostName, nowMs: nowMs, lastActiveSessionKey: nil,
+            hostId: hostId, canAnswer: canAnswer
+        )
+        HerdallWidgetStore.save(HerdallWidgetSnapshot(
+            updatedAtMs: nowMs,
+            counts: snapshot.map { GlanceCounts($0) } ?? GlanceCounts(),
+            items: snapshot?.items.map { GlanceItem($0) } ?? []
+        ))
     }
 
     func uploadInboxImageData(
@@ -690,7 +837,7 @@ final class HerdallAppModel {
             let prepared = Self.renderAndCompressImageDataForInbox(rawData, strokes: strokes)
             guard let prepared, !prepared.isEmpty else {
                 await MainActor.run { [weak self] in
-                    self?.controller.reportActionError(message: "Could not read or compress selected image")
+                    self?.controller.reportActionError(message: L10n.screenshotBroken)
                 }
                 return
             }
@@ -814,7 +961,8 @@ final class HerdallAppModel {
         return best
     }
 
-    func openHandoff(sessionKey: String? = nil, targetAgent: AgentKind? = nil) {
+    func openHandoff(sessionKey: String, targetAgent: AgentKind? = nil) {
+        handoffSessionKey = sessionKey
         showHandoffSheet = true
         controller.requestHandoff(sessionKey: sessionKey, targetAgent: targetAgent)
     }
@@ -823,17 +971,31 @@ final class HerdallAppModel {
         controller.requestHandoff(sessionKey: sessionKey, targetAgent: targetAgent)
     }
 
+    /// Keeps the brief: the page of a stopped session shows it as well.
+    func closeHandoffSheet() {
+        showHandoffSheet = false
+    }
+
     func clearHandoff() {
         showHandoffSheet = false
         controller.clearHandoff()
     }
 
+    // Both copy the new state at once: on a busy phone the observers would leave the old screen up for a while.
     func enterDemoMode() {
         controller.enterDemoMode()
+        isDemoMode = controller.isDemoMode.value.boolValue
+        hostCapabilities = controller.hostCapabilities.value
+        missionState = controller.missionState.value
     }
 
     func exitDemoMode() {
         controller.exitDemoMode()
+        // The sample sessions go first, so none of them is ever taken for a real one.
+        missionState = controller.missionState.value
+        hostCapabilities = controller.hostCapabilities.value
+        connectionState = controller.connectionState.value
+        isDemoMode = controller.isDemoMode.value.boolValue
     }
 
     func unpair() {
@@ -847,7 +1009,7 @@ final class HerdallAppModel {
         guard !pairingBusy else { return }
         let trimmed = rawUri.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            pairingError = "Enter or scan a herdall://pair URI."
+            pairingError = L10n.pairNeedsLink
             return
         }
         pairingBusy = true
@@ -863,7 +1025,6 @@ final class HerdallAppModel {
                     platform: "ios"
                 )
                 self.pairingBusy = false
-                self.pendingDeepLinkUri = nil
                 self.notifier.reset()
                 self.notifier.requestAuthorizationIfNeeded()
                 UIApplication.shared.registerForRemoteNotifications()

@@ -4,22 +4,22 @@ import Foundation
 import HerdallShared
 #endif
 
-/// Safe lock-screen & Dynamic Island triage intents ONLY (`Decide on computer` defer + `Mute`).
-/// ARCHITECTURAL RED LINE: NEVER expose 1-tap `Allow` from Dynamic Island or Lock Screen!
-///
-/// Compiled into BOTH `Herdall` (executes `perform()` in-process) and `HerdallWidgetExtension`
-/// (provides the `LiveActivityIntent` type for `Button(intent:)` without linking `HerdallShared`).
-@available(iOS 17.0, *)
+// SECURITY: the only two things a Live Activity can do. Never add Allow, Deny or More time here.
+//
+// Compiled into the app, which runs `perform()`, and into the widget extension, which only needs the
+// types for `Button(intent:)` and never links `HerdallShared`.
+
+/// No more alerts for this session.
 struct MuteSessionLiveIntent: LiveActivityIntent {
-    static var title: LocalizedStringResource = "Mute Agent Session"
-    static var description = IntentDescription("Mutes alerts for a coding agent session.")
+    static var title: LocalizedStringResource = "Mute"
+    static var description = IntentDescription("No more alerts for this session.")
     static var openAppWhenRun: Bool = false
     static var isDiscoverable: Bool = false
 
-    @Parameter(title: "Session Key")
+    @Parameter(title: "Session")
     var sessionKey: String
 
-    @Parameter(title: "Host ID")
+    @Parameter(title: "Computer")
     var hostId: String?
 
     init() {
@@ -49,22 +49,20 @@ struct MuteSessionLiveIntent: LiveActivityIntent {
     }
 }
 
-/// Safe lock-screen & Dynamic Island `Decide on computer` (Defer Local) intent.
-/// Returns the pending permission prompt to the host terminal without approving it remotely.
-@available(iOS 17.0, *)
+/// Hands the open request back to the computer. It allows nothing.
 struct DeferGateLiveIntent: LiveActivityIntent {
-    static var title: LocalizedStringResource = "Decide on Computer"
-    static var description = IntentDescription("Defers a pending permission prompt to the host terminal.")
+    static var title: LocalizedStringResource = "Answer on computer"
+    static var description = IntentDescription("Hands the request back to the computer.")
     static var openAppWhenRun: Bool = false
     static var isDiscoverable: Bool = false
 
-    @Parameter(title: "Gate ID")
+    @Parameter(title: "Request")
     var gateId: String
 
-    @Parameter(title: "Payload Digest")
+    @Parameter(title: "Digest")
     var payloadDigest: String
 
-    @Parameter(title: "Host ID")
+    @Parameter(title: "Computer")
     var hostId: String?
 
     init() {

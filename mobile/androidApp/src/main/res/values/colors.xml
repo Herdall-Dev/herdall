@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="window_background">#F0F0F4</color>
+    <color name="brand">#0A63D1</color>
+    <color name="state_ask">#F5A30A</color>
+    <color name="state_fail">#C4271B</color>
+    <color name="state_on_fail">#FFFFFF</color>
+    <color name="widget_background">#FFFFFF</color>
+    <color name="widget_text">#1C1C1E</color>
+    <color name="widget_text_quiet">#5F5F67</color>
+</resources>

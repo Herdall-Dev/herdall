@@ -25,6 +25,7 @@
     <application
         android:name=".HerdallApplication"
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:label="Herdall"
         android:localeConfig="@xml/locales_config"
@@ -38,7 +39,8 @@
 
         <receiver
             android:name=".widget.HerdallMissionWidgetProvider"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

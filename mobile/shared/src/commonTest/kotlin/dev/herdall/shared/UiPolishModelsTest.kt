@@ -1,7 +1,6 @@
 package dev.herdall.shared
 
 import dev.herdall.shared.a2ui.A2uiStore
-import dev.herdall.shared.a2ui.MissionControlUiState
 import dev.herdall.shared.demo.DemoMissionData
 import dev.herdall.shared.i18n.HerdallLocale
 import dev.herdall.shared.i18n.HerdallLocalization
@@ -9,8 +8,6 @@ import dev.herdall.shared.model.ActiveSubagent
 import dev.herdall.shared.model.ActivityPhase
 import dev.herdall.shared.model.AgentKind
 import dev.herdall.shared.model.AgentSurface
-import dev.herdall.shared.model.HostInfo
-import dev.herdall.shared.model.MissionSummary
 import dev.herdall.shared.model.RunMetadata
 import dev.herdall.shared.model.RunNode
 import dev.herdall.shared.model.SessionDigest
@@ -21,7 +18,6 @@ import dev.herdall.shared.model.SessionUsage
 import dev.herdall.shared.model.SubagentStatus
 import dev.herdall.shared.model.TouchedFileClass
 import dev.herdall.shared.model.classifyTouchedPath
-import dev.herdall.shared.model.formatAgentDisplayName
 import dev.herdall.shared.model.formatShortModelName
 import dev.herdall.shared.model.isScratchArtifactPath
 import kotlin.test.AfterTest
@@ -150,22 +146,15 @@ class UiPolishModelsTest {
         assertEquals("Cursor", cursorIde.harnessDisplayName)
         assertEquals("Cursor", cursorIde.stageSubtitleAgent)
         assertEquals("main", cursorIde.stageSubtitleBranch)
-        assertEquals("Opus 4.6", cursorIde.stageSubtitleModel)
-        assertEquals("Cursor · main · Opus 4.6", cursorIde.stageSubtitle)
 
         val grokCli = cursorIde.copy(surface = AgentSurface.CLI, model = "grok-4")
         assertEquals("Grok Build", grokCli.harnessDisplayName)
         assertEquals("Grok Build", grokCli.stageSubtitleAgent)
-        assertEquals("Grok Build · main · Grok 4", grokCli.stageSubtitle)
 
         val customRun = cursorIde.copy(run = RunMetadata(harness = "Custom Loop"))
         assertEquals("Custom Loop", customRun.harnessDisplayName)
         assertEquals("Custom Loop", customRun.stageSubtitleAgent)
 
-        assertEquals("OpenCode", formatAgentDisplayName("opencode"))
-        assertEquals("Cursor", formatAgentDisplayName("grok", surface = AgentSurface.IDE))
-        assertEquals("Grok Build", formatAgentDisplayName("grok", surface = AgentSurface.CLI))
-        assertEquals("Gemini CLI", formatAgentDisplayName("gemini"))
     }
 
     @Test
@@ -227,7 +216,7 @@ class UiPolishModelsTest {
     }
 
     @Test
-    fun doneTrailSuppressesOutWhenOutcomeCardPresentAndSkipsRawLast() {
+    fun receiptLineLeavesOutFilesAndReadOnlyIdleIsNotCompleted() {
         val withDetail = SessionSnapshot(
             sessionKey = "claude:done-detail",
             agent = AgentKind.CLAUDE,
@@ -250,34 +239,7 @@ class UiPolishModelsTest {
         // missionReceiptLine omits redundant "1 file" because FILES is in Grid
         assertEquals("Finished in 14m · $0.38", withDetail.missionReceiptLine)
 
-        val tags = withDetail.instrumentTrail.map { it.tag }
-        assertFalse("OUT" in tags, "OUT must be suppressed when lastOutcomeDetail is present")
-        assertFalse("LAST" in tags, "LAST must not lead on DONE")
-        assertEquals(listOf("GOAL", "FILE"), tags)
-        assertEquals("engine.rs, spec.md", withDetail.instrumentTrail[1].title)
-
-        // Without lastOutcomeDetail, DONE leads with OUT then GOAL then FILE
-        val withoutDetail = withDetail.copy(lastOutcomeDetail = null)
-        assertEquals(listOf("OUT", "GOAL", "FILE"), withoutDetail.instrumentTrail.map { it.tag })
-
-        // DONE with lastOutcomeDetail + empty goal/prompt/files + non-empty lastToolSummary must NEVER fall back to LAST
-        val bareDone = SessionSnapshot(
-            sessionKey = "claude:done-bare",
-            agent = AgentKind.CLAUDE,
-            projectName = "herdall",
-            status = SessionStatus.ENDED,
-            lastToolSummary = "Bash → grep -rn foo .",
-            lastOutcomeDetail = "## Summary\nDone cleanly.",
-            lastTurnDurationMs = 95_000L,
-        )
-        assertEquals(listOf("DONE"), bareDone.instrumentTrail.map { it.tag })
-        assertEquals("Finished in 1m 35s", bareDone.instrumentTrail.first().title)
-
-        val bareDoneNoDuration = bareDone.copy(lastTurnDurationMs = null)
-        assertEquals(listOf("DONE"), bareDoneNoDuration.instrumentTrail.map { it.tag })
-        assertEquals("Turn finished", bareDoneNoDuration.instrumentTrail.first().title)
-
-        // Read-only IDLE (isCompletedState == false) with lastOutcomeDetail must suppress duplicate OUT
+        // A finished answer without edits is not a completed task
         val readOnlyIdle = SessionSnapshot(
             sessionKey = "claude:idle-ro",
             agent = AgentKind.CLAUDE,
@@ -288,13 +250,10 @@ class UiPolishModelsTest {
             lastPromptPreview = "Where is foo called?",
         )
         assertFalse(readOnlyIdle.isCompletedState)
-        val roTags = readOnlyIdle.instrumentTrail.map { it.tag }
-        assertFalse("OUT" in roTags, "Read-only IDLE with lastOutcomeDetail must suppress duplicate OUT")
-        assertTrue("TASK" in roTags)
     }
 
     @Test
-    fun decodesEscalatedFromSubagentIdAndPopulatesLiveSurfaceAgentFields() {
+    fun decodesEscalatedFromSubagentId() {
         val store = A2uiStore()
         store.applyRawJson(
             """
@@ -329,12 +288,6 @@ class UiPolishModelsTest {
         )
         val sess = store.missionState.value.sessions["grok:ide"]!!
         assertEquals("sub-42", sess.waiting?.escalatedFromSubagentId)
-
-        val live = store.missionState.value.projectLiveSurface("Mac")
-        assertNotNull(live)
-        assertEquals("grok", live.agentRawName)
-        assertEquals("ide", live.surfaceRawName)
-        assertEquals("Cursor", live.harnessName)
     }
 
     @Test
@@ -394,11 +347,8 @@ class UiPolishModelsTest {
         val sess = store.missionState.value.sessions["ag:steps"]!!
         assertEquals(8, sess.planSteps.size)
         assertEquals(2, sess.completedStepsCount)
-        assertEquals(2, sess.activeStepsCount)
         assertFalse(sess.hasFailedSteps)
-        assertTrue(sess.hasChecklistSteps)
         // (2 + 0.5 * 2) / 8 = 3 / 8 = 0.375
-        assertEquals(0.375f, sess.stepProgressFraction!!, 0.0001f)
         assertEquals("Wire UI block (+1)", sess.activeStepHeadline)
 
         // STEPS sits before FILES and TOOLS in instrumentFacts
@@ -410,15 +360,12 @@ class UiPolishModelsTest {
         // Legacy payload omitting plan_steps defaults to emptyList()
         val legacy = store.missionState.value.sessions["claude:legacy"]!!
         assertTrue(legacy.planSteps.isEmpty())
-        assertFalse(legacy.hasChecklistSteps)
-        assertNull(legacy.stepProgressFraction)
         assertNull(legacy.activeStepHeadline)
 
         // Minimum floor 0.06f when all pending
         val allPending = legacy.copy(
             planSteps = (1..20).map { RunNode("p$it", "Step $it", "pending") },
         )
-        assertEquals(0.06f, allPending.stepProgressFraction!!, 0.0001f)
         assertNull(allPending.activeStepHeadline)
 
         // UTF-16 > 80 chars omits (+1) suffix
@@ -448,7 +395,6 @@ class UiPolishModelsTest {
                 metrics = linkedMapOf("Eval" to "92%", "Cost" to "$1.20", "Pass" to "98%"),
             ),
         )
-        assertFalse(withNodes.hasChecklistSteps)
         // Custom 3 run.metrics keeps all 3 slots without being displaced by STEPS
         assertEquals(listOf("Eval", "Cost", "Pass"), withNodes.instrumentFacts.map { it.label })
 
@@ -459,7 +405,6 @@ class UiPolishModelsTest {
                 metrics = linkedMapOf("Cost" to "$0.40"),
             ),
         )
-        assertTrue(withOneMetric.hasChecklistSteps)
         assertEquals(
             listOf("Cost" to "$0.40", "Progress" to "50%", "Steps" to "2/8"),
             withOneMetric.instrumentFacts.map { it.label to it.value },
@@ -467,7 +412,7 @@ class UiPolishModelsTest {
     }
 
     @Test
-    fun compactPlanStepsWindowPrioritizesErrorActivePrevDoneAndNextPending() {
+    fun planStepsReportFailuresAndDemoProgress() {
         val base = SessionSnapshot(
             sessionKey = "ag:win",
             agent = AgentKind.ANTIGRAVITY,
@@ -475,22 +420,6 @@ class UiPolishModelsTest {
             status = SessionStatus.RUNNING,
         )
 
-        // Standard 8 steps: 2 done, 1 active, 5 pending
-        val eightSteps = listOf(
-            RunNode("1", "S1", "done"),
-            RunNode("2", "S2", "done"),
-            RunNode("3", "S3", "active"),
-            RunNode("4", "S4", "pending"),
-            RunNode("5", "S5", "pending"),
-            RunNode("6", "S6", "pending"),
-            RunNode("7", "S7", "pending"),
-            RunNode("8", "S8", "pending"),
-        )
-        val s8 = base.copy(planSteps = eightSteps)
-        assertEquals(listOf("2", "3", "4", "5"), s8.compactPlanSteps(4).map { it.id })
-        assertEquals(listOf("2", "3", "4"), s8.compactPlanSteps(3).map { it.id })
-
-        // Error + 2 active + prev done with limit 4
         val withError = base.copy(
             planSteps = listOf(
                 RunNode("1", "S1", "done"),
@@ -502,23 +431,13 @@ class UiPolishModelsTest {
             ),
         )
         assertTrue(withError.hasFailedSteps)
-        assertEquals(listOf("2", "3", "4", "5"), withError.compactPlanSteps(4).map { it.id })
-        assertEquals(listOf("3", "4", "5"), withError.compactPlanSteps(3).map { it.id })
 
-        // Small list (<= limit) returns all steps unchanged
-        val small = base.copy(planSteps = eightSteps.take(3))
-        assertEquals(listOf("1", "2", "3"), small.compactPlanSteps(4).map { it.id })
-
-        // DemoMissionData primary herdall session showcases 2/8 checklist
+        // The demo's working session is at step 4 of 5
         val demo = DemoMissionData.buildInitialMissionState(1_700_000_000_000L)
-        val demoHerdall = demo.sessions["demo:herdall"]
-        assertNotNull(demoHerdall)
-        assertEquals(8, demoHerdall.planSteps.size)
-        assertEquals(2, demoHerdall.completedStepsCount)
-        assertEquals(1, demoHerdall.activeStepsCount)
-        assertTrue(demoHerdall.hasChecklistSteps)
-        assertEquals("Steps", demoHerdall.instrumentFacts[0].label)
-        assertEquals("2/8", demoHerdall.instrumentFacts[0].value)
+        val sync = demo.sessions[DemoMissionData.SYNC_KEY]
+        assertNotNull(sync)
+        assertEquals(3, sync.completedStepsCount)
+        assertEquals("Step 4 of 5", sync.stepText)
     }
 
     @Test
@@ -570,8 +489,6 @@ class UiPolishModelsTest {
         assertEquals("Bir görsel daha bunun hakkında ne düşünüyorsun?", mission.distinctLatestRequest)
 
         // instrumentTrail uses initialGoal as GOAL when digest.goal is absent
-        assertEquals("GOAL", mission.instrumentTrail.first().tag)
-        assertEquals("Polish cross-platform session goal context and file showcase", mission.instrumentTrail.first().title)
 
         // Legacy JSON omitting initial_goal and active_plan_path decodes cleanly
         val legacy = store.missionState.value.sessions["claude:legacy"]!!
@@ -621,9 +538,6 @@ class UiPolishModelsTest {
             ),
         )
         assertEquals("Digest mission goal", withDigestGoal.sessionGoalText)
-        assertEquals("GOAL", withDigestGoal.instrumentTrail.first().tag)
-        assertEquals("Digest mission goal", withDigestGoal.instrumentTrail.first().title)
-        assertEquals("Updating KMP and Swift", withDigestGoal.instrumentTrail.first().detail)
     }
 
     @Test
@@ -675,17 +589,6 @@ class UiPolishModelsTest {
             mixed.prioritizedShowcaseFiles,
         )
 
-        val fileRow = mixed.instrumentTrail.first { it.tag == "FILE" }
-        assertEquals("engine.rs, models.rs", fileRow.title)
-        assertEquals("+2 more", fileRow.detail)
-        assertFalse(fileRow.title.contains("ExportOptions-TestFlight-Upload.plist"))
-
-        // Completed branch also uses repo-first showcase
-        val completedMixed = mixed.copy(status = SessionStatus.ENDED)
-        val doneFileRow = completedMixed.instrumentTrail.first { it.tag == "FILE" }
-        assertEquals("engine.rs, models.rs", doneFileRow.title)
-        assertEquals("+2 more", doneFileRow.detail)
-
         // Scratch-only session falls back to scratch artifacts
         val scratchOnly = SessionSnapshot(
             sessionKey = "ag:scratch-only",
@@ -695,9 +598,6 @@ class UiPolishModelsTest {
             filesTouched = listOf(scratchPlist),
         )
         assertEquals(listOf(scratchPlist), scratchOnly.prioritizedShowcaseFiles)
-        val scratchRow = scratchOnly.instrumentTrail.first { it.tag == "FILE" }
-        assertEquals("ExportOptions-TestFlight-Upload.plist", scratchRow.title)
-        assertNull(scratchRow.detail)
     }
 
     @Test
@@ -732,7 +632,6 @@ class UiPolishModelsTest {
             "Bu commit'i origin/main'e push edeyim mi? İsterseniz docs/superpowers/ altındaki eski plan ve spec dosyalarını da temizleyebilirim.",
             withQuestion.outcomeClosingQuestion,
         )
-        assertTrue(withQuestion.outcomeHasRichStructure)
         assertTrue(withQuestion.stageCaptionLine.contains("Finished in"))
 
         // Legacy raw markdown without lastOutcomePreview strips syntax cleanly
@@ -797,7 +696,6 @@ class UiPolishModelsTest {
             dev.herdall.shared.model.ProactiveHandoffSignal.FIX_LOOP,
             fixLoop.proactiveHandoffSignal(emptyList(), nowMs),
         )
-        assertTrue(fixLoop.hasRunwayContent(emptyList(), nowMs))
 
         val stalled = base.copy(
             advisories = listOf(
@@ -888,7 +786,6 @@ class UiPolishModelsTest {
         )
         assertTrue(gate.isExtendable)
         assertEquals(174L, gate.remainingSeconds(now))
-        assertEquals("2:54 left", gate.countdownLabel(now))
         assertEquals("Expires in 2 minutes 54 seconds", gate.countdownAccessibilityLabel(now))
         assertFalse(gate.copy(maxExpiresAtMs = null).isExtendable)
         assertFalse(gate.copy(expiresAtMs = now + 540_000L).isExtendable)
@@ -908,7 +805,6 @@ class UiPolishModelsTest {
         assertEquals("Decide on computer", dev.herdall.shared.model.deferActionLabel("linux"))
         assertEquals("Decide on Alex's MacBook Pro", dev.herdall.shared.model.deferActionAccessibilityLabel("Alex's MacBook Pro"))
         assertEquals("Decide on your computer", dev.herdall.shared.model.deferActionAccessibilityLabel(null))
-        assertEquals("Waiting for Studio\u2026", dev.herdall.shared.model.gateWaitingForHostLabel("Studio"))
     }
 
     @Test

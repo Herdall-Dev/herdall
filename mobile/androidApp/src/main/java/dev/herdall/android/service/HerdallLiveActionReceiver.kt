@@ -1,5 +1,6 @@
 package dev.herdall.android.service
 
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -7,9 +8,9 @@ import androidx.core.app.NotificationManagerCompat
 import dev.herdall.android.HerdallApplication
 
 /**
- * Handles safe lock-screen notification actions (Decide on computer / Defer, Mute, Dismiss).
- * ARCHITECTURAL RED LINE: NEVER exposes 1-tap Allow from notifications or lock screen.
- * Uses `goAsync()` for network actions so Android does not freeze the process mid-request.
+ * The two things a notification can do besides opening the app: leave the answer to the computer and
+ * mute. Allow, Deny and More time must never be added here. Network calls run under `goAsync()` so
+ * Android does not freeze the process in the middle of a request.
  */
 class HerdallLiveActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -67,5 +68,40 @@ class HerdallLiveActionReceiver : BroadcastReceiver() {
         const val EXTRA_GATE_ID = "gate_id"
         const val EXTRA_PAYLOAD_DIGEST = "payload_digest"
         const val EXTRA_HOST_ID = "host_id"
+
+        fun muteIntent(context: Context, requestCode: Int, sessionKey: String, hostId: String?): PendingIntent =
+            broadcast(context, requestCode, ACTION_MUTE_SESSION, hostId) {
+                putExtra(EXTRA_SESSION_KEY, sessionKey)
+            }
+
+        fun deferIntent(
+            context: Context,
+            requestCode: Int,
+            sessionKey: String,
+            gateId: String,
+            payloadDigest: String,
+            hostId: String?,
+        ): PendingIntent = broadcast(context, requestCode, ACTION_DEFER_GATE, hostId) {
+            putExtra(EXTRA_SESSION_KEY, sessionKey)
+            putExtra(EXTRA_GATE_ID, gateId)
+            putExtra(EXTRA_PAYLOAD_DIGEST, payloadDigest)
+        }
+
+        private fun broadcast(
+            context: Context,
+            requestCode: Int,
+            action: String,
+            hostId: String?,
+            extras: Intent.() -> Unit,
+        ): PendingIntent {
+            val intent = Intent(context, HerdallLiveActionReceiver::class.java).setAction(action).apply(extras)
+            if (!hostId.isNullOrBlank()) intent.putExtra(EXTRA_HOST_ID, hostId)
+            return PendingIntent.getBroadcast(
+                context,
+                requestCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
     }
 }

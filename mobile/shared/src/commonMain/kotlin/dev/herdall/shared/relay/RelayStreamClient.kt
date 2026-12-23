@@ -3,11 +3,15 @@ package dev.herdall.shared.relay
 import dev.herdall.shared.crypto.P256KeyPair
 import dev.herdall.shared.crypto.PlatformCrypto
 import dev.herdall.shared.model.AgentKind
+import dev.herdall.shared.model.FilePreviewRequest
 import dev.herdall.shared.model.FilePreviewResponse
 import dev.herdall.shared.model.GateDecision
 import dev.herdall.shared.model.GateExtendResponse
 import dev.herdall.shared.model.HandoffResponse
 import dev.herdall.shared.model.HostCapabilities
+import dev.herdall.shared.model.HostNoReplyException
+import dev.herdall.shared.model.HostRefusedException
+import dev.herdall.shared.model.HostUnreachableException
 import dev.herdall.shared.model.PairExchangeResponse
 import dev.herdall.shared.model.PairedHostConfig
 import dev.herdall.shared.model.PairingPayload
@@ -132,6 +136,10 @@ interface RelaySessionHandle {
         path: String,
         mode: String = "auto",
     ): FilePreviewResponse
+
+    /** One request for a text, or for one part of an image if [request] accepts images. */
+    suspend fun fetchFilePreviewPart(sessionKey: String, request: FilePreviewRequest): FilePreviewResponse =
+        fetchFilePreview(sessionKey, request.path, request.mode)
 }
 
 open class RelayStreamClient(
@@ -447,7 +455,7 @@ open class RelayStreamClient(
                         geCopy
                     }
                     for (d in gateExtendsToFail) {
-                        d.complete(Result.failure(IllegalStateException(reason)))
+                        d.complete(Result.failure(HostNoReplyException(reason)))
                     }
                     val (toFail, handoffsToFail, previewsToFail) = cipherMutex.withLock {
                         val copy = pendingRpcs.values.toList()
@@ -459,10 +467,10 @@ open class RelayStreamClient(
                         Triple(copy, hCopy, fpCopy)
                     }
                     for (d in toFail) {
-                        d.complete(Result.failure(IllegalStateException(reason)))
+                        d.complete(Result.failure(HostNoReplyException(reason)))
                     }
                     for (d in handoffsToFail) {
-                        d.complete(Result.failure(IllegalStateException(reason)))
+                        d.complete(Result.failure(HostNoReplyException(reason)))
                     }
                     for (entry in previewsToFail) {
                         entry.deferred.complete(
@@ -522,12 +530,12 @@ open class RelayStreamClient(
                         }
                         if (!enqueueEncrypted(obj)) {
                             cipherMutex.withLock { pendingRpcs.remove(callId) }
-                            return Result.failure(IllegalStateException("Relay session not ready"))
+                            return Result.failure(HostUnreachableException("Relay session not ready"))
                         }
                         return withTimeoutOrNull(10_000L) { deferred.await() }
                             ?: run {
                                 cipherMutex.withLock { pendingRpcs.remove(callId) }
-                                Result.failure(IllegalStateException("Relay action timed out"))
+                                Result.failure(HostNoReplyException("Relay action timed out"))
                             }
                     }
 
@@ -546,12 +554,12 @@ open class RelayStreamClient(
                         }
                         if (!enqueueEncrypted(obj)) {
                             cipherMutex.withLock { pendingRpcs.remove(callId) }
-                            return Result.failure(IllegalStateException("Relay session not ready"))
+                            return Result.failure(HostUnreachableException("Relay session not ready"))
                         }
                         return withTimeoutOrNull(10_000L) { deferred.await() }
                             ?: run {
                                 cipherMutex.withLock { pendingRpcs.remove(callId) }
-                                Result.failure(IllegalStateException("Relay push token sync timed out"))
+                                Result.failure(HostNoReplyException("Relay push token sync timed out"))
                             }
                     }
 
@@ -596,12 +604,12 @@ open class RelayStreamClient(
                         }
                         if (!enqueueEncrypted(obj)) {
                             cipherMutex.withLock { pendingRpcs.remove(callId) }
-                            return Result.failure(IllegalStateException("Relay session not ready"))
+                            return Result.failure(HostUnreachableException("Relay session not ready"))
                         }
                         return withTimeoutOrNull(10_000L) { deferred.await() }
                             ?: run {
                                 cipherMutex.withLock { pendingRpcs.remove(callId) }
-                                Result.failure(IllegalStateException("Relay approval request timed out"))
+                                Result.failure(HostNoReplyException("Relay approval request timed out"))
                             }
                     }
 
@@ -624,12 +632,12 @@ open class RelayStreamClient(
                         }
                         if (!enqueueEncrypted(obj)) {
                             cipherMutex.withLock { pendingGateExtends.remove(callId) }
-                            return Result.failure(IllegalStateException("Relay session not ready"))
+                            return Result.failure(HostUnreachableException("Relay session not ready"))
                         }
                         return withTimeoutOrNull(10_000L) { deferred.await() }
                             ?: run {
                                 cipherMutex.withLock { pendingGateExtends.remove(callId) }
-                                Result.failure(IllegalStateException("Relay request for more time timed out"))
+                                Result.failure(HostNoReplyException("Relay request for more time timed out"))
                             }
                     }
 
@@ -654,12 +662,12 @@ open class RelayStreamClient(
                         }
                         if (!enqueueEncrypted(obj)) {
                             cipherMutex.withLock { pendingRpcs.remove(callId) }
-                            return Result.failure(IllegalStateException("Relay session not ready"))
+                            return Result.failure(HostUnreachableException("Relay session not ready"))
                         }
                         return withTimeoutOrNull(10_000L) { deferred.await() }
                             ?: run {
                                 cipherMutex.withLock { pendingRpcs.remove(callId) }
-                                Result.failure(IllegalStateException("Relay rule revoke request timed out"))
+                                Result.failure(HostNoReplyException("Relay rule revoke request timed out"))
                             }
                     }
 
@@ -684,12 +692,12 @@ open class RelayStreamClient(
                         }
                         if (!enqueueEncrypted(obj)) {
                             cipherMutex.withLock { pendingRpcs.remove(callId) }
-                            return Result.failure(IllegalStateException("Relay session not ready"))
+                            return Result.failure(HostUnreachableException("Relay session not ready"))
                         }
                         return withTimeoutOrNull(10_000L) { deferred.await() }
                             ?: run {
                                 cipherMutex.withLock { pendingRpcs.remove(callId) }
-                                Result.failure(IllegalStateException("Relay steering request timed out"))
+                                Result.failure(HostNoReplyException("Relay steering request timed out"))
                             }
                     }
 
@@ -712,12 +720,12 @@ open class RelayStreamClient(
                         }
                         if (!enqueueEncrypted(obj)) {
                             cipherMutex.withLock { pendingRpcs.remove(callId) }
-                            return Result.failure(IllegalStateException("Relay session not ready"))
+                            return Result.failure(HostUnreachableException("Relay session not ready"))
                         }
                         return withTimeoutOrNull(10_000L) { deferred.await() }
                             ?: run {
                                 cipherMutex.withLock { pendingRpcs.remove(callId) }
-                                Result.failure(IllegalStateException("Relay steering cancel timed out"))
+                                Result.failure(HostNoReplyException("Relay steering cancel timed out"))
                             }
                     }
 
@@ -741,12 +749,12 @@ open class RelayStreamClient(
                         }
                         if (!enqueueEncrypted(obj)) {
                             cipherMutex.withLock { pendingRpcs.remove(callId) }
-                            return Result.failure(IllegalStateException("Relay session not ready"))
+                            return Result.failure(HostUnreachableException("Relay session not ready"))
                         }
                         return withTimeoutOrNull(10_000L) { deferred.await() }
                             ?: run {
                                 cipherMutex.withLock { pendingRpcs.remove(callId) }
-                                Result.failure(IllegalStateException("Relay pause request timed out"))
+                                Result.failure(HostNoReplyException("Relay pause request timed out"))
                             }
                     }
 
@@ -780,12 +788,12 @@ open class RelayStreamClient(
                         }
                         if (!enqueueEncrypted(obj)) {
                             cipherMutex.withLock { pendingRpcs.remove(callId) }
-                            return Result.failure(IllegalStateException("Relay session not ready"))
+                            return Result.failure(HostUnreachableException("Relay session not ready"))
                         }
                         return withTimeoutOrNull(15_000L) { deferred.await() }
                             ?: run {
                                 cipherMutex.withLock { pendingRpcs.remove(callId) }
-                                Result.failure(IllegalStateException("Relay image chunk timed out"))
+                                Result.failure(HostNoReplyException("Relay image chunk timed out"))
                             }
                     }
 
@@ -808,12 +816,12 @@ open class RelayStreamClient(
                         }
                         if (!enqueueEncrypted(obj)) {
                             cipherMutex.withLock { pendingRpcs.remove(callId) }
-                            return Result.failure(IllegalStateException("Relay session not ready"))
+                            return Result.failure(HostUnreachableException("Relay session not ready"))
                         }
                         return withTimeoutOrNull(15_000L) { deferred.await() }
                             ?: run {
                                 cipherMutex.withLock { pendingRpcs.remove(callId) }
-                                Result.failure(IllegalStateException("Relay Plan-Mode launch timed out"))
+                                Result.failure(HostNoReplyException("Relay Plan-Mode launch timed out"))
                             }
                     }
 
@@ -836,12 +844,12 @@ open class RelayStreamClient(
                         }
                         if (!enqueueEncrypted(obj)) {
                             cipherMutex.withLock { pendingRpcs.remove(callId) }
-                            return Result.failure(IllegalStateException("Relay session not ready"))
+                            return Result.failure(HostUnreachableException("Relay session not ready"))
                         }
                         return withTimeoutOrNull(15_000L) { deferred.await() }
                             ?: run {
                                 cipherMutex.withLock { pendingRpcs.remove(callId) }
-                                Result.failure(IllegalStateException("Relay idle reply timed out"))
+                                Result.failure(HostNoReplyException("Relay idle reply timed out"))
                             }
                     }
 
@@ -866,12 +874,12 @@ open class RelayStreamClient(
                         }
                         if (!enqueueEncrypted(obj)) {
                             cipherMutex.withLock { pendingHandoffs.remove(callId) }
-                            return Result.failure(IllegalStateException("Relay session not ready"))
+                            return Result.failure(HostUnreachableException("Relay session not ready"))
                         }
                         return withTimeoutOrNull(10_000L) { deferred.await() }
                             ?: run {
                                 cipherMutex.withLock { pendingHandoffs.remove(callId) }
-                                Result.failure(IllegalStateException("Relay handoff request timed out"))
+                                Result.failure(HostNoReplyException("Relay handoff request timed out"))
                             }
                     }
 
@@ -879,7 +887,14 @@ open class RelayStreamClient(
                         sessionKey: String,
                         path: String,
                         mode: String,
+                    ): FilePreviewResponse =
+                        fetchFilePreviewPart(sessionKey, FilePreviewRequest(path = path, mode = mode))
+
+                    override suspend fun fetchFilePreviewPart(
+                        sessionKey: String,
+                        request: FilePreviewRequest,
                     ): FilePreviewResponse {
+                        val path = request.path
                         val displayName = path.substringAfterLast('/')
                         val fileClass = classifyTouchedPath(path).fileClass.wireName
                         val (callId, deferred) = cipherMutex.withLock {
@@ -894,8 +909,8 @@ open class RelayStreamClient(
                                 put("t", "file_preview_req")
                                 put("call_id", callId)
                                 put("session_key", sessionKey)
-                                put("path", path)
-                                put("mode", mode)
+                                // The same fields as the body over the local network.
+                                json.encodeToJsonElement(request).jsonObject.forEach { (key, value) -> put(key, value) }
                             }
                             if (!enqueueEncrypted(obj)) {
                                 return FilePreviewResponse(
@@ -907,7 +922,7 @@ open class RelayStreamClient(
                                     errorMessage = "Mac host is offline. Reconnect to preview files.",
                                 )
                             }
-                            return withTimeoutOrNull(10_000L) { deferred.await() }
+                            return withTimeoutOrNull(request.replyTimeoutMs) { deferred.await() }
                                 ?: FilePreviewResponse(
                                     ok = false,
                                     path = path,
@@ -1092,6 +1107,7 @@ open class RelayStreamClient(
                                             val callId = inner["call_id"]?.jsonPrimitive?.contentOrNull ?: continue
                                             val ok = inner["ok"]?.jsonPrimitive?.booleanOrNull ?: false
                                             val err = inner["error"]?.jsonPrimitive?.contentOrNull
+                                            val code = inner["error_code"]?.jsonPrimitive?.contentOrNull
                                             val deferred = cipherMutex.withLock { pendingHandoffs.remove(callId) }
                                             if (deferred != null) {
                                                 if (ok) {
@@ -1101,7 +1117,7 @@ open class RelayStreamClient(
                                                     if (parsed != null) deferred.complete(Result.success(parsed))
                                                     else deferred.complete(Result.failure(IllegalStateException("Malformed handoff response")))
                                                 } else {
-                                                    deferred.complete(Result.failure(IllegalStateException(err ?: "Handoff unavailable")))
+                                                    deferred.complete(Result.failure(HostRefusedException(code, err ?: "Handoff unavailable")))
                                                 }
                                             }
                                         }
@@ -1148,6 +1164,7 @@ open class RelayStreamClient(
                                             val callId = inner["call_id"]?.jsonPrimitive?.contentOrNull ?: continue
                                             val ok = inner["ok"]?.jsonPrimitive?.booleanOrNull ?: false
                                             val err = inner["error"]?.jsonPrimitive?.contentOrNull
+                                            val code = inner["error_code"]?.jsonPrimitive?.contentOrNull
                                             val deferred = cipherMutex.withLock { pendingGateExtends.remove(callId) }
                                             if (deferred != null) {
                                                 if (ok) {
@@ -1161,7 +1178,7 @@ open class RelayStreamClient(
                                                         )
                                                     )
                                                 } else {
-                                                    deferred.complete(Result.failure(IllegalStateException(err ?: "Relay RPC failed")))
+                                                    deferred.complete(Result.failure(HostRefusedException(code, err ?: "Relay RPC failed")))
                                                 }
                                             }
                                         }
@@ -1169,10 +1186,11 @@ open class RelayStreamClient(
                                             val callId = inner["call_id"]?.jsonPrimitive?.contentOrNull ?: continue
                                             val ok = inner["ok"]?.jsonPrimitive?.booleanOrNull ?: false
                                             val err = inner["error"]?.jsonPrimitive?.contentOrNull
+                                            val code = inner["error_code"]?.jsonPrimitive?.contentOrNull
                                             val deferred = cipherMutex.withLock { pendingRpcs.remove(callId) }
                                             if (deferred != null) {
                                                 if (ok) deferred.complete(Result.success(Unit))
-                                                else deferred.complete(Result.failure(IllegalStateException(err ?: "Relay RPC failed")))
+                                                else deferred.complete(Result.failure(HostRefusedException(code, err ?: "Relay RPC failed")))
                                             }
                                         }
                                         "revoked" -> {

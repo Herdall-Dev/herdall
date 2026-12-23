@@ -1,10 +1,14 @@
 package dev.herdall.shared.i18n
 
+import dev.herdall.shared.model.AnswerCapability
 import dev.herdall.shared.model.GateFallbackReason
 import dev.herdall.shared.model.GateRiskLevel
+import dev.herdall.shared.model.HostAction
+import dev.herdall.shared.model.HostProblem
+import dev.herdall.shared.model.InboxSection
 import dev.herdall.shared.model.PairingErrorAdvice
 import dev.herdall.shared.model.QuotaAutoResumeState
-import dev.herdall.shared.model.TransportKind
+import dev.herdall.shared.model.SteeringMode
 import dev.herdall.shared.model.WaitReason
 
 internal object HerdallSharedStrings {
@@ -23,11 +27,6 @@ internal object HerdallSharedStrings {
     fun deferActionAccessibilityLabel(host: String, locale: HerdallLocale = loc()): String = when (locale) {
         HerdallLocale.EN -> "Decide on $host"
         HerdallLocale.TR -> "$host üzerinde cevapla"
-    }
-
-    fun gateWaitingForHost(host: String, locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> "Waiting for $host\u2026"
-        HerdallLocale.TR -> "$host bekleniyor\u2026"
     }
 
     fun gateTimeoutHint(
@@ -163,8 +162,7 @@ internal object HerdallSharedStrings {
     }
 
     fun diagnosePairingError(rawMessage: String?, locale: HerdallLocale = loc()): PairingErrorAdvice {
-        val msg = rawMessage?.trim().orEmpty()
-        val lower = msg.lowercase()
+        val lower = rawMessage?.trim().orEmpty().lowercase()
         return when (locale) {
             HerdallLocale.EN -> when {
                 lower.contains("offline") || lower.contains("asleep") ->
@@ -202,7 +200,7 @@ internal object HerdallSharedStrings {
                 else ->
                     PairingErrorAdvice(
                         title = "Couldn't connect",
-                        guidance = msg.ifBlank { "Check that Herdall is running on your computer and try scanning again." },
+                        guidance = "Check that Herdall is running on your computer and try scanning again.",
                         suggestOpenSettings = false,
                     )
             }
@@ -242,72 +240,122 @@ internal object HerdallSharedStrings {
                 else ->
                     PairingErrorAdvice(
                         title = "Bağlanılamadı",
-                        guidance = msg.ifBlank { "Bilgisayarında Herdall'ın çalıştığını kontrol et ve tekrar dene." },
+                        guidance = "Bilgisayarında Herdall'ın çalıştığını kontrol et ve tekrar dene.",
                         suggestOpenSettings = false,
                     )
             }
         }
     }
 
-    // Controller fallback error / notice strings
+    // What went wrong between this phone and the computer: what happened, then what to do.
     fun errNotConnected(locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> "Not connected"
-        HerdallLocale.TR -> "Bağlı değil"
+        HerdallLocale.EN -> "No computer is connected. Pair one first."
+        HerdallLocale.TR -> "Bağlı bilgisayar yok. Önce bir bilgisayar eşleştir."
     }
 
-    fun errHostOffline(locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> "Computer is offline"
-        HerdallLocale.TR -> "Bilgisayar çevrimdışı"
+    fun errOtherComputerPicked(locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "You switched to another computer, so the screenshot was not sent."
+        HerdallLocale.TR -> "Başka bir bilgisayara geçtin, bu yüzden ekran görüntüsü gönderilmedi."
     }
 
-    fun errQueueNote(locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> "Could not queue note"
-        HerdallLocale.TR -> "Not sıraya eklenemedi"
+    fun hostProblem(problem: HostProblem, action: HostAction, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> when (problem) {
+            HostProblem.NOT_ALLOWED -> "This phone may not do that. Allow it in Herdall on your computer."
+            HostProblem.PHONE_REMOVED -> "This phone was removed on the computer. Pair it again."
+            HostProblem.REQUEST_ANSWERED ->
+                if (action == HostAction.ANSWER) "That request was already answered. Your answer was not used."
+                else "That request was already answered."
+            HostProblem.REQUEST_EXPIRED -> "Time ran out for this request. Answer on your computer."
+            HostProblem.AGENT_MOVED_ON -> "The agent has moved on and no longer needs an answer."
+            HostProblem.REQUEST_CLOSED -> "That request is no longer open."
+            HostProblem.REQUEST_CHANGED -> "The request has changed. Read it again before you answer."
+            HostProblem.REQUEST_NOT_EXTENDABLE -> "This request can't get more time. Answer now or on your computer."
+            HostProblem.SESSION_GONE -> "Your computer no longer has this session. Go back to the list."
+            HostProblem.SESSION_ACTIVE -> "The agent is working again. Send this as a note instead."
+            HostProblem.AGENT_UNSUPPORTED -> "This agent can't do that from the phone. Use your computer."
+            HostProblem.TOO_MANY_NOTES -> "Too many notes are waiting. Wait until the agent has read them, or clear them."
+            HostProblem.EMPTY_TEXT -> "There is no text to send. Write something first."
+            HostProblem.BUSY -> "Your computer is busy with other requests. Try again in a moment."
+            HostProblem.FOLDER_NOT_ALLOWED -> "Phones may not start agents in this project folder. Add the folder in Herdall on your computer."
+            HostProblem.FOLDER_MISSING -> "Your computer can't find the project folder. Check whether it was moved."
+            HostProblem.START_FAILED -> "The agent did not start. Check on your computer that it is installed."
+            HostProblem.IMAGE_TOO_LARGE -> "The image is too large. Send a smaller one."
+            HostProblem.IMAGE_UNSUPPORTED -> "This kind of image does not work. Use PNG, JPEG or WebP."
+            HostProblem.TRANSFER_FAILED -> "The image did not arrive in one piece. Send it again."
+            HostProblem.UNREACHABLE -> "Your computer is off or can't be reached. Check it, then try again."
+            HostProblem.NO_REPLY ->
+                if (action.isSentOnce) "Your computer did not reply. Check there whether it arrived before you try again."
+                else "Your computer did not reply. Try again."
+            HostProblem.OLD_COMPUTER -> "Herdall on your computer is too old for this. Update it there."
+            HostProblem.UNKNOWN -> when (action) {
+                HostAction.ANSWER -> "Your answer was not accepted. Try again or answer on your computer."
+                HostAction.MORE_TIME -> "Couldn't add time. Try again or answer on your computer."
+                HostAction.REVOKE_RULE -> "Couldn't take the rule back. Try again."
+                HostAction.NOTE -> "Your note was not accepted. Try again."
+                HostAction.CLEAR_NOTES -> "Couldn't clear the waiting notes. Try again."
+                HostAction.PAUSE -> "Couldn't pause the agent. Try again."
+                HostAction.SCREENSHOT -> "The screenshot was not accepted. Try again."
+                HostAction.PLAN -> "Couldn't start the plan. Try again or start it on your computer."
+                HostAction.REPLY -> "Your reply was not accepted. Try again."
+                HostAction.BRIEF -> "Couldn't prepare the brief. Try again."
+                HostAction.CLEAR_ERROR -> "Couldn't clear the error. Try again."
+                HostAction.OTHER -> "That did not work. Try again."
+            }
+        }
+        HerdallLocale.TR -> when (problem) {
+            HostProblem.NOT_ALLOWED -> "Bu telefonun buna izni yok. Bilgisayarındaki Herdall'da izin ver."
+            HostProblem.PHONE_REMOVED -> "Bu telefon bilgisayardan kaldırıldı. Yeniden eşleştir."
+            HostProblem.REQUEST_ANSWERED ->
+                if (action == HostAction.ANSWER) "O istek zaten cevaplandı. Senin cevabın kullanılmadı."
+                else "O istek zaten cevaplandı."
+            HostProblem.REQUEST_EXPIRED -> "Bu isteğin süresi doldu. Bilgisayarında cevapla."
+            HostProblem.AGENT_MOVED_ON -> "Ajan yoluna devam etti, artık cevap gerekmiyor."
+            HostProblem.REQUEST_CLOSED -> "O istek artık açık değil."
+            HostProblem.REQUEST_CHANGED -> "İstek değişti. Cevaplamadan önce yeniden oku."
+            HostProblem.REQUEST_NOT_EXTENDABLE -> "Bu isteğe ek süre verilemez. Şimdi ya da bilgisayarında cevapla."
+            HostProblem.SESSION_GONE -> "Bu oturum artık bilgisayarında yok. Listeye dön."
+            HostProblem.SESSION_ACTIVE -> "Ajan yeniden çalışıyor. Bunu not olarak gönder."
+            HostProblem.AGENT_UNSUPPORTED -> "Bu ajan bunu telefondan yapamıyor. Bilgisayarını kullan."
+            HostProblem.TOO_MANY_NOTES -> "Bekleyen çok fazla not var. Ajanın okumasını bekle ya da notları temizle."
+            HostProblem.EMPTY_TEXT -> "Gönderilecek metin yok. Önce bir şey yaz."
+            HostProblem.BUSY -> "Bilgisayarın başka isteklerle meşgul. Biraz sonra tekrar dene."
+            HostProblem.FOLDER_NOT_ALLOWED -> "Telefonlar bu proje klasöründe ajan başlatamaz. Klasörü bilgisayarındaki Herdall'a ekle."
+            HostProblem.FOLDER_MISSING -> "Bilgisayarın proje klasörünü bulamıyor. Taşınıp taşınmadığına bak."
+            HostProblem.START_FAILED -> "Ajan başlamadı. Bilgisayarında kurulu olduğunu kontrol et."
+            HostProblem.IMAGE_TOO_LARGE -> "Görsel çok büyük. Daha küçük bir tane gönder."
+            HostProblem.IMAGE_UNSUPPORTED -> "Bu görsel türü desteklenmiyor. PNG, JPEG veya WebP kullan."
+            HostProblem.TRANSFER_FAILED -> "Görsel eksik ulaştı. Yeniden gönder."
+            HostProblem.UNREACHABLE -> "Bilgisayarın kapalı ya da ulaşılamıyor. Kontrol et, sonra tekrar dene."
+            HostProblem.NO_REPLY ->
+                if (action.isSentOnce) "Bilgisayarın yanıt vermedi. Tekrar denemeden önce orada ulaşıp ulaşmadığına bak."
+                else "Bilgisayarın yanıt vermedi. Tekrar dene."
+            HostProblem.OLD_COMPUTER -> "Bilgisayarındaki Herdall bunun için çok eski. Orada güncelle."
+            HostProblem.UNKNOWN -> when (action) {
+                HostAction.ANSWER -> "Cevabın kabul edilmedi. Tekrar dene ya da bilgisayarında cevapla."
+                HostAction.MORE_TIME -> "Süre uzatılamadı. Tekrar dene ya da bilgisayarında cevapla."
+                HostAction.REVOKE_RULE -> "Kural geri alınamadı. Tekrar dene."
+                HostAction.NOTE -> "Notun kabul edilmedi. Tekrar dene."
+                HostAction.CLEAR_NOTES -> "Bekleyen notlar temizlenemedi. Tekrar dene."
+                HostAction.PAUSE -> "Ajan duraklatılamadı. Tekrar dene."
+                HostAction.SCREENSHOT -> "Ekran görüntüsü kabul edilmedi. Tekrar dene."
+                HostAction.PLAN -> "Plan başlatılamadı. Tekrar dene ya da bilgisayarında başlat."
+                HostAction.REPLY -> "Yanıtın kabul edilmedi. Tekrar dene."
+                HostAction.BRIEF -> "Özet hazırlanamadı. Tekrar dene."
+                HostAction.CLEAR_ERROR -> "Hata temizlenemedi. Tekrar dene."
+                HostAction.OTHER -> "Bu işlem olmadı. Tekrar dene."
+            }
+        }
     }
 
-    fun errClearNotes(locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> "Could not clear queued notes"
-        HerdallLocale.TR -> "Sıradaki notlar temizlenemedi"
-    }
-
-    fun errPauseTurn(locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> "Could not pause turn"
-        HerdallLocale.TR -> "Tur duraklatılamadı"
-    }
-
+    // Pictures and notices
     fun errScreenshotTooLarge(locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> "Screenshot exceeds 2 MB limit"
-        HerdallLocale.TR -> "Ekran görüntüsü 2 MB sınırını aşıyor"
-    }
-
-    fun errScreenshotUpload(locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> "Screenshot upload failed"
-        HerdallLocale.TR -> "Ekran görüntüsü gönderilemedi"
+        HerdallLocale.EN -> "The screenshot is larger than 2 MB. Send a smaller one."
+        HerdallLocale.TR -> "Ekran görüntüsü 2 MB'tan büyük. Daha küçük bir tane gönder."
     }
 
     fun errDecodeImage(locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> "Could not decode image data"
-        HerdallLocale.TR -> "Görsel verisi okunamadı"
-    }
-
-    fun errApprovalFailed(locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> "Approval decision failed"
-        HerdallLocale.TR -> "Onay kararı gönderilemedi"
-    }
-
-    fun errExtendFailed(locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> "Couldn't add time"
-        HerdallLocale.TR -> "Süre uzatılamadı"
-    }
-
-    fun errClearError(locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> "Failed to clear error"
-        HerdallLocale.TR -> "Hata temizlenemedi"
-    }
-
-    fun errActionFailed(locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> "Action failed"
-        HerdallLocale.TR -> "İşlem başarısız oldu"
+        HerdallLocale.EN -> "This image could not be read. Choose another one."
+        HerdallLocale.TR -> "Bu görsel okunamadı. Başka bir tane seç."
     }
 
     fun noticeScreenshotSent(demo: Boolean, locale: HerdallLocale = loc()): String = when (locale) {
@@ -315,63 +363,513 @@ internal object HerdallSharedStrings {
         HerdallLocale.TR -> if (demo) "Ekran görüntüsü bilgisayara gönderildi (demo)" else "Ekran görüntüsü bilgisayara gönderildi"
     }
 
-    fun transportDisplayLabel(transport: TransportKind, locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> when (transport) {
-            TransportKind.LAN -> "Local Wi-Fi"
-            TransportKind.TAILSCALE -> "Tailscale"
-            TransportKind.RELAY -> "Encrypted relay"
-            TransportKind.LOOPBACK -> "Local"
-        }
-        HerdallLocale.TR -> when (transport) {
-            TransportKind.LAN -> "Yerel ağ"
-            TransportKind.TAILSCALE -> "Tailscale"
-            TransportKind.RELAY -> "Şifreli aktarım"
-            TransportKind.LOOPBACK -> "Yerel"
-        }
-    }
-
-    fun liveBadgeHigh(locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> "High"
-        HerdallLocale.TR -> "Yüksek"
-    }
-
-    fun liveBadgeMed(locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> "Med"
-        HerdallLocale.TR -> "Orta"
-    }
-
-    fun liveBadgeLow(locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> "Low"
-        HerdallLocale.TR -> "Düşük"
-    }
-
-    fun liveBadgeQuestion(locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> "Question"
-        HerdallLocale.TR -> "Soru"
-    }
-
-    fun liveBadgeError(locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> "Error"
-        HerdallLocale.TR -> "Hata"
-    }
-
-    fun liveBadgeRunning(locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> "Running"
-        HerdallLocale.TR -> "Çalışıyor"
-    }
-
-    fun errRuleRevokeFailed(locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> "Could not revoke session rule. Try again."
-        HerdallLocale.TR -> "Oturum kuralı geri alınamadı. Tekrar dene."
-    }
-
     fun replyResumedNotice(agentName: String, demo: Boolean = false, locale: HerdallLocale = loc()): String = when (locale) {
         HerdallLocale.EN -> if (demo) "Resumed $agentName session (demo)" else "Sent reply to resume $agentName on your computer"
         HerdallLocale.TR -> if (demo) "$agentName oturumu devam ettirildi (demo)" else "$agentName oturumunu devam ettirmek için yanıt gönderildi"
     }
 
-    fun errIdleReplyFailed(detail: String?, locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> detail?.takeIf { it.isNotBlank() } ?: "Could not send reply to idle session. Try again."
-        HerdallLocale.TR -> detail?.takeIf { it.isNotBlank() } ?: "Boştaki oturuma yanıt gönderilemedi. Tekrar dene."
+    // region Inbox (InboxModels.kt)
+
+    fun inboxSectionTitle(section: InboxSection, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> when (section) {
+            InboxSection.NEEDS_YOU -> "Needs you"
+            InboxSection.FAILED -> "Failed"
+            InboxSection.DONE -> "Done"
+            InboxSection.WORKING -> "Working"
+            InboxSection.EARLIER -> "Earlier"
+        }
+        HerdallLocale.TR -> when (section) {
+            InboxSection.NEEDS_YOU -> "Seni bekliyor"
+            InboxSection.FAILED -> "Başarısız"
+            InboxSection.DONE -> "Bitti"
+            InboxSection.WORKING -> "Çalışıyor"
+            InboxSection.EARLIER -> "Daha önce"
+        }
     }
+
+    fun genericAgentName(locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Agent"
+        HerdallLocale.TR -> "Ajan"
+    }
+
+    fun pinnedWord(locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Pinned"
+        HerdallLocale.TR -> "Sabitlendi"
+    }
+
+    fun mutedWord(locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Muted"
+        HerdallLocale.TR -> "Sessizde"
+    }
+
+    fun wantsToEdit(path: String?, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> if (path == null) "Wants to edit a file" else "Wants to edit $path"
+        HerdallLocale.TR -> if (path == null) "Bir dosyayı düzenlemek istiyor" else "$path dosyasını düzenlemek istiyor"
+    }
+
+    fun wantsToRun(command: String, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> if (command.isEmpty()) "Wants to run a command" else "Wants to run $command"
+        HerdallLocale.TR -> if (command.isEmpty()) "Bir komut çalıştırmak istiyor" else "Çalıştırmak istiyor: $command"
+    }
+
+    fun wantsToRead(path: String, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Wants to read $path"
+        HerdallLocale.TR -> "$path dosyasını okumak istiyor"
+    }
+
+    fun wantsToUse(tool: String, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Wants to use $tool"
+        HerdallLocale.TR -> "$tool aracını kullanmak istiyor"
+    }
+
+    fun wantsPlanReview(locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Has a plan for you to review"
+        HerdallLocale.TR -> "Hazırladığı planı incelemeni bekliyor"
+    }
+
+    fun wantsReview(locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Has something for you to review"
+        HerdallLocale.TR -> "İncelemeni bekliyor"
+    }
+
+    fun hitUsageLimit(locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Hit its usage limit"
+        HerdallLocale.TR -> "Kullanım sınırına ulaştı"
+    }
+
+    fun stoppedWithError(locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Stopped with an error"
+        HerdallLocale.TR -> "Bir hatayla durdu"
+    }
+
+    fun finishedIn(duration: String, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Finished in $duration"
+        HerdallLocale.TR -> "$duration içinde bitti"
+    }
+
+    fun finishedLine(locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Finished"
+        HerdallLocale.TR -> "Bitti"
+    }
+
+    fun idleLine(locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Ready for the next task"
+        HerdallLocale.TR -> "Yeni göreve hazır"
+    }
+
+    fun noNewsLine(locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "No news for a while"
+        HerdallLocale.TR -> "Bir süredir haber yok"
+    }
+
+    fun subagentsRunning(count: Int, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> if (count == 1) "1 subagent running" else "$count subagents running"
+        HerdallLocale.TR -> "$count alt ajan çalışıyor"
+    }
+
+    fun stepOf(current: Int, total: Int, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Step $current of $total"
+        HerdallLocale.TR -> "Adım $current/$total"
+    }
+
+    fun roundOf(current: Int, total: Int, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Round $current of $total"
+        HerdallLocale.TR -> "Tur $current/$total"
+    }
+
+    /**
+     * The daemon writes activity in English. Known phrases become plain words in both languages;
+     * anything else is the agent's own text and stays as it is.
+     */
+    fun activityLine(raw: String, locale: HerdallLocale = loc()): String {
+        val fixed = ACTIVITY_PHRASES[raw]
+        return when (locale) {
+            HerdallLocale.EN -> fixed?.first ?: raw
+            HerdallLocale.TR -> fixed?.second
+                ?: raw.withoutPrefix("Editing ")?.let { "$it düzenleniyor" }
+                ?: raw.withoutPrefix("Reading ")?.let { "$it okunuyor" }
+                ?: raw.withoutPrefix("Searching ")?.let { "$it içinde arıyor" }
+                ?: raw.withoutPrefix("Running ")?.removeSuffix(" tests")?.takeIf { "Running $it tests" == raw }
+                    ?.let { "$it testlerini çalıştırıyor" }
+                ?: raw.withoutPrefix("Running ")?.let { "Çalıştırılıyor: $it" }
+                ?: raw
+        }
+    }
+
+    private fun String.withoutPrefix(prefix: String): String? =
+        if (startsWith(prefix)) removePrefix(prefix).takeIf { it.isNotBlank() } else null
+
+    private val ACTIVITY_PHRASES: Map<String, Pair<String, String>> = mapOf(
+        "Thinking on task" to ("Planning the next step" to "Sonraki adımı planlıyor"),
+        "Planning next steps" to ("Planning the next steps" to "Sonraki adımları planlıyor"),
+        "Trying another way" to ("Trying another way" to "Başka bir yol deniyor"),
+        "Reading your reply" to ("Reading your reply" to "Yanıtını okuyor"),
+        "Working on task" to ("Working" to "Çalışıyor"),
+        "Building & testing" to ("Building and testing" to "Derliyor ve test ediyor"),
+        "Editing code" to ("Editing code" to "Kodu düzenliyor"),
+        "Exploring codebase" to ("Reading the code" to "Kodu okuyor"),
+        "Inspecting codebase" to ("Reading the code" to "Kodu okuyor"),
+        "Searching codebase" to ("Searching the code" to "Kodda arıyor"),
+        "Running command" to ("Running a command" to "Bir komut çalıştırıyor"),
+        "Running test suite" to ("Running the tests" to "Testleri çalıştırıyor"),
+        "Running subagent" to ("Running a subagent" to "Bir alt ajan çalıştırıyor"),
+        "Building web bundle" to ("Building the web bundle" to "Web paketini derliyor"),
+        "Installing dependencies" to ("Installing dependencies" to "Bağımlılıkları kuruyor"),
+        "Committing changes" to ("Committing changes" to "Değişiklikleri kaydediyor"),
+        "Staging git changes" to ("Staging changes" to "Değişiklikleri hazırlıyor"),
+        "Checking git status" to ("Checking git status" to "Git durumuna bakıyor"),
+        "Pushing branch" to ("Pushing to the remote" to "Uzak depoya gönderiyor"),
+    )
+
+    /** Compact age for a row's time label; [minutes] is never negative. */
+    fun compactAge(minutes: Long, locale: HerdallLocale = loc()): String {
+        val hours = minutes / 60L
+        val days = hours / 24L
+        return when (locale) {
+            HerdallLocale.EN -> when {
+                minutes < 1L -> "now"
+                hours < 1L -> "${minutes}m"
+                days < 1L -> "${hours}h"
+                else -> "${days}d"
+            }
+            HerdallLocale.TR -> when {
+                minutes < 1L -> "şimdi"
+                hours < 1L -> "$minutes dk"
+                days < 1L -> "$hours sa"
+                else -> "$days g"
+            }
+        }
+    }
+
+    fun spokenAge(minutes: Long, locale: HerdallLocale = loc()): String {
+        val hours = minutes / 60L
+        val days = hours / 24L
+        return when (locale) {
+            HerdallLocale.EN -> when {
+                minutes < 1L -> "just now"
+                hours < 1L -> if (minutes == 1L) "1 minute" else "$minutes minutes"
+                days < 1L -> if (hours == 1L) "1 hour" else "$hours hours"
+                else -> if (days == 1L) "1 day" else "$days days"
+            }
+            HerdallLocale.TR -> when {
+                minutes < 1L -> "az önce"
+                hours < 1L -> "$minutes dakika"
+                days < 1L -> "$hours saat"
+                else -> "$days gün"
+            }
+        }
+    }
+
+    fun plainDuration(totalSeconds: Long, locale: HerdallLocale = loc()): String {
+        val minutes = totalSeconds / 60L
+        val hours = minutes / 60L
+        val restMinutes = minutes % 60L
+        val (sec, min, hour) = when (locale) {
+            HerdallLocale.EN -> Triple("sec", "min", "h")
+            HerdallLocale.TR -> Triple("sn", "dk", "sa")
+        }
+        return when {
+            minutes < 1L -> "$totalSeconds $sec"
+            hours < 1L -> "$minutes $min"
+            restMinutes == 0L -> "$hours $hour"
+            else -> "$hours $hour $restMinutes $min"
+        }
+    }
+
+    fun agentOnHost(agent: String, host: String, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "$agent on $host"
+        HerdallLocale.TR -> if (host == defaultComputerName(locale)) "$agent, bilgisayarında" else "$agent, $host"
+    }
+
+    /** How long something has lasted, as Turkish says it: "5 dakikadır", "2 saattir", "3 gündür". */
+    private fun lastingTr(minutes: Long): String {
+        val hours = minutes / 60L
+        return when {
+            hours < 1L -> "$minutes dakikadır"
+            hours < 24L -> "$hours saattir"
+            else -> "${hours / 24L} gündür"
+        }
+    }
+
+    /** A session that went quiet: nobody knows whether it finished. */
+    fun noNewsFor(minutes: Long, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> if (minutes < 1L) "no news" else "no news for ${compactAge(minutes, locale)}"
+        HerdallLocale.TR -> if (minutes < 1L) "haber yok" else "${lastingTr(minutes)} haber yok"
+    }
+
+    /** An open session that has not done anything yet. */
+    fun idleFor(minutes: Long, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> if (minutes < 1L) "idle" else "idle ${compactAge(minutes, locale)}"
+        HerdallLocale.TR -> if (minutes < 1L) "boşta" else "${lastingTr(minutes)} boşta"
+    }
+
+    /** "waiting 1m", "working 22m", "failed 9m ago", "finished 12m ago". */
+    fun stateWithTime(section: InboxSection, minutes: Long, locale: HerdallLocale = loc()): String {
+        val time = compactAge(minutes, locale)
+        val isNow = minutes < 1L
+        return when (locale) {
+            HerdallLocale.EN -> when (section) {
+                InboxSection.NEEDS_YOU -> "waiting $time"
+                InboxSection.WORKING -> "working $time"
+                InboxSection.FAILED -> if (isNow) "failed just now" else "failed $time ago"
+                InboxSection.DONE, InboxSection.EARLIER -> if (isNow) "finished just now" else "finished $time ago"
+            }
+            HerdallLocale.TR -> when (section) {
+                InboxSection.NEEDS_YOU -> if (isNow) "az önce sordu" else "${lastingTr(minutes)} bekliyor"
+                InboxSection.WORKING -> if (isNow) "az önce başladı" else "${lastingTr(minutes)} çalışıyor"
+                InboxSection.FAILED -> if (isNow) "az önce durdu" else "$time önce durdu"
+                InboxSection.DONE, InboxSection.EARLIER -> if (isNow) "az önce bitti" else "$time önce bitti"
+            }
+        }
+    }
+
+    /** "on studio-mac" in English, "studio-mac üzerinde" or "bilgisayarında" in Turkish. */
+    private fun hostPlace(host: String, locale: HerdallLocale): String = when (locale) {
+        HerdallLocale.EN -> "on $host"
+        HerdallLocale.TR -> if (host == defaultComputerName(locale)) "bilgisayarında" else "$host üzerinde"
+    }
+
+    /** Where the agent asks. [host] is null on the computer itself, where naming it adds nothing. */
+    private fun askingPlace(host: String?, inWindow: Boolean, locale: HerdallLocale): String = when (locale) {
+        HerdallLocale.EN -> {
+            val place = if (inWindow) "in its own window" else "in the terminal"
+            if (host == null) place else "$place ${hostPlace(host, locale)}"
+        }
+        HerdallLocale.TR -> {
+            val place = if (inWindow) "kendi penceresinde" else "terminalde"
+            when {
+                host == null -> place
+                inWindow -> "${hostPlace(host, locale)} $place"
+                host == defaultComputerName(locale) -> "bilgisayarındaki $place"
+                else -> "$host üzerindeki $place"
+            }
+        }
+    }
+
+    fun answerSentence(
+        capability: AnswerCapability,
+        agent: String,
+        host: String?,
+        inWindow: Boolean,
+        locale: HerdallLocale = loc(),
+    ): String {
+        val asking = askingPlace(host, inWindow, locale)
+        return when (locale) {
+            HerdallLocale.EN -> when (capability) {
+                AnswerCapability.ANSWER_HERE -> "You can answer here."
+                AnswerCapability.TIMED_OUT -> "Not answered in time. $agent is still asking $asking."
+                AnswerCapability.ANSWERED_ELSEWHERE ->
+                    if (host == null) "Answered $asking." else "Answered ${hostPlace(host, locale)}."
+                AnswerCapability.ONLY_IN_AGENT -> "$agent only takes answers in its own window."
+                AnswerCapability.OFF_FOR_THIS_DEVICE ->
+                    if (host == null) {
+                        "Answering from Herdall is off. You can switch it on in Settings."
+                    } else {
+                        "Answering from this device is off. You can switch it on in Herdall ${hostPlace(host, locale)}."
+                    }
+                AnswerCapability.IN_TERMINAL -> "$agent is asking $asking."
+            }
+            HerdallLocale.TR -> when (capability) {
+                AnswerCapability.ANSWER_HERE -> "Buradan cevaplayabilirsin."
+                AnswerCapability.TIMED_OUT -> "Zamanında cevaplanmadı. $agent hâlâ $asking cevap bekliyor."
+                AnswerCapability.ANSWERED_ELSEWHERE ->
+                    if (host == null) {
+                        "${sentenceStartTr(asking)} cevaplandı."
+                    } else {
+                        "${sentenceStartTr(hostPlace(host, locale))} cevaplandı."
+                    }
+                AnswerCapability.ONLY_IN_AGENT -> "$agent yalnızca kendi penceresinden cevap alıyor."
+                AnswerCapability.OFF_FOR_THIS_DEVICE ->
+                    if (host == null) {
+                        "Herdall'dan cevaplama kapalı. Ayarlar'dan açabilirsin."
+                    } else {
+                        "Bu cihazdan cevaplama kapalı. ${switchOnPlaceTr(host)} açabilirsin."
+                    }
+                AnswerCapability.IN_TERMINAL -> "$agent $asking cevap bekliyor."
+            }
+        }
+    }
+
+    /** Capital for our own words at the start of a sentence; a computer's name keeps its case. */
+    private fun sentenceStartTr(place: String): String = when {
+        place.startsWith("bilgisayarında") -> "Bilgisayarında" + place.removePrefix("bilgisayarında")
+        place.startsWith("terminalde") -> "Terminalde" + place.removePrefix("terminalde")
+        place.startsWith("kendi") -> "Kendi" + place.removePrefix("kendi")
+        else -> place
+    }
+
+    private fun switchOnPlaceTr(host: String): String =
+        if (host == defaultComputerName(HerdallLocale.TR)) {
+            "Bilgisayarındaki Herdall'dan"
+        } else {
+            "$host üzerindeki Herdall'dan"
+        }
+
+    fun waitsOnHost(host: String?, locale: HerdallLocale = loc()): String? {
+        if (host == null) return null
+        return when (locale) {
+            HerdallLocale.EN -> "This one waits for you ${hostPlace(host, locale)}."
+            HerdallLocale.TR -> "Bu istek ${hostPlace(host, locale)} seni bekliyor."
+        }
+    }
+
+    fun answerHereFor(countdown: String, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Answer here for $countdown"
+        HerdallLocale.TR -> "Buradan cevaplamak için $countdown kaldı"
+    }
+
+    fun continuedNotice(agent: String, denied: Boolean, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> if (denied) "Denied. $agent continued." else "$agent continued."
+        HerdallLocale.TR -> if (denied) "Reddedildi. $agent devam etti." else "$agent devam etti."
+    }
+
+    fun noteBoxLabel(agent: String, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Note for $agent's next step"
+        HerdallLocale.TR -> "Sonraki adım için not yaz"
+    }
+
+    fun replyBoxLabel(agent: String, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Reply to $agent"
+        HerdallLocale.TR -> "Yanıtını yaz"
+    }
+
+    fun answerBoxLabel(hasOptions: Boolean, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> if (hasOptions) "Another answer" else "Your answer"
+        HerdallLocale.TR -> if (hasOptions) "Başka bir cevap" else "Cevabın"
+    }
+
+    /** [inTurn] is false for an idle session, where the turn that delivers the note has yet to start. */
+    fun noteConfirmation(
+        agent: String,
+        mode: SteeringMode,
+        inTurn: Boolean,
+        locale: HerdallLocale = loc(),
+    ): String = when (locale) {
+        HerdallLocale.EN -> when (mode) {
+            SteeringMode.WHISPER -> "$agent gets it at the next step."
+            SteeringMode.TURN_END -> if (inTurn) "$agent gets it when this turn ends." else "$agent gets it when its next turn ends."
+        }
+        HerdallLocale.TR -> when (mode) {
+            SteeringMode.WHISPER -> "$agent bunu sonraki adımda alacak."
+            SteeringMode.TURN_END -> if (inTurn) "$agent bunu bu tur bitince alacak." else "$agent bunu bir sonraki tur bitince alacak."
+        }
+    }
+
+    fun answerRequestFirst(locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Answer the request first."
+        HerdallLocale.TR -> "Önce isteği cevapla."
+    }
+
+    fun answerEachQuestion(locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Answer each question above."
+        HerdallLocale.TR -> "Yukarıdaki her soruyu cevapla."
+    }
+
+    fun takesNoNotes(agent: String, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "$agent does not take notes while it works."
+        HerdallLocale.TR -> "$agent çalışırken not kabul etmiyor."
+    }
+
+    fun notesOff(host: String?, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> if (host == null) {
+            "Notes are off. You can switch them on in Settings."
+        } else {
+            "Notes from this device are off. You can switch them on in Herdall ${hostPlace(host, locale)}."
+        }
+        HerdallLocale.TR -> if (host == null) {
+            "Notlar kapalı. Ayarlar'dan açabilirsin."
+        } else {
+            "Bu cihazdan not gönderme kapalı. ${switchOnPlaceTr(host)} açabilirsin."
+        }
+    }
+
+    fun repliesOff(host: String?, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> if (host == null) {
+            "Replies are off. You can switch them on in Settings."
+        } else {
+            "Replies from this device are off. You can switch them on in Herdall ${hostPlace(host, locale)}."
+        }
+        HerdallLocale.TR -> if (host == null) {
+            "Yanıtlar kapalı. Ayarlar'dan açabilirsin."
+        } else {
+            "Bu cihazdan yanıt gönderme kapalı. ${switchOnPlaceTr(host)} açabilirsin."
+        }
+    }
+
+    fun cannotContinueHere(agent: String, host: String?, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> if (host == null) {
+            "$agent cannot continue from here. Use its own window."
+        } else {
+            "$agent cannot continue from here. Use it ${hostPlace(host, locale)}."
+        }
+        HerdallLocale.TR -> if (host == null) {
+            "$agent buradan devam edemez. Kendi penceresinden devam et."
+        } else {
+            "$agent buradan devam edemez. " +
+                (if (host == defaultComputerName(locale)) "Bilgisayarından" else "$host üzerinden") + " devam et."
+        }
+    }
+
+    fun planLaunched(agent: String, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "$agent is writing a read-only plan on your computer."
+        HerdallLocale.TR -> "$agent bilgisayarında salt okunur bir plan hazırlıyor."
+    }
+
+    fun continueWithAnother(agent: String, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "$agent hit its usage limit. Continue with another agent."
+        HerdallLocale.TR -> "$agent kullanım sınırına ulaştı. Başka bir ajanla devam et."
+    }
+
+    fun percent(value: Int, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "$value%"
+        HerdallLocale.TR -> "%$value"
+    }
+
+    fun percentLeft(value: Int, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "$value% left"
+        HerdallLocale.TR -> "%$value kaldı"
+    }
+
+    fun updatedAgo(time: String, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Updated $time ago"
+        HerdallLocale.TR -> "$time önce güncellendi"
+    }
+
+    fun noLimitData(locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "No limit data"
+        HerdallLocale.TR -> "Sınır bilgisi yok"
+    }
+
+    fun limitReached(locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Limit reached"
+        HerdallLocale.TR -> "Sınıra ulaştı"
+    }
+
+    fun limitWindowTitle(
+        label: String,
+        period: String?,
+        isSpend: Boolean,
+        locale: HerdallLocale = loc(),
+    ): String {
+        val clean = label.trim()
+        val tr = locale == HerdallLocale.TR
+        if (isSpend) {
+            return when (period?.trim()?.lowercase()) {
+                "monthly" -> if (tr) "Aylık harcama" else "Monthly spend"
+                "weekly" -> if (tr) "Haftalık harcama" else "Weekly spend"
+                "daily" -> if (tr) "Günlük harcama" else "Daily spend"
+                else -> if (tr) "Harcama sınırı" else "Spend limit"
+            }
+        }
+        return when (clean.lowercase()) {
+            "5h" -> if (tr) "5 saatlik" else "5-hour"
+            "7d" -> if (tr) "Haftalık" else "Weekly"
+            "24h", "1d" -> if (tr) "Günlük" else "Daily"
+            "30d" -> if (tr) "Aylık" else "Monthly"
+            "", "quota" -> if (tr) "Sınır" else "Limit"
+            else -> clean
+        }
+    }
+
+    // endregion
 }

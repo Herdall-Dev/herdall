@@ -4,12 +4,15 @@ import dev.herdall.shared.a2ui.A2uiStore
 import dev.herdall.shared.a2ui.CallAgentFunctionEnvelope
 import dev.herdall.shared.a2ui.CallAgentFunctionPayload
 import dev.herdall.shared.controller.HerdallController
+import dev.herdall.shared.demo.DemoMissionData
 import dev.herdall.shared.i18n.HerdallLocale
 import dev.herdall.shared.i18n.HerdallLocalization
 import dev.herdall.shared.model.ActivityPhase
 import dev.herdall.shared.model.AgentKind
+import dev.herdall.shared.model.AnswerCapability
 import dev.herdall.shared.model.CanonicalEvent
 import dev.herdall.shared.model.GateDecision
+import dev.herdall.shared.model.InboxSection
 import dev.herdall.shared.model.PairedHostConfig
 import dev.herdall.shared.model.PulseOutcome
 import dev.herdall.shared.model.SessionStatus
@@ -18,8 +21,6 @@ import dev.herdall.shared.model.cleanDiscoveredServiceName
 import dev.herdall.shared.model.diagnosePairingError
 import dev.herdall.shared.model.formatCompactTokens
 import dev.herdall.shared.model.formatFlightDuration
-import dev.herdall.shared.model.formatLongElapsed
-import dev.herdall.shared.model.formatResetCountdown
 import dev.herdall.shared.model.formatUsdMicros
 import dev.herdall.shared.net.HerdallClient
 import dev.herdall.shared.net.encodeBase64UrlNoPad
@@ -92,7 +93,6 @@ class A2uiStoreTest {
         assertEquals(1, s0.summary.running)
         assertEquals(1, s0.orderedSessions.size)
         assertEquals(AgentKind.CLAUDE, s0.orderedSessions[0].agent)
-        assertEquals("TOOL", s0.orderedSessions[0].displayBadge)
 
         // Delta update: pin session and update summary
         store.applyRawJson(
@@ -282,9 +282,7 @@ class A2uiStoreTest {
             """.trimIndent()
         )
         val detail = store.detailState.value!!
-        assertEquals("BUILD", detail.session.displayBadge)
         assertEquals("Building Android app", detail.session.primaryActivityLine)
-        assertEquals("Executive summary UI", detail.session.secondarySummaryLine)
         assertEquals(1, detail.milestones.size)
         assertEquals(ActivityPhase.EDITING, detail.milestones[0].phase)
 
@@ -382,25 +380,17 @@ class A2uiStoreTest {
         assertEquals(listOf("wait:proj", "run:proj", "idle:proj"), state.stageSessions.map { it.sessionKey })
         assertEquals(listOf("wait:proj", "err:old"), state.alertSessions.map { it.sessionKey })
         assertEquals(listOf("err:old"), state.dismissibleErrorSessions.map { it.sessionKey })
-        assertTrue(state.hasUnmutedWaitingAlert)
 
         val runSess = state.sessions["run:proj"]!!
-        assertEquals(2, runSess.stageStepIndex)
-        assertEquals(0.82f, runSess.stageRingProgress)
         assertEquals("BUILD", runSess.stagePhaseLabel)
         assertEquals("Running cargo test", runSess.stageCaptionLine)
-        assertEquals("Antigravity · main", runSess.stageSubtitle)
 
         val idleSess = state.sessions["idle:proj"]!!
-        assertEquals(3, idleSess.stageStepIndex)
-        assertEquals(1.0f, idleSess.stageRingProgress)
         assertEquals("DONE", idleSess.stagePhaseLabel)
         assertEquals("2 files updated", idleSess.stageCaptionLine)
         assertTrue(idleSess.hasCompletedWork)
 
         val waitSess = state.sessions["wait:proj"]!!
-        assertEquals(1, waitSess.stageStepIndex)
-        assertEquals(0.78f, waitSess.stageRingProgress)
         assertEquals("APPROVE", waitSess.stagePhaseLabel)
         assertEquals("Approve bash command", waitSess.stageCaptionLine)
     }
@@ -461,17 +451,17 @@ class A2uiStoreTest {
 
         ctrl.enterDemoMode()
         assertTrue(ctrl.isDemoMode.value)
-        assertEquals(5, ctrl.missionState.value.stageSessions.size)
-        assertEquals(3, ctrl.missionState.value.alertSessions.size)
+        assertEquals(6, ctrl.missionState.value.stageSessions.size)
+        assertEquals(4, ctrl.missionState.value.alertSessions.size)
         assertEquals(1, ctrl.missionState.value.dismissibleErrorSessions.size)
 
         // Mutating demo state works purely offline and preserves demo quotas
         assertEquals(2, ctrl.missionState.value.quotas.size)
-        ctrl.pinSession("demo:langgraph", true)
-        assertTrue(ctrl.missionState.value.sessions["demo:langgraph"]!!.pinned)
+        ctrl.pinSession(DemoMissionData.LOGIN_KEY, true)
+        assertTrue(ctrl.missionState.value.sessions[DemoMissionData.LOGIN_KEY]!!.pinned)
         assertEquals(2, ctrl.missionState.value.quotas.size)
 
-        ctrl.openSessionDetail("demo:ralph")
+        ctrl.openSessionDetail(DemoMissionData.SYNC_KEY)
         assertNotNull(ctrl.detailState.value)
         assertEquals(3, ctrl.detailState.value!!.milestones.size)
 
@@ -486,10 +476,6 @@ class A2uiStoreTest {
 
     @Test
     fun runMetadataProgressSmartDockAndLongDurationFormattingWork() {
-        assertEquals("00:45", formatLongElapsed(45_000L))
-        assertEquals("14:05", formatLongElapsed((14 * 60 + 5) * 1000L))
-        assertEquals("3h 42m", formatLongElapsed((3 * 60 + 42) * 60_000L))
-        assertEquals("1d 4h", formatLongElapsed(28 * 3600_000L))
 
         val store = A2uiStore()
         store.applyRawJson(
@@ -552,15 +538,9 @@ class A2uiStoreTest {
         assertEquals(3, stage.size)
         val loop = stage[0]
         assertEquals("Nightly Fixer", loop.displayTitle)
-        assertEquals("RL", loop.harnessBadge)
-        assertEquals("14 / 20", loop.dialHeroValue)
-        assertEquals(0.7f, loop.stageRingProgress)
         assertEquals("14/20 green", loop.stageCaptionLine)
-        assertEquals("Ralph Loop · Test", loop.stageSubtitle)
 
         // Duplicate project names disambiguate cleanly in the dock
-        assertEquals("herdall · main", stage[1].smartDockLabel(stage))
-        assertEquals("herdall · feat/ux", stage[2].smartDockLabel(stage))
     }
 
     @Test
@@ -570,7 +550,6 @@ class A2uiStoreTest {
         assertEquals("$1.45", formatUsdMicros(1_450_000L))
         assertEquals("<$0.01", formatUsdMicros(5_000L))
         assertNull(formatUsdMicros(0L))
-        assertEquals("2h 14m", formatResetCountdown(10_000_000L + (2 * 60 + 14) * 60_000L, 10_000_000L))
 
         val store = A2uiStore()
         val nowMs = 1_800_000_000_000L
@@ -623,13 +602,11 @@ class A2uiStoreTest {
         val st = store.missionState.value
         assertEquals(1, st.quotas.size)
         assertEquals(AgentKind.CLAUDE, st.quotas[0].agent)
-        assertEquals(2, st.visibleQuotas(nowMs).first().windows.size)
 
         val u = st.sessions["claude:s1"]!!.usage!!
         assertEquals(64, u.contextUsedPctOrMinusOne)
         assertEquals("128k / 200k", u.formattedTokensSummary)
         assertEquals("$1.45", u.formattedCost)
-        assertEquals("CTX 64%", u.compactHeaderBadge)
 
         store.applyRawJson(
             """
@@ -704,17 +681,10 @@ class A2uiStoreTest {
         val session = store.missionState.value.sessions["antigravity:root"]!!
         assertEquals(3, session.activeSubagents.size)
         assertEquals(SubagentStatus.DONE, session.activeSubagents[0].status)
-        assertEquals("45s", session.activeSubagents[0].formattedDuration(nowMs))
         assertEquals(SubagentStatus.RUNNING, session.activeSubagents[1].status)
-        assertEquals("1m 12s", session.activeSubagents[1].formattedDuration(nowMs))
         assertEquals(SubagentStatus.RUNNING, session.activeSubagents[2].status)
-        assertEquals("1h 1m", session.activeSubagents[2].formattedDuration(nowMs))
-        assertEquals("idx-2-${nowMs - 3_660_000L}", session.activeSubagents[2].stableId(2))
         assertEquals(2, session.runningSubagentsCount)
         assertEquals(1, session.finishedSubagentsCount)
-        assertEquals("1/3 SUB", session.subagentFlightPill)
-        assertEquals("SUB · 2", session.instrumentCompactStat)
-        assertFalse(session.instrumentTrail.any { it.tag == "SUB" })
 
         val failedSub = CanonicalEvent(
             sessionKey = "antigravity:root",
@@ -820,7 +790,6 @@ class A2uiStoreTest {
         assertEquals("7d", quota.bindingWindow(nowMs)?.label)
         assertEquals(18, quota.bindingWindow(nowMs)?.remainingPct)
         assertTrue(quota.isStale(nowMs))
-        assertEquals("42m ago", quota.staleAgeLabel(nowMs))
 
         val s1 = st.sessions["claude:s1"]!!
         assertTrue(s1.quotaObserved)
@@ -911,30 +880,101 @@ class A2uiStoreTest {
     @Test
     fun demoModeIncludesInteractiveApprovalGateAndHandlesDecisions() {
         val ctrl = HerdallController(storage = InMemoryHostConfigStorage())
+        fun login() = ctrl.missionState.value.sessions[DemoMissionData.LOGIN_KEY]!!
         ctrl.enterDemoMode()
-        val initial = ctrl.missionState.value.sessions["demo:langgraph"]!!
-        val gate = initial.waiting?.gate
+        val gate = login().waiting?.gate
         assertNotNull(gate)
         assertTrue(gate.remoteAllowed)
 
-        ctrl.decideGate(gate.gateId, gate.payloadDigest, GateDecision.ALLOW)
-        val afterAllow = ctrl.missionState.value.sessions["demo:langgraph"]!!
-        assertEquals(SessionStatus.RUNNING, afterAllow.status)
-        assertNull(afterAllow.waiting)
+        ctrl.decideGate(gate.gateId, gate.payloadDigest, GateDecision.ALLOW, null, null, rememberForSession = true)
+        assertEquals(SessionStatus.RUNNING, login().status)
+        assertNull(login().waiting)
+        assertEquals("Editing src/routes/login.ts", login().inboxLine)
+        assertEquals(listOf("src/routes/login.ts"), login().filesTouched)
+        assertEquals(listOf("Edit src/routes/*"), login().activeAllowRules.map { it.pattern })
 
         ctrl.enterDemoMode()
-        val g2 = ctrl.missionState.value.sessions["demo:langgraph"]!!.waiting!!.gate!!
-        ctrl.decideGate(g2.gateId, g2.payloadDigest, GateDecision.DENY, "Run tests first")
-        val afterSteer = ctrl.missionState.value.sessions["demo:langgraph"]!!
-        assertEquals(SessionStatus.IDLE, afterSteer.status)
-        assertTrue(afterSteer.digest?.headline?.contains("Run tests first") == true)
+        ctrl.decideGate(gate.gateId, gate.payloadDigest, GateDecision.DENY, "Run tests first")
+        assertEquals(SessionStatus.RUNNING, login().status)
+        assertEquals("Trying another way", login().inboxLine)
 
         ctrl.enterDemoMode()
-        val g3 = ctrl.missionState.value.sessions["demo:langgraph"]!!.waiting!!.gate!!
-        ctrl.decideGate(g3.gateId, g3.payloadDigest, GateDecision.DEFER_LOCAL)
-        val afterDefer = ctrl.missionState.value.sessions["demo:langgraph"]!!
-        assertEquals(SessionStatus.WAITING_INPUT, afterDefer.status)
-        assertNull(afterDefer.waiting?.gate)
+        ctrl.decideGate(gate.gateId, gate.payloadDigest, GateDecision.DENY)
+        assertEquals("Planning the next step", login().inboxLine)
+
+        ctrl.enterDemoMode()
+        ctrl.decideGate(gate.gateId, gate.payloadDigest, GateDecision.DEFER_LOCAL)
+        assertEquals(SessionStatus.WAITING_INPUT, login().status)
+        assertNull(login().waiting?.gate)
+        // The request is still readable; only the place to answer it changed.
+        assertEquals("Wants to edit src/routes/login.ts", login().inboxLine)
+        assertEquals(
+            AnswerCapability.IN_TERMINAL,
+            login().answerState(ctrl.hostCapabilities.value, "studio-mac", DemoMissionData.nowMs())?.capability,
+        )
+        ctrl.destroy()
+    }
+
+    @Test
+    fun demoAnswersNotesRepliesAndHandoffBehave() {
+        val ctrl = HerdallController(storage = InMemoryHostConfigStorage())
+        ctrl.enterDemoMode()
+        fun session(key: String) = ctrl.missionState.value.sessions[key]!!
+
+        val question = session(DemoMissionData.EXPORT_KEY).waiting!!.gate!!
+        ctrl.decideGate(
+            question.gateId,
+            question.payloadDigest,
+            GateDecision.ALLOW,
+            null,
+            mapOf(question.questions.single().question to "2026-12-23"),
+            false,
+        )
+        assertEquals("Writing the export", session(DemoMissionData.EXPORT_KEY).inboxLine)
+
+        ctrl.enqueueSteering(DemoMissionData.SYNC_KEY, dev.herdall.shared.model.SteeringMode.TURN_END, "Keep it small")
+        assertEquals(1, session(DemoMissionData.SYNC_KEY).pendingSteeringCount)
+
+        ctrl.replyIdleSession(DemoMissionData.DOCS_KEY, "Fix the two links")
+        val docs = session(DemoMissionData.DOCS_KEY)
+        assertEquals(InboxSection.WORKING, docs.inboxSection(emptyMap()))
+        assertEquals("Reading your reply", docs.inboxLine)
+        assertEquals("Fix the two links", docs.lastPromptPreview)
+
+        ctrl.requestHandoff(DemoMissionData.IMPORT_KEY)
+        val handoff = ctrl.handoffState.value!!
+        val choices = ctrl.missionState.value.handoffChoices(handoff, DemoMissionData.nowMs())
+        assertEquals(
+            listOf("Codex 82% left", "Claude 24% left", "Gemini No limit data"),
+            choices.map { "${it.name} ${it.limitLine}" },
+        )
+        assertTrue(choices.first().isRecommended)
+        ctrl.destroy()
+    }
+
+    @Test
+    fun demoAsksForTheRiskyPushAfterTheEditIsAllowed() {
+        val now = 1_800_000_000_000L
+        val login = DemoMissionData.buildInitialMissionState(now).sessions[DemoMissionData.LOGIN_KEY]!!
+        val allowed = DemoMissionData.afterDecision(login, GateDecision.ALLOW, false, false, now)
+        assertTrue(allowed.activeAllowRules.isEmpty())
+
+        val push = DemoMissionData.askForPush(allowed, now)
+        assertEquals("Wants to run git push origin feat/rate-limit", push.inboxLine)
+        assertEquals(dev.herdall.shared.model.GateRiskLevel.HIGH, push.waiting!!.gate!!.riskLevel)
+        assertNull(push.waiting!!.gate!!.sessionRuleSuggestion)
+
+        val pushing = DemoMissionData.afterDecision(push, GateDecision.ALLOW, false, false, now)
+        assertEquals("Pushing to the remote", pushing.inboxLine)
+        val done = DemoMissionData.afterPush(pushing, now + 60_000L)
+        assertEquals(InboxSection.DONE, done.inboxSection(emptyMap()))
+        assertEquals("Finished in 13 min", done.inboxLine)
+
+        // Opening an old request starts its minute again; a longer window is left alone.
+        val later = now + 10 * 60_000L
+        assertEquals(later + 60_000L, DemoMissionData.withFreshGate(login, later).waiting!!.gate!!.expiresAtMs)
+        val csv = DemoMissionData.buildInitialMissionState(now).sessions[DemoMissionData.EXPORT_KEY]!!
+        assertEquals(csv, DemoMissionData.withFreshGate(csv, now))
     }
 
     private fun phase2SessionJson(sessionExtras: String, gateExtras: String = ""): String =
@@ -1046,27 +1086,21 @@ class A2uiStoreTest {
     fun demoModeExtendGateMovesDeadlineByOneStepAndCapsAtMax() {
         val ctrl = HerdallController(storage = InMemoryHostConfigStorage())
         ctrl.enterDemoMode()
-        val gate = ctrl.missionState.value.sessions["demo:langgraph"]!!.waiting!!.gate!!
+        val gate = ctrl.missionState.value.sessions[DemoMissionData.LOGIN_KEY]!!.waiting!!.gate!!
         val cap = gate.maxExpiresAtMs!!
         assertTrue(gate.isExtendable)
 
         ctrl.extendGate(gate.gateId, gate.payloadDigest)
-        val extended = ctrl.missionState.value.sessions["demo:langgraph"]!!.waiting!!.gate!!
+        val extended = ctrl.missionState.value.sessions[DemoMissionData.LOGIN_KEY]!!.waiting!!.gate!!
         assertTrue(extended.expiresAtMs >= gate.expiresAtMs + 60_000L)
         assertTrue(extended.expiresAtMs <= cap)
 
         repeat(10) { ctrl.extendGate(gate.gateId, gate.payloadDigest) }
-        val capped = ctrl.missionState.value.sessions["demo:langgraph"]!!.waiting!!.gate!!
+        val capped = ctrl.missionState.value.sessions[DemoMissionData.LOGIN_KEY]!!.waiting!!.gate!!
         assertEquals(cap, capped.expiresAtMs)
         assertFalse(capped.isExtendable)
         assertTrue(ctrl.gateBusyIds.value.isEmpty())
 
-        // The other demo fixtures for the approval flow are present.
-        val gateway = ctrl.missionState.value.sessions["demo:gateway"]!!
-        assertNull(gateway.waiting?.gate)
-        assertEquals(dev.herdall.shared.model.GateFallbackReason.TIMEOUT, gateway.lastGateFallback!!.reasonKind)
-        assertEquals(dev.herdall.shared.model.QuotaAutoResumeState.FIRED, gateway.quotaAutoResume!!.stateKind)
-        assertTrue(ctrl.missionState.value.sessions["demo:ralph"]!!.isRemoteApprovalOff)
     }
 
     @Test
@@ -1175,7 +1209,13 @@ class A2uiStoreTest {
             kotlinx.coroutines.withTimeout(3_000L) {
                 while (controller.actionError.value == null) kotlinx.coroutines.delay(10L)
             }
-            assertEquals("gate cannot be extended", controller.actionError.value)
+            assertEquals(
+                dev.herdall.shared.i18n.HerdallSharedStrings.hostProblem(
+                    dev.herdall.shared.model.HostProblem.UNKNOWN,
+                    dev.herdall.shared.model.HostAction.MORE_TIME,
+                ),
+                controller.actionError.value,
+            )
             kotlinx.coroutines.withTimeout(3_000L) {
                 while (controller.gateExtendBusyIds.value.isNotEmpty()) kotlinx.coroutines.delay(10L)
             }
@@ -1371,7 +1411,6 @@ class A2uiStoreTest {
         assertEquals("src/gate.rs", gate.targetPath)
         assertEquals(2, gate.linesAdded)
         assertTrue(gate.diffPreview?.contains("+new") == true)
-        assertTrue(gate.contextualSteerChips.isNotEmpty())
     }
 
     @Test
@@ -2019,7 +2058,13 @@ class A2uiStoreTest {
                     kotlinx.coroutines.delay(15L)
                 }
             }
-            assertEquals("relay_chunk_3_failed", controller.actionError.value)
+            assertEquals(
+                dev.herdall.shared.i18n.HerdallSharedStrings.hostProblem(
+                    dev.herdall.shared.model.HostProblem.UNKNOWN,
+                    dev.herdall.shared.model.HostAction.SCREENSHOT,
+                ),
+                controller.actionError.value,
+            )
             assertTrue(controller.canRetryActionError.value)
             assertFalse(controller.inboxBusy.value)
             val failedTransferId = failChunk3OnTransfer
@@ -2112,140 +2157,24 @@ class A2uiStoreTest {
     }
 
     @Test
-    fun phase2InboxIncludesErrorsPreservesStableOrderChecksInlineEligibilityAndSeenOutcomes() {
-        val waitOldLow = dev.herdall.shared.model.SessionSnapshot(
-            sessionKey = "wait:old-low",
-            agent = dev.herdall.shared.model.AgentKind.CLAUDE,
-            projectName = "herdall-mobile",
-            status = dev.herdall.shared.model.SessionStatus.WAITING_INPUT,
-            lastEventAtMs = 5_000L,
-            waiting = dev.herdall.shared.model.WaitingState(
-                reason = dev.herdall.shared.model.WaitReason.PERMISSION,
-                sinceMs = 1_000L,
-                gate = dev.herdall.shared.model.PendingGateInfo(
-                    gateId = "g-low",
-                    payloadDigest = "d-low",
-                    toolName = "Edit",
-                    commandPreview = "Edit README.md (+4 lines)",
-                    remoteAllowed = true,
-                    kind = dev.herdall.shared.model.GatePromptKind.FILE_EDIT,
-                    riskLevel = dev.herdall.shared.model.GateRiskLevel.LOW,
-                ),
-            ),
-        )
-        val waitNewHigh = dev.herdall.shared.model.SessionSnapshot(
-            sessionKey = "wait:new-high",
-            agent = dev.herdall.shared.model.AgentKind.GEMINI,
-            projectName = "infra",
-            status = dev.herdall.shared.model.SessionStatus.WAITING_INPUT,
-            lastEventAtMs = 6_000L,
-            waiting = dev.herdall.shared.model.WaitingState(
-                reason = dev.herdall.shared.model.WaitReason.PERMISSION,
-                sinceMs = 2_000L,
-                gate = dev.herdall.shared.model.PendingGateInfo(
-                    gateId = "g-high",
-                    payloadDigest = "d-high",
-                    toolName = "Bash",
-                    commandPreview = "rm -rf build/cache",
-                    remoteAllowed = true,
-                    kind = dev.herdall.shared.model.GatePromptKind.COMMAND,
-                    riskLevel = dev.herdall.shared.model.GateRiskLevel.HIGH,
-                ),
-            ),
-        )
-        val waitMultilineLow = waitOldLow.copy(
-            sessionKey = "wait:multiline",
-            waiting = waitOldLow.waiting!!.copy(
-                sinceMs = 3_000L,
-                gate = waitOldLow.waiting!!.gate!!.copy(
-                    gateId = "g-multi",
-                    commandPreview = "line 1\nline 2",
-                ),
-            ),
-        )
-        val waitMutedLow = waitOldLow.copy(sessionKey = "wait:muted", muted = true)
-        val waitQuestionLow = waitOldLow.copy(
-            sessionKey = "wait:q",
-            waiting = waitOldLow.waiting!!.copy(
-                gate = waitOldLow.waiting!!.gate!!.copy(
-                    questions = listOf(dev.herdall.shared.model.GateQuestionItem(question = "Pick?")),
-                ),
-            ),
-        )
-        val waitPlanLow = waitOldLow.copy(
-            sessionKey = "wait:plan",
-            waiting = waitOldLow.waiting!!.copy(
-                gate = waitOldLow.waiting!!.gate!!.copy(kind = dev.herdall.shared.model.GatePromptKind.PLAN_APPROVAL),
-            ),
-        )
-        val waitNoRemoteLow = waitOldLow.copy(
-            sessionKey = "wait:noremote",
-            waiting = waitOldLow.waiting!!.copy(
-                gate = waitOldLow.waiting!!.gate!!.copy(remoteAllowed = false),
-            ),
-        )
-        val errSess = dev.herdall.shared.model.SessionSnapshot(
-            sessionKey = "err:429",
-            agent = dev.herdall.shared.model.AgentKind.GROK,
-            projectName = "search",
-            status = dev.herdall.shared.model.SessionStatus.ERROR,
-            lastError = "HTTP 429 rate limit",
-            lastEventAtMs = 4_000L,
-        )
-        val runSess = dev.herdall.shared.model.SessionSnapshot(
-            sessionKey = "run:live",
-            agent = dev.herdall.shared.model.AgentKind.CODEX,
-            projectName = "payments",
-            status = dev.herdall.shared.model.SessionStatus.RUNNING,
-            lastEventAtMs = 7_000L,
-        )
-        val doneSess = dev.herdall.shared.model.SessionSnapshot(
+    fun readOutcomesStayReadUntilANewTurnAndTheListIsPruned() {
+        val done = dev.herdall.shared.model.SessionSnapshot(
             sessionKey = "idle:done",
             agent = dev.herdall.shared.model.AgentKind.ANTIGRAVITY,
-            projectName = "herdall",
+            projectName = "docs",
             status = dev.herdall.shared.model.SessionStatus.IDLE,
             lastOutcomePreview = "All tests passed.",
             lastEventAtMs = 8_000L,
         )
-
-        assertTrue(dev.herdall.shared.model.isLowRiskInlineEligible(waitOldLow))
-        assertFalse(dev.herdall.shared.model.isLowRiskInlineEligible(waitNewHigh))
-        assertFalse(dev.herdall.shared.model.isLowRiskInlineEligible(waitMultilineLow))
-        assertFalse(dev.herdall.shared.model.isLowRiskInlineEligible(waitMutedLow))
-        assertFalse(dev.herdall.shared.model.isLowRiskInlineEligible(waitQuestionLow))
-        assertFalse(dev.herdall.shared.model.isLowRiskInlineEligible(waitPlanLow))
-        assertFalse(dev.herdall.shared.model.isLowRiskInlineEligible(waitNoRemoteLow))
-
-        val state = dev.herdall.shared.a2ui.MissionControlUiState(
-            sessions = listOf(waitNewHigh, waitOldLow, errSess, runSess, doneSess).associateBy { it.sessionKey },
-            order = listOf(runSess.sessionKey, doneSess.sessionKey, errSess.sessionKey, waitNewHigh.sessionKey, waitOldLow.sessionKey),
-        )
-
-        val inbox = state.inboxItems(seenOutcomes = emptyMap(), nowMs = 9_000L)
-        assertEquals(
-            listOf("wait:old-low", "wait:new-high", "err:429", "idle:done"),
-            inbox.map { it.session.sessionKey },
-        )
-        assertEquals(dev.herdall.shared.model.InboxTier.WAITING_DECISION, inbox[0].tier)
-        assertTrue(inbox[0].inlineLowRiskEligible)
-        assertFalse(inbox[1].inlineLowRiskEligible)
-        assertEquals(dev.herdall.shared.model.InboxTier.ERROR_OR_HANDOFF, inbox[2].tier)
-        assertEquals(dev.herdall.shared.model.InboxTier.UNSEEN_OUTCOME, inbox[3].tier)
-        assertEquals(listOf("run:live"), state.runningSessions.map { it.sessionKey })
-        assertEquals(emptyList(), state.recentCompletedSessions(emptyMap()).map { it.sessionKey })
-
         val seen = mapOf("idle:done" to 8_000L)
-        val inboxAfterSeen = state.inboxItems(seenOutcomes = seen, nowMs = 9_000L)
-        assertEquals(listOf("wait:old-low", "wait:new-high", "err:429"), inboxAfterSeen.map { it.session.sessionKey })
-        assertEquals(listOf("idle:done"), state.recentCompletedSessions(seen).map { it.sessionKey })
+        assertTrue(dev.herdall.shared.model.hasUnseenOutcome(done, emptyMap()))
+        assertFalse(dev.herdall.shared.model.hasUnseenOutcome(done, seen))
+        assertTrue(dev.herdall.shared.model.hasUnseenOutcome(done.copy(lastEventAtMs = 9_500L), seen))
 
-        val stateNewTurn = state.copy(
-            sessions = state.sessions + ("idle:done" to doneSess.copy(lastEventAtMs = 9_500L)),
+        val pruned = dev.herdall.shared.model.pruneSeenOutcomes(
+            (1..250).associate { "s$it" to it.toLong() },
+            maxEntries = 200,
         )
-        assertTrue(dev.herdall.shared.model.hasUnseenOutcome(stateNewTurn.sessions["idle:done"]!!, seen))
-
-        val bigMap = (1..250).associate { "s$it" to it.toLong() }
-        val pruned = dev.herdall.shared.model.pruneSeenOutcomes(bigMap, maxEntries = 200)
         assertEquals(200, pruned.size)
         assertTrue(pruned.containsKey("s250"))
         assertFalse(pruned.containsKey("s1"))

@@ -29,7 +29,6 @@ import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -434,68 +433,44 @@ class FilePreviewTest {
     }
 
     @Test
-    fun demoModeEnablesFilePreviewAndServesAllThreeSyntheticFixtures() = runBlocking {
+    fun demoModeEnablesFilePreviewAndServesFixtures() = runBlocking {
         val controller = HerdallController(storage = InMemoryStorage())
         controller.enterDemoMode()
-
         assertEquals("all_touched", controller.hostCapabilities.value.filePreviewMode)
+        val sessions = controller.missionState.value.sessions
 
-        val herdall = controller.missionState.value.sessions["demo:herdall"]
-        assertNotNull(herdall)
-        val checklistPath = "~/.gemini/antigravity-cli/brain/9a7b8c9d-1234-4abc-9def-0123456789ab/release-checklist.md"
-        val prototypePath = "docs/prototypes/2026-12-10-phase1-instrument-prototype.html"
-        val rustPath = "src/file_preview.rs"
-
-        assertTrue(checklistPath in herdall.filesTouched)
-        assertTrue(prototypePath in herdall.filesTouched)
-        assertTrue(rustPath in herdall.filesTouched)
-
-        // 1. Markdown artifact
-        val md = controller.fetchFilePreview("demo:herdall", checklistPath, "auto")
+        // Markdown and HTML open as a page first, code as a diff first.
+        val md = controller.fetchFilePreview(DemoMissionData.DOCS_KEY, "docs/install.md", "auto")
+        assertTrue("docs/install.md" in sessions[DemoMissionData.DOCS_KEY]!!.filesTouched)
         assertTrue(md.ok)
-        assertEquals("release-checklist.md", md.displayName)
-        assertEquals("artifact", md.fileClass)
+        assertEquals("install.md", md.displayName)
         assertEquals("content", md.activeMode)
-        assertEquals(listOf("content"), md.availableModes)
         assertEquals("markdown", md.language)
-        assertTrue(md.content?.contains("#") == true)
+        assertTrue(md.content!!.startsWith("# Install"))
 
-        // 2. HTML prototype (default content + explicit diff)
-        val htmlContent = controller.fetchFilePreview("demo:herdall", prototypePath, "auto")
-        assertTrue(htmlContent.ok)
-        assertEquals("2026-12-10-phase1-instrument-prototype.html", htmlContent.displayName)
-        assertEquals("repo", htmlContent.fileClass)
-        assertEquals("content", htmlContent.activeMode)
-        assertEquals(listOf("content", "diff"), htmlContent.availableModes)
-        assertEquals("html", htmlContent.language)
-        assertTrue(htmlContent.content?.contains("<!DOCTYPE html>", ignoreCase = true) == true)
-
-        val htmlDiff = controller.fetchFilePreview("demo:herdall", prototypePath, "diff")
-        assertTrue(htmlDiff.ok)
+        val html = controller.fetchFilePreview(DemoMissionData.EVALS_KEY, "reports/nightly.html", "auto")
+        assertTrue("reports/nightly.html" in sessions[DemoMissionData.EVALS_KEY]!!.filesTouched)
+        assertEquals(listOf("content", "diff"), html.availableModes)
+        assertEquals("html", html.language)
+        assertTrue(html.content!!.startsWith("<!DOCTYPE html>"))
+        val htmlDiff = controller.fetchFilePreview(DemoMissionData.EVALS_KEY, "reports/nightly.html", "diff")
         assertEquals("diff", htmlDiff.activeMode)
-        assertEquals("diff", htmlDiff.language)
-        assertTrue(htmlDiff.content?.contains("@@") == true)
+        assertTrue(htmlDiff.content!!.contains("@@"))
 
-        // 3. Rust source (default diff + explicit content)
-        val rsDiff = controller.fetchFilePreview("demo:herdall", rustPath, "auto")
-        assertTrue(rsDiff.ok)
-        assertEquals("file_preview.rs", rsDiff.displayName)
-        assertEquals("repo", rsDiff.fileClass)
-        assertEquals("diff", rsDiff.activeMode)
-        assertEquals(listOf("diff", "content"), rsDiff.availableModes)
-        assertEquals("diff", rsDiff.language)
-        assertTrue(rsDiff.content?.contains("@@") == true)
+        val code = controller.fetchFilePreview(DemoMissionData.SYNC_KEY, "core/sync/Queue.kt", "auto")
+        assertTrue("core/sync/Queue.kt" in sessions[DemoMissionData.SYNC_KEY]!!.filesTouched)
+        assertEquals("diff", code.activeMode)
+        assertEquals(listOf("diff", "content"), code.availableModes)
+        assertEquals("diff", code.language)
+        val codeContent = controller.fetchFilePreview(DemoMissionData.SYNC_KEY, "core/sync/Queue.kt", "content")
+        assertEquals("kotlin", codeContent.language)
+        assertTrue(codeContent.content!!.startsWith("class Queue"))
 
-        val rsContent = controller.fetchFilePreview("demo:herdall", rustPath, "content")
-        assertTrue(rsContent.ok)
-        assertEquals("content", rsContent.activeMode)
-        assertEquals("rust", rsContent.language)
-        assertTrue(rsContent.content?.contains("pub struct FilePreview") == true)
-
-        // Direct DemoMissionData helper also returns a valid fallback for other demo files
-        val other = DemoMissionData.previewFor("src/webhooks/retry.rs", "auto")
+        // Every other file of the demo still opens.
+        val other = DemoMissionData.previewFor("src/retry.ts", "auto")
         assertTrue(other.ok)
-        assertEquals("retry.rs", other.displayName)
+        assertEquals("retry.ts", other.displayName)
+        assertTrue(other.content!!.contains("@@"))
 
         controller.destroy()
     }

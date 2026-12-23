@@ -11,26 +11,30 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.net.Uri
 import android.os.Build
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.herdall.android.service.AlertSettings
 import dev.herdall.shared.model.AgentKind
-import dev.herdall.shared.model.FilePreviewResponse
+import dev.herdall.shared.model.FilePreviewResult
 import dev.herdall.shared.model.GateDecision
+import dev.herdall.shared.model.MessageBox
+import dev.herdall.shared.model.MessageBoxKind
 import dev.herdall.shared.model.SessionSnapshot
-import dev.herdall.shared.model.SteeringMode
 import dev.herdall.shared.model.hasUnseenOutcome
 import dev.herdall.shared.model.pruneSeenOutcomes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Staged screenshot awaiting optional red-pen annotation, voice/text caption, and target session
- * selection (used by both Android Share Sheet `ACTION_SEND` and in-app Post-It image picker).
+ * selection (used by both Android Share Sheet `ACTION_SEND` and in-app image picker).
  * Holds already-decoded normalized image bytes so temporary `ACTION_SEND` URI read grants never
  * expire while waiting for cold-start LAN/Relay hydration or user annotation.
  */
@@ -70,6 +74,20 @@ data class PendingInboxDraft(
 /** Normalized [0..1] red-pen stroke polyline recorded on the screenshot annotator canvas. */
 data class NormalizedStroke(val points: List<Pair<Float, Float>>)
 
+/** A note or reply that is not sent yet. [startedAs] is what the box was for when it was begun. */
+internal data class MessageDraft(val text: String, val startedAs: MessageBoxKind) {
+    /** It began as a note for a working agent; by now sending it would start a new turn. */
+    fun isNowReply(kind: MessageBoxKind): Boolean =
+        startedAs == MessageBoxKind.RUNNING_NOTE && kind == MessageBoxKind.REPLY
+}
+
+/** The draft after an edit; an empty box starts over. */
+internal fun MessageDraft?.edited(text: String, kind: MessageBoxKind): MessageDraft? =
+    if (text.isEmpty()) null else MessageDraft(text, this?.startedAs ?: kind)
+
+/** What the shared handoff error belongs to. */
+internal data class HandoffAttempt(val sessionKey: String, val isPlan: Boolean)
+
 class HerdallAndroidViewModel(app: Application) : AndroidViewModel(app) {
     private val runtime = (app as HerdallApplication).runtime
     private val controller = runtime.controller
@@ -87,6 +105,7 @@ class HerdallAndroidViewModel(app: Application) : AndroidViewModel(app) {
     val actionError = controller.actionError
     val canRetryActionError = controller.canRetryActionError
     val gateBusyIds = controller.gateBusyIds
+    val deliveredGateIds = controller.deliveredGateIds
     val gateExtendBusyIds = controller.gateExtendBusyIds
     val hostCapabilities = controller.hostCapabilities
     val steeringBusy = controller.steeringBusy
@@ -100,29 +119,28 @@ class HerdallAndroidViewModel(app: Application) : AndroidViewModel(app) {
     val discoveredLanHost = controller.discoveredLanHost
     val isDemoMode = controller.isDemoMode
     val liveMonitorEnabled = runtime.liveMonitorEnabled
-    val fcmTokenSynced = runtime.fcmTokenSynced
+    val alertSettings = runtime.alertSettings.state
 
-    private val _showRunway = MutableStateFlow(prefs.getBoolean("show_runway", true))
-    val showRunway: StateFlow<Boolean> = _showRunway.asStateFlow()
-
-    private val _showIdleFlightLog = MutableStateFlow(prefs.getBoolean("show_idle_flight_log", true))
-    val showIdleFlightLog: StateFlow<Boolean> = _showIdleFlightLog.asStateFlow()
-
-    // Host `can_approve` capability is the single source of truth for remote approvals.
-    private val _showApprovalCards = MutableStateFlow(true)
-    val showApprovalCards: StateFlow<Boolean> = _showApprovalCards.asStateFlow()
-
-    private val _showHandoffPrompts = MutableStateFlow(prefs.getBoolean("show_handoff_prompts", true))
-    val showHandoffPrompts: StateFlow<Boolean> = _showHandoffPrompts.asStateFlow()
+    /** Whether a session offers another agent when a limit runs low or the agent goes in circles. */
+    private val _suggestHandoff = MutableStateFlow(prefs.getBoolean("show_handoff_prompts", true))
+    val suggestHandoff: StateFlow<Boolean> = _suggestHandoff.asStateFlow()
 
     private val _seenOutcomes = MutableStateFlow<Map<String, Long>>(loadSeenOutcomes())
     val seenOutcomes: StateFlow<Map<String, Long>> = _seenOutcomes.asStateFlow()
 
-    private val _showFlightLog = MutableStateFlow(false)
-    val showFlightLog: StateFlow<Boolean> = _showFlightLog.asStateFlow()
+    /** The session whose handoff sheet is open. */
+    private val _handoffSheetSession = MutableStateFlow<String?>(null)
+    val handoffSheetSession: StateFlow<String?> = _handoffSheetSession.asStateFlow()
 
-    private val _showHandoffSheet = MutableStateFlow(false)
-    val showHandoffSheet: StateFlow<Boolean> = _showHandoffSheet.asStateFlow()
+    private val _handoffTarget = MutableStateFlow<AgentKind?>(null)
+    val handoffTarget: StateFlow<AgentKind?> = _handoffTarget.asStateFlow()
+
+    /** The last handoff request; the controller's error does not say which session it is about. */
+    private val _handoffAttempt = MutableStateFlow<HandoffAttempt?>(null)
+    internal val handoffAttempt: StateFlow<HandoffAttempt?> = _handoffAttempt.asStateFlow()
+
+    /** Unsent text per session. It outlives the box, which gives way to a request, and the screen. */
+    private val messageDrafts = mutableStateMapOf<String, MessageDraft>()
 
     private val _pairingBusy = MutableStateFlow(false)
     val pairingBusy: StateFlow<Boolean> = _pairingBusy.asStateFlow()
@@ -142,6 +160,9 @@ class HerdallAndroidViewModel(app: Application) : AndroidViewModel(app) {
     private val _pendingSessionDeepLinkGateId = MutableStateFlow<String?>(null)
     val pendingSessionDeepLinkGateId: StateFlow<String?> = _pendingSessionDeepLinkGateId.asStateFlow()
 
+    private val _pendingOpenLimits = MutableStateFlow(false)
+    val pendingOpenLimits: StateFlow<Boolean> = _pendingOpenLimits.asStateFlow()
+
     private val draftIdSeq = AtomicLong(0L)
     private val _pendingInboxDraft = MutableStateFlow<PendingInboxDraft?>(null)
     val pendingInboxDraft: StateFlow<PendingInboxDraft?> = _pendingInboxDraft.asStateFlow()
@@ -158,27 +179,31 @@ class HerdallAndroidViewModel(app: Application) : AndroidViewModel(app) {
         runtime.onNotificationPermissionGranted()
     }
 
+    fun clearPairingError() {
+        _pairingError.value = null
+    }
+
     fun setLiveMonitorEnabled(enabled: Boolean) {
         runtime.setLiveMonitorEnabled(enabled)
     }
 
-    fun setShowRunway(enabled: Boolean) {
-        _showRunway.value = enabled
-        prefs.edit().putBoolean("show_runway", enabled).apply()
-    }
-
-    fun setShowIdleFlightLog(enabled: Boolean) {
-        _showIdleFlightLog.value = enabled
-        prefs.edit().putBoolean("show_idle_flight_log", enabled).apply()
-    }
-
-    fun setShowApprovalCards(@Suppress("UNUSED_PARAMETER") enabled: Boolean) {
-        _showApprovalCards.value = true
-    }
-
-    fun setShowHandoffPrompts(enabled: Boolean) {
-        _showHandoffPrompts.value = enabled
+    fun setSuggestHandoff(enabled: Boolean) {
+        _suggestHandoff.value = enabled
         prefs.edit().putBoolean("show_handoff_prompts", enabled).apply()
+    }
+
+    fun updateAlertSettings(change: (AlertSettings) -> AlertSettings) {
+        runtime.alertSettings.update(change)
+    }
+
+    /** A tap on a low limit notification. */
+    fun requestOpenLimits(hostId: String?) {
+        if (!hostId.isNullOrBlank() && controller.selectHostByIdOrRoom(hostId)) notifier.reset()
+        _pendingOpenLimits.value = true
+    }
+
+    fun consumeOpenLimits() {
+        _pendingOpenLimits.value = false
     }
 
     fun markOutcomeSeen(session: SessionSnapshot) {
@@ -210,21 +235,25 @@ class HerdallAndroidViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString("seen_outcomes_v1", obj.toString()).apply()
     }
 
-    fun setShowFlightLog(show: Boolean) {
-        _showFlightLog.value = show
-    }
-
-    fun openHandoff(sessionKey: String? = null, targetAgent: AgentKind? = null) {
-        _showHandoffSheet.value = true
+    /** Asks for a brief. [targetAgent] is the user's choice; without one the computer suggests one. */
+    fun requestHandoff(sessionKey: String, targetAgent: AgentKind? = null) {
+        _handoffTarget.value = targetAgent
+        _handoffAttempt.value = HandoffAttempt(sessionKey, isPlan = false)
         controller.requestHandoff(sessionKey, targetAgent)
     }
 
-    fun fetchHandoffInline(sessionKey: String? = null, targetAgent: AgentKind? = null) {
-        controller.requestHandoff(sessionKey, targetAgent)
+    fun openHandoff(sessionKey: String) {
+        _handoffSheetSession.value = sessionKey
+        requestHandoff(sessionKey)
+    }
+
+    fun closeHandoff() {
+        _handoffSheetSession.value = null
+        clearHandoff()
     }
 
     fun clearHandoff() {
-        _showHandoffSheet.value = false
+        _handoffTarget.value = null
         controller.clearHandoff()
     }
 
@@ -300,25 +329,59 @@ class HerdallAndroidViewModel(app: Application) : AndroidViewModel(app) {
     fun extendGate(gateId: String, payloadDigest: String) = controller.extendGate(gateId, payloadDigest)
 
     fun watchTurn(sessionKey: String, watched: Boolean) = controller.watchTurn(sessionKey, watched)
-    fun enqueueSteering(sessionKey: String, mode: SteeringMode, text: String) =
-        controller.enqueueSteering(sessionKey, mode, text)
     fun cancelSteering(sessionKey: String) = controller.cancelSteering(sessionKey)
     fun requestSafeBrake(sessionKey: String, reason: String? = null) =
         controller.requestSafeBrake(sessionKey, reason)
     fun dismissCatchUpDigest() = controller.dismissCatchUpDigest()
     fun clearInboxNotice() = controller.clearInboxNotice()
 
-    fun launchRemotePlanHandoff(sessionKey: String, targetAgent: AgentKind) =
+    /** [onLaunched] runs only when the computer took it; otherwise [handoffError] says what is wrong. */
+    fun launchRemotePlanHandoff(sessionKey: String, targetAgent: AgentKind, onLaunched: () -> Unit) {
+        _handoffAttempt.value = HandoffAttempt(sessionKey, isPlan = true)
         controller.launchRemotePlanHandoff(sessionKey, targetAgent)
+        viewModelScope.launch {
+            handoffBusy.first { !it }
+            if (handoffError.value == null) onLaunched()
+        }
+    }
 
-    fun replyIdleSession(sessionKey: String, text: String) =
-        controller.replyIdleSession(sessionKey, text)
+    internal fun messageDraft(sessionKey: String): MessageDraft? = messageDrafts[sessionKey]
+
+    internal fun editMessage(sessionKey: String, text: String, kind: MessageBoxKind) {
+        val draft = messageDrafts[sessionKey].edited(text, kind)
+        if (draft == null) messageDrafts.remove(sessionKey) else messageDrafts[sessionKey] = draft
+    }
+
+    /** Sends a note or a reply, whatever [box] is for. Text that did not arrive comes back. */
+    fun sendMessage(sessionKey: String, box: MessageBox, text: String, onDelivered: () -> Unit) {
+        val mode = box.noteMode
+        clearActionError()
+        messageDrafts.remove(sessionKey)
+        val isOnItsWay = when {
+            box.kind == MessageBoxKind.REPLY -> controller.replyIdleSession(sessionKey, text)
+            mode != null -> controller.enqueueSteering(sessionKey, mode, text)
+            else -> false
+        }
+        // Another message was still on its way, so this one never left.
+        if (!isOnItsWay) {
+            editMessage(sessionKey, text, box.kind)
+            return
+        }
+        viewModelScope.launch {
+            steeringBusy.first { !it }
+            if (controller.messageDelivered.value) {
+                onDelivered()
+            } else if (sessionKey !in messageDrafts) {
+                editMessage(sessionKey, text, box.kind)
+            }
+        }
+    }
 
     suspend fun fetchFilePreview(
         sessionKey: String,
         path: String,
         mode: String = "auto",
-    ): FilePreviewResponse = controller.fetchFilePreview(sessionKey, path, mode)
+    ): FilePreviewResult = controller.fetchFilePreviewWithImage(sessionKey, path, mode)
 
     fun handleSharedImage(uri: Uri, caption: String?) {
         // Stage immediately while the `ACTION_SEND` read grant is alive, WITHOUT racing cold-start
@@ -347,7 +410,7 @@ class HerdallAndroidViewModel(app: Application) : AndroidViewModel(app) {
                     fromShareSheet = fromShareSheet,
                 )
             } else {
-                controller.reportActionError("Could not read selected image")
+                controller.reportActionError(app.getString(R.string.error_read_image))
             }
         }
     }
@@ -372,7 +435,7 @@ class HerdallAndroidViewModel(app: Application) : AndroidViewModel(app) {
             if (finalBytes != null && finalBytes.isNotEmpty()) {
                 controller.uploadInboxImage(targetKey, finalBytes, cleanCaption)
             } else {
-                controller.reportActionError("Could not prepare annotated screenshot")
+                controller.reportActionError(getApplication<Application>().getString(R.string.error_prepare_image))
             }
         }
     }
@@ -537,17 +600,12 @@ class HerdallAndroidViewModel(app: Application) : AndroidViewModel(app) {
         controller.exitDemoMode()
     }
 
-    fun unpair() {
-        _pairingError.value = null
-        notifier.reset()
-        controller.unpair()
-    }
 
     fun pairWithUri(rawUri: String, onSuccess: () -> Unit = {}) {
         if (_pairingBusy.value) return
         _pairingBusy.value = true
         _pairingError.value = null
-        val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim().ifBlank { "Android Device" }
+        val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim().ifBlank { "Android" }
         viewModelScope.launch {
             val result = controller.pairWithUri(rawUri, deviceName, "android")
             _pairingBusy.value = false
@@ -557,7 +615,7 @@ class HerdallAndroidViewModel(app: Application) : AndroidViewModel(app) {
                 runtime.fetchInitialFcmTokenIfConfigured()
                 onSuccess()
             }.onFailure { err ->
-                _pairingError.value = err.message ?: "Pairing failed"
+                _pairingError.value = err.message ?: getApplication<Application>().getString(R.string.error_pairing)
             }
         }
     }

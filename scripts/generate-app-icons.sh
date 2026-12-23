@@ -38,9 +38,6 @@ let iconsetDir = CommandLine.arguments[3]
 let cs = CGColorSpaceCreateDeviceRGB()
 
 enum IconShape {
-    case fullBleedOpaque       // iOS 1024x1024 Default (opaque RGB, no corner alpha)
-    case iosDarkTransparent    // iOS 18+ 1024x1024 Dark (transparent RGBA, native dark platter)
-    case iosTintedTransparent  // iOS 18+ 1024x1024 Tinted (transparent RGBA, achromatic grayscale)
     case macSquircle           // macOS .icns (inset rounded squircle + specular rim)
     case androidRounded        // Android legacy square launcher icon
     case androidCircle         // Android legacy round launcher icon
@@ -117,10 +114,6 @@ func drawSplitFacet(
 
 func renderIcon(px: Int, shape: IconShape) -> Data? {
     let size = CGFloat(px)
-    let hasAlpha = (shape != .fullBleedOpaque)
-    let bitmapInfo = hasAlpha
-        ? CGImageAlphaInfo.premultipliedLast.rawValue
-        : CGImageAlphaInfo.noneSkipLast.rawValue
     guard let ctx = CGContext(
         data: nil,
         width: px,
@@ -128,7 +121,7 @@ func renderIcon(px: Int, shape: IconShape) -> Data? {
         bitsPerComponent: 8,
         bytesPerRow: px * 4,
         space: cs,
-        bitmapInfo: bitmapInfo
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
     ) else { return nil }
     ctx.setAllowsAntialiasing(true)
     ctx.setShouldAntialias(true)
@@ -136,9 +129,6 @@ func renderIcon(px: Int, shape: IconShape) -> Data? {
     let clipPath: CGPath
     let contentRect: CGRect
     switch shape {
-    case .fullBleedOpaque, .iosDarkTransparent, .iosTintedTransparent:
-        contentRect = CGRect(x: 0, y: 0, width: size, height: size)
-        clipPath = CGPath(rect: contentRect, transform: nil)
     case .macSquircle:
         let inset = size * 0.085
         contentRect = CGRect(x: inset, y: inset, width: size - inset * 2, height: size - inset * 2)
@@ -174,9 +164,7 @@ func renderIcon(px: Int, shape: IconShape) -> Data? {
     switch shape {
     case .androidCircle:
         glyphScale = 0.90
-    case .iosDarkTransparent, .iosTintedTransparent:
-        glyphScale = 0.96
-    case .fullBleedOpaque, .macSquircle, .androidRounded:
+    case .macSquircle, .androidRounded:
         glyphScale = 1.0
     }
     func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
@@ -193,32 +181,28 @@ func renderIcon(px: Int, shape: IconShape) -> Data? {
     ctx.addPath(clipPath)
     ctx.clip()
 
-    let isTransparentIos = (shape == .iosDarkTransparent || shape == .iosTintedTransparent)
+    // 1. Deep Obsidian-Carbon matte gradient (#0E1218 -> #07090D)
+    let bgGrad = CGGradient(
+        colorsSpace: cs,
+        colors: [color(0x0E1218), color(0x07090D)] as CFArray,
+        locations: [0.0, 1.0]
+    )!
+    ctx.drawLinearGradient(bgGrad, start: pt(150, 0), end: pt(850, 1000), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
 
-    if !isTransparentIos {
-        // 1. Deep Obsidian-Carbon matte gradient (#0E1218 -> #07090D)
-        let bgGrad = CGGradient(
-            colorsSpace: cs,
-            colors: [color(0x0E1218), color(0x07090D)] as CFArray,
-            locations: [0.0, 1.0]
-        )!
-        ctx.drawLinearGradient(bgGrad, start: pt(150, 0), end: pt(850, 1000), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-
-        // 2. Restrained emerald telemetry ambient glow behind formation
-        let glow = CGGradient(
-            colorsSpace: cs,
-            colors: [color(0x10B981, alpha: 0.14), color(0x10B981, alpha: 0.0)] as CFArray,
-            locations: [0.0, 1.0]
-        )!
-        ctx.drawRadialGradient(
-            glow,
-            startCenter: pt(520, 485),
-            startRadius: 0,
-            endCenter: pt(520, 485),
-            endRadius: contentRect.width * 0.46,
-            options: []
-        )
-    }
+    // 2. Restrained emerald telemetry ambient glow behind formation
+    let glow = CGGradient(
+        colorsSpace: cs,
+        colors: [color(0x10B981, alpha: 0.14), color(0x10B981, alpha: 0.0)] as CFArray,
+        locations: [0.0, 1.0]
+    )!
+    ctx.drawRadialGradient(
+        glow,
+        startCenter: pt(520, 485),
+        startRadius: 0,
+        endCenter: pt(520, 485),
+        endRadius: contentRect.width * 0.46,
+        options: []
+    )
 
     // 3. Herdall B1 "Faceted Flat Prism" Vanguard Fleet geometry
     let r = contentRect.width * 0.020 * glyphScale
@@ -244,39 +228,13 @@ func renderIcon(px: Int, shape: IconShape) -> Data? {
     let botWing = p(510, 786)
     let leadSil = roundedPolygon([leftWing, tip, botWing, notch], radius: r)
 
-    let ulA: (UInt32, UInt32)
-    let ulB: (UInt32, UInt32)
-    let lrA: (UInt32, UInt32)
-    let lrB: (UInt32, UInt32)
-    let leadA: (UInt32, UInt32)
-    let leadB: (UInt32, UInt32)
-
-    switch shape {
-    case .iosDarkTransparent:
-        // Brightened lead delta + lifted escort wings (>= 5.5:1 on Apple's native dark glass platter)
-        ulA = (0xCBD5E1, 0x94A3B8)
-        ulB = (0x64748B, 0x475569)
-        lrA = (0x94A3B8, 0x64748B)
-        lrB = (0x475569, 0x334155)
-        leadA = (0xA7F3D0, 0x34D399)
-        leadB = (0x10B981, 0x059669)
-    case .iosTintedTransparent:
-        // Pure achromatic grayscale (R == G == B) for iOS 18+ Tinted Home Screen & Lock Screen
-        ulA = (0xA3A3A3, 0x8C8C8C)
-        ulB = (0x737373, 0x5E5E5E)
-        lrA = (0x8F8F8F, 0x787878)
-        lrB = (0x616161, 0x4D4D4D)
-        leadA = (0xFFFFFF, 0xEBEBEB)
-        leadB = (0xD4D4D4, 0xB8B8B8)
-    case .fullBleedOpaque, .macSquircle, .androidRounded, .androidCircle:
-        // Standard obsidian palette with lifted lower-right wing contrast for crisp 29-40pt legibility
-        ulA = (0x94A3B8, 0x64748B)
-        ulB = (0x475569, 0x334155)
-        lrA = (0x64748B, 0x475569)
-        lrB = (0x475569, 0x334155)
-        leadA = (0x6EE7B7, 0x34D399)
-        leadB = (0x10B981, 0x059669)
-    }
+    // Standard obsidian palette with lifted lower-right wing contrast for crisp 29-40pt legibility
+    let ulA: (UInt32, UInt32) = (0x94A3B8, 0x64748B)
+    let ulB: (UInt32, UInt32) = (0x475569, 0x334155)
+    let lrA: (UInt32, UInt32) = (0x64748B, 0x475569)
+    let lrB: (UInt32, UInt32) = (0x475569, 0x334155)
+    let leadA: (UInt32, UInt32) = (0x6EE7B7, 0x34D399)
+    let leadB: (UInt32, UInt32) = (0x10B981, 0x059669)
 
     drawSplitFacet(
         ctx,
@@ -316,13 +274,11 @@ func renderIcon(px: Int, shape: IconShape) -> Data? {
 
     ctx.restoreGState()
 
-    // 4. Crisp specular rim for inset non-iOS shapes (macOS squircle, Android legacy mipmaps)
-    if shape == .macSquircle || shape == .androidRounded || shape == .androidCircle {
-        ctx.addPath(clipPath)
-        ctx.setStrokeColor(color(0xFFFFFF, alpha: 0.14))
-        ctx.setLineWidth(max(1.0, size * 0.012))
-        ctx.strokePath()
-    }
+    // 4. Crisp specular rim on the inset shapes
+    ctx.addPath(clipPath)
+    ctx.setStrokeColor(color(0xFFFFFF, alpha: 0.14))
+    ctx.setLineWidth(max(1.0, size * 0.012))
+    ctx.strokePath()
 
     guard let cgImage = ctx.makeImage() else { return nil }
     let data = NSMutableData()
@@ -361,17 +317,8 @@ if mode == "icns" {
         writePNG(renderIcon(px: px, shape: .macSquircle), to: "\(iconsetDir)/\(name)")
     }
 } else {
-    // 1. iOS Universal 1024x1024 App Store & iOS 18+ Dark / Tinted Icons
-    let iosIconSet = "\(rootDir)/mobile/iosApp/Herdall/Assets.xcassets/AppIcon.appiconset"
-    let iosIcon = "\(iosIconSet)/AppIcon-1024.png"
-    let iosDarkIcon = "\(iosIconSet)/AppIcon-Dark-1024.png"
-    let iosTintedIcon = "\(iosIconSet)/AppIcon-Tinted-1024.png"
-    writePNG(renderIcon(px: 1024, shape: .fullBleedOpaque), to: iosIcon)
-    writePNG(renderIcon(px: 1024, shape: .iosDarkTransparent), to: iosDarkIcon)
-    writePNG(renderIcon(px: 1024, shape: .iosTintedTransparent), to: iosTintedIcon)
-    print("Generated iOS AppIcons: \(iosIcon), \(iosDarkIcon), \(iosTintedIcon)")
-
-    // 2. Android legacy mipmap fallbacks (mdpi -> xxxhdpi)
+    // The iOS icon is the layered mobile/iosApp/Herdall/AppIcon.icon, edited by hand or in Icon Composer.
+    // Android legacy mipmap fallbacks (mdpi -> xxxhdpi)
     let androidDensities: [(String, Int)] = [
         ("mipmap-mdpi", 48),
         ("mipmap-hdpi", 72),

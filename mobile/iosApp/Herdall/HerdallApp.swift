@@ -9,6 +9,9 @@ extension Notification.Name {
 }
 
 final class HerdallAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    /// The daemon's collapse id for low-limit alerts, which APNs hands over as the identifier.
+    private static let limitAlertPrefix = "herdall.quota."
+
     @MainActor static var backgroundActionHandler: ((_ action: String, _ sessionKey: String?, _ gateId: String?, _ payloadDigest: String?, _ hostId: String?) async -> Bool)?
 
     func application(
@@ -46,6 +49,9 @@ final class HerdallAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificat
         // Suppress duplicate remote banners while Herdall Mission Control is already active on screen.
         if UIApplication.shared.applicationState == .active {
             completionHandler([])
+        } else if notification.request.content.interruptionLevel == .passive {
+            // The same limit from a second computer: it only takes the place of the first one.
+            completionHandler([.list])
         } else {
             completionHandler([.banner, .sound])
         }
@@ -92,7 +98,14 @@ final class HerdallAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificat
             }
             return
         }
-        if let sessionKey, !sessionKey.isEmpty {
+        if response.notification.request.identifier.hasPrefix(Self.limitAlertPrefix) {
+            // A low-limit alert belongs to an account, not to a session. Its identifier is all it says.
+            NotificationCenter.default.post(
+                name: .herdallDidTapNotificationSession,
+                object: nil,
+                userInfo: ["limit_alert": response.notification.request.identifier]
+            )
+        } else if let sessionKey, !sessionKey.isEmpty {
             var payload: [String: Any] = ["session_key": sessionKey]
             if let roomId, !roomId.isEmpty {
                 payload["room_id"] = roomId
@@ -122,7 +135,7 @@ struct HerdallApp: App {
 
     var body: some Scene {
         WindowGroup {
-            MissionControlView()
+            RootView()
                 .environment(model)
                 .onOpenURL { url in
                     model.handleDeepLink(url)

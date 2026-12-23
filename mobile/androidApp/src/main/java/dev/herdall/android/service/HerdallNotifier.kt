@@ -9,22 +9,61 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import dev.herdall.android.MainActivity
 import dev.herdall.android.R
+import dev.herdall.android.ui.common.ClockText
+import dev.herdall.shared.model.AgentKind
 import dev.herdall.shared.model.AttentionItem
+import dev.herdall.shared.model.HostCapabilities
+import dev.herdall.shared.model.LimitAlertMemory
 import dev.herdall.shared.model.LiveSurfaceProjector
 import dev.herdall.shared.model.SessionSnapshot
-import dev.herdall.shared.model.SessionStatus
-import dev.herdall.shared.model.WaitReason
-import dev.herdall.shared.model.formatAgentDisplayName
+import dev.herdall.shared.model.isFinishedTurnWorthAnAlert
 import dev.herdall.shared.relay.AndroidFcmAlertPayload
 
-class HerdallNotifier(private val context: Context) {
+/** What a low limit alert may call its window. */
+internal enum class LimitWindowName { FIVE_HOURS, WEEK, ANY }
+
+private const val LONGEST_FIVE_HOUR_RESET_MS = (5L * 60L + 15L) * 60_000L
+
+/**
+ * A limit read from an error message is labelled `5h` even when it resets much later. Then the alert
+ * must not promise five hours.
+ */
+internal fun limitWindowName(window: String?, resetsAtMs: Long?, nowMs: Long): LimitWindowName = when {
+    window == "7d" -> LimitWindowName.WEEK
+    window == "5h" && (resetsAtMs == null || resetsAtMs - nowMs <= LONGEST_FIVE_HOUR_RESET_MS) ->
+        LimitWindowName.FIVE_HOURS
+    else -> LimitWindowName.ANY
+}
+
+/**
+ * Alerts for sessions that need somebody, failed or finished, and for limits that run low. They come
+ * from the live stream and from encrypted FCM and share one duplicate check. An alert opens the app,
+ * leaves the answer to the computer or mutes. It never allows, denies or adds time.
+ */
+class HerdallNotifier(
+    private val context: Context,
+    private val settings: () -> AlertSettings = { AlertSettingsStore(context).state.value },
+) {
+    /** Open requests and failures that already made a sound. */
     private val alertedIds = mutableSetOf<String>()
+
+    /** Finished turns. They have no end, so the oldest are forgotten. */
+    private val alertedOnce = LinkedHashSet<String>()
+
+    /** Never cleared by [reset]: a limit is about the account, whichever computer is open. */
+    private val limitAlerts by lazy { LimitAlerts.of(context) }
     private val deliveredSessions = mutableSetOf<String>()
+
+    /** The request each open alert can hand back to the computer, null when it cannot. */
+    private val offeredDigests = mutableMapOf<String, String?>()
+    private var lastSessions: Map<String, SessionSnapshot> = emptyMap()
+    private var lastScope: String? = null
     private var seeded = false
 
     init {
@@ -32,26 +71,23 @@ class HerdallNotifier(private val context: Context) {
     }
 
     private fun ensureChannels() {
-        val mgr = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            ?: return
-        val attention = NotificationChannel(
-            CHANNEL_ATTENTION,
-            "Agent Attention Alerts",
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply {
-            description = "Alerts when a coding agent awaits approval/input or hits an error"
-        }
-        val completion = NotificationChannel(
-            CHANNEL_COMPLETION,
-            "Completed Turns",
-            NotificationManager.IMPORTANCE_DEFAULT,
-        ).apply {
-            description = "Alerts when a long-running agent turn completes"
-        }
-        mgr.createNotificationChannel(attention)
-        mgr.createNotificationChannel(completion)
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        fun channel(id: String, name: Int, importance: Int) =
+            NotificationChannel(id, context.getString(name), importance)
+        manager.createNotificationChannels(
+            listOf(
+                channel(CHANNEL_ATTENTION, R.string.channel_attention, NotificationManager.IMPORTANCE_HIGH),
+                channel(CHANNEL_COMPLETION, R.string.channel_done, NotificationManager.IMPORTANCE_DEFAULT),
+                channel(CHANNEL_LIMITS, R.string.channel_limits, NotificationManager.IMPORTANCE_DEFAULT),
+            ),
+        )
+        manager.deleteNotificationChannel(OLD_CHANNEL_COMPLETED)
     }
 
+    /** One text of an alert. [detail] and [place] are left out when details are hidden. */
+    private data class AlertText(val title: String, val detail: String?, val place: String?)
+
+    /** [capabilities] are those of the computer the [items] are from. */
     @Synchronized
     fun syncAttentionAlerts(
         items: List<AttentionItem>,
@@ -59,79 +95,76 @@ class HerdallNotifier(private val context: Context) {
         hostId: String? = null,
         hostName: String? = null,
         showHostBadge: Boolean = false,
+        capabilities: HostCapabilities = HostCapabilities(),
     ) {
-        val scope = hostId?.trim()?.takeIf { it.isNotEmpty() } ?: "default"
-        // Canonical lowercase status matches Rust `SessionStatus::as_str()` and Android FCM payloads!
+        val scope = scopeOf(hostId)
+        // Lowercase status as in Rust `SessionStatus::as_str()` and in the FCM payload.
         val activeKeys = items.map { "$scope:${it.sessionKey}:${it.status.name.lowercase()}:${it.sinceMs}" }.toSet()
-        val unmutedScopedIds = items.filter { !it.muted }.map { "$scope:${it.sessionKey}" }.toSet()
+        val unmuted = items.filter { !it.muted }.map { "$scope:${it.sessionKey}" }.toSet()
 
-        // Cancel notifications for resolved or newly muted sessions in this host scope only.
-        val toCancel = deliveredSessions.filter { it.startsWith("$scope:") && it !in unmutedScopedIds }
-        if (toCancel.isNotEmpty()) {
-            val nm = NotificationManagerCompat.from(context)
-            for (scopedId in toCancel) {
-                runCatching { nm.cancel(TAG_ATTENTION, scopedId.hashCode()) }
-                deliveredSessions.remove(scopedId)
-            }
-        }
-
+        if (!seeded) deliveredSessions.addAll(shownSessions())
+        // Answered, solved or muted: the alert of this computer goes away.
+        deliveredSessions.filter { it.startsWith("$scope:") && it !in unmuted }.forEach(::withdraw)
         alertedIds.removeAll { it.startsWith("$scope:") && it !in activeKeys }
 
-        // Seed existing alerts silently on first snapshot to avoid a cold-launch alert storm.
+        val before = lastSessions.takeIf { lastScope == scope }.orEmpty()
+        lastSessions = sessions
+        lastScope = scope
+
+        // What was already open when the app started is in the list; no storm of alerts.
         if (!seeded) {
             seeded = true
             alertedIds.addAll(activeKeys)
             return
         }
 
-        if (!hasNotificationPermission()) return
-
+        val host = hostName?.takeIf { showHostBadge && it.isNotBlank() }
         for (item in items) {
             if (item.muted) continue
-            val dedupKey = "$scope:${item.sessionKey}:${item.status.name.lowercase()}:${item.sinceMs}"
-            if (!alertedIds.add(dedupKey)) continue
-
             val session = sessions[item.sessionKey]
-            val title = when (item.status) {
-                SessionStatus.ERROR -> "${item.projectName} · ${context.getString(R.string.notif_verb_error)}"
-                SessionStatus.WAITING_INPUT -> {
-                    val verb = when (session?.waiting?.reason) {
-                        WaitReason.QUESTION -> context.getString(R.string.notif_verb_question)
-                        WaitReason.PERMISSION -> context.getString(R.string.notif_verb_approve)
-                        else -> context.getString(R.string.notif_verb_attention)
-                    }
-                    "${item.projectName} · $verb"
-                }
-                else -> item.projectName
+            val gate = session?.waiting?.gate
+            // As in a push: a phone that may not answer cannot hand the request back either.
+            val digest = gate?.takeIf { capabilities.canApprove && it.remoteAllowed }?.payloadDigest
+            val isNew = alertedIds.add("$scope:${item.sessionKey}:${item.status.name.lowercase()}:${item.sinceMs}")
+            if (!isNew) {
+                // The request often follows a moment after the alert, and the permission can change.
+                val scopedId = "$scope:${item.sessionKey}"
+                if (scopedId in offeredDigests && offeredDigests[scopedId] == digest) continue
+                offeredDigests[scopedId] = digest
+                if (scopedId !in shownSessions()) continue
             }
-            val body = item.detail?.takeIf { it.isNotBlank() } ?: item.headline
-            val pendingGate = session?.waiting?.gate
-            val displayHarness = session?.stageSubtitleAgent
-                ?: formatAgentDisplayName(item.agent, session?.surface, session?.run?.harness)
-            val resolvedSubText = if (showHostBadge && !hostName.isNullOrBlank()) {
-                "$hostName · $displayHarness"
-            } else {
-                displayHarness
-            }
-            postNotification(
+            postSession(
                 sessionKey = item.sessionKey,
-                title = title,
-                body = body,
-                isCompletion = false,
-                gateId = pendingGate?.gateId,
-                payloadDigest = pendingGate?.payloadDigest,
-                agentRaw = session?.agent?.wireName ?: item.agent,
-                surfaceRaw = session?.surface?.name?.lowercase(),
-                harnessName = displayHarness,
-                subText = resolvedSubText,
                 hostId = hostId,
+                kind = kindOf(item.status.name.lowercase(), isCompletion = false),
+                agentName = session?.plainAgentName ?: agentName(item.agent, null),
+                detail = session?.inboxLine ?: item.detail?.takeIf { it.isNotBlank() } ?: item.headline,
+                place = listOfNotNull(session?.displayTitle ?: item.projectName, host).joinToString(" \u00b7 "),
+                gateId = gate?.gateId,
+                payloadDigest = digest,
+                isUpdate = !isNew,
+            )
+        }
+
+        for (session in sessions.values) {
+            val previous = before[session.sessionKey] ?: continue
+            if (!isFinishedTurnWorthAnAlert(previous, session, capabilities.announcesTurnsAfterSecs)) continue
+            val status = session.status.name.lowercase()
+            if (!addOnce("$scope:${session.sessionKey}:$status:${session.statusChangedAtMs}")) continue
+            postSession(
+                sessionKey = session.sessionKey,
+                hostId = hostId,
+                kind = AlertKind.DONE,
+                agentName = session.plainAgentName,
+                detail = session.outcomeCollapsedLead ?: session.inboxLine,
+                place = listOfNotNull(session.displayTitle, host).joinToString(" \u00b7 "),
             )
         }
     }
 
     /**
-     * Posts a locally decrypted E2EE FCM alert even during cold-start (`seeded == false`),
-     * deduplicating seamlessly with live stream `AttentionItem`s via canonical `(hostScope, sessionKey, status, sinceMs)`.
+     * Shows an alert that arrived over encrypted FCM and was opened on this phone, also when the app
+     * was not running. The key is the same as for the live stream, so nothing is shown twice.
      */
     @Synchronized
     fun notifyFromFcm(
@@ -140,172 +173,243 @@ class HerdallNotifier(private val context: Context) {
         fallbackHostName: String? = null,
         showHostBadge: Boolean = false,
     ) {
-        if (!hasNotificationPermission()) return
-        val resolvedHostId = hostId?.trim()?.takeIf { it.isNotEmpty() }
-            ?: payload.roomId?.trim()?.takeIf { it.isNotEmpty() }
-        val scope = resolvedHostId ?: "default"
-        val dedupKey = "$scope:${payload.sessionKey}:${payload.status.lowercase()}:${payload.sinceMs}"
-        if (!alertedIds.add(dedupKey)) return
-        val surface = AgentIconBitmapRenderer.parseSurface(payload.surface)
-        val displayHarness = payload.subtitle?.trim()?.takeIf { it.isNotEmpty() }
-            ?: payload.harnessName?.trim()?.takeIf { it.isNotEmpty() }
-            ?: payload.agent?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                formatAgentDisplayName(it, surface, payload.harnessName)
-            }
-        val resolvedHostName = payload.hostName?.trim()?.takeIf { it.isNotEmpty() }
-            ?: fallbackHostName?.trim()?.takeIf { it.isNotEmpty() }
-        val resolvedSubText = when {
-            showHostBadge && !resolvedHostName.isNullOrBlank() && !displayHarness.isNullOrBlank() ->
-                "$resolvedHostName · $displayHarness"
-            showHostBadge && !resolvedHostName.isNullOrBlank() -> resolvedHostName
-            else -> displayHarness
+        val room = hostId?.trim()?.takeIf { it.isNotEmpty() } ?: payload.roomId?.trim()?.takeIf { it.isNotEmpty() }
+        val key = "${scopeOf(room)}:${payload.sessionKey}:${payload.status.lowercase()}:${payload.sinceMs}"
+        val host = (payload.hostName?.trim()?.takeIf { it.isNotEmpty() } ?: fallbackHostName?.trim())
+            ?.takeIf { showHostBadge && it.isNotEmpty() }
+        if (payload.kind == KIND_QUOTA_LOW) {
+            postLimit(payload, key, room, host)
+            return
         }
-        postNotification(
+        val isNew = if (payload.isCompletion) addOnce(key) else alertedIds.add(key)
+        if (!isNew) return
+        // Only the last part of the title is fixed English ("Approve", "Done (12m)"); the word for
+        // the state comes from this phone instead.
+        val title = payload.title.substringBeforeLast(" \u00b7 ").trim()
+        postSession(
             sessionKey = payload.sessionKey,
-            title = payload.title,
-            body = payload.body,
-            isCompletion = payload.isCompletion,
+            hostId = room,
+            kind = kindOf(payload.status.lowercase(), payload.isCompletion),
+            agentName = agentName(payload.agent, payload.harnessName),
+            detail = payload.body,
+            place = listOfNotNull(title.takeIf { it.isNotEmpty() }, host).joinToString(" \u00b7 "),
             gateId = payload.gateId,
             payloadDigest = payload.payloadDigest,
-            agentRaw = payload.agent,
-            surfaceRaw = payload.surface,
-            harnessName = displayHarness ?: payload.harnessName,
-            subText = resolvedSubText,
-            hostId = resolvedHostId,
         )
     }
 
     @Synchronized
     fun reset() {
-        val nm = NotificationManagerCompat.from(context)
-        for (scopedId in deliveredSessions.toList()) {
-            runCatching { nm.cancel(TAG_ATTENTION, scopedId.hashCode()) }
-        }
-        deliveredSessions.clear()
+        deliveredSessions.toList().forEach(::withdraw)
         alertedIds.clear()
+        alertedOnce.clear()
+        offeredDigests.clear()
+        lastSessions = emptyMap()
+        lastScope = null
         seeded = false
     }
 
-    private fun hasNotificationPermission(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
-        return ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
+    // region Posting
+
+    private enum class AlertKind { NEEDS_YOU, FAILED, WARNING, DONE }
+
+    private fun kindOf(status: String, isCompletion: Boolean): AlertKind = when {
+        isCompletion -> AlertKind.DONE
+        status == "error" -> AlertKind.FAILED
+        status == "waiting_input" -> AlertKind.NEEDS_YOU
+        else -> AlertKind.WARNING
     }
 
-    private fun postNotification(
+    private fun postSession(
         sessionKey: String,
-        title: String,
-        body: String,
-        isCompletion: Boolean,
+        hostId: String?,
+        kind: AlertKind,
+        agentName: String,
+        detail: String?,
+        place: String?,
         gateId: String? = null,
         payloadDigest: String? = null,
-        agentRaw: String? = null,
-        surfaceRaw: String? = null,
-        harnessName: String? = null,
-        subText: String? = null,
-        hostId: String? = null,
+        isUpdate: Boolean = false,
     ) {
-        val scope = hostId?.trim()?.takeIf { it.isNotEmpty() } ?: "default"
-        val scopedId = "$scope:$sessionKey"
-        val notifId = scopedId.hashCode()
-        val deepLinkUri = LiveSurfaceProjector.sessionDeepLinkUri(sessionKey, hostId, gateId)
-        val openIntent = PendingIntent.getActivity(
+        val settings = settings()
+        val isWanted = when (kind) {
+            AlertKind.NEEDS_YOU, AlertKind.WARNING -> settings.needsYou
+            AlertKind.FAILED -> settings.failed
+            AlertKind.DONE -> settings.done
+        }
+        if (!isWanted) return
+        val isDone = kind == AlertKind.DONE
+        val scopedId = "${scopeOf(hostId)}:$sessionKey"
+        val id = scopedId.hashCode()
+        val hidden = settings.hideDetails
+        val title = when (kind) {
+            AlertKind.NEEDS_YOU -> if (hidden) R.string.alert_needs_you_hidden else R.string.alert_needs_you
+            AlertKind.FAILED -> if (hidden) R.string.alert_failed_hidden else R.string.alert_failed
+            AlertKind.WARNING -> if (hidden) R.string.alert_warning_hidden else R.string.alert_warning
+            AlertKind.DONE -> if (hidden) R.string.alert_done_hidden else R.string.alert_done
+        }
+        val open = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse(LiveSurfaceProjector.sessionDeepLinkUri(sessionKey, hostId, gateId)),
             context,
-            notifId xor if (isCompletion) 0x1111 else 0,
-            Intent(Intent.ACTION_VIEW, Uri.parse(deepLinkUri), context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            MainActivity::class.java,
         )
-        val displayBody = if (!isCompletion && !gateId.isNullOrBlank()) {
-            "$body\n${context.getString(R.string.lock_open_to_approve)}"
-        } else {
-            body
-        }
-        val builder = NotificationCompat.Builder(
-            context,
-            if (isCompletion) CHANNEL_COMPLETION else CHANNEL_ATTENTION,
+        val builder = builder(
+            channel = if (isDone) CHANNEL_COMPLETION else CHANNEL_ATTENTION,
+            text = AlertText(context.getString(title, agentName), detail, place),
+            open = open,
+            requestCode = id xor if (isDone) 0x1111 else 0,
         )
-            .setSmallIcon(R.drawable.ic_stat_herdall)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(displayBody))
-            .setPriority(if (isCompletion) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
-            .setCategory(if (isCompletion) NotificationCompat.CATEGORY_STATUS else NotificationCompat.CATEGORY_ALARM)
-            .setAutoCancel(true)
-            .setContentIntent(openIntent)
-
-        if (!subText.isNullOrBlank()) {
-            builder.setSubText(subText)
-        }
-        AgentIconBitmapRenderer.render(
-            context = context,
-            agentRaw = agentRaw,
-            surfaceRaw = surfaceRaw,
-            harnessName = harnessName,
-        )?.let { iconBitmap ->
-            builder.setLargeIcon(iconBitmap)
-        }
-
-        // Safe lock-screen triage actions ONLY: Decide on computer (Defer) + Mute. NEVER 1-tap Allow!
-        if (!isCompletion) {
+            .setPriority(if (isDone) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
+            .setCategory(if (isDone) NotificationCompat.CATEGORY_STATUS else NotificationCompat.CATEGORY_ALARM)
+            .setOnlyAlertOnce(isUpdate)
+            .addExtras(Bundle().apply { putString(EXTRA_SCOPED_ID, scopedId) })
+        if (!isDone) {
             if (!gateId.isNullOrBlank() && !payloadDigest.isNullOrBlank()) {
-                val deferIntent = PendingIntent.getBroadcast(
-                    context,
-                    notifId xor 0x5A5A,
-                    Intent(context, HerdallLiveActionReceiver::class.java).apply {
-                        action = HerdallLiveActionReceiver.ACTION_DEFER_GATE
-                        putExtra(HerdallLiveActionReceiver.EXTRA_SESSION_KEY, sessionKey)
-                        putExtra(HerdallLiveActionReceiver.EXTRA_GATE_ID, gateId)
-                        putExtra(HerdallLiveActionReceiver.EXTRA_PAYLOAD_DIGEST, payloadDigest)
-                        if (!hostId.isNullOrBlank()) {
-                            putExtra(HerdallLiveActionReceiver.EXTRA_HOST_ID, hostId)
-                        }
-                    },
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                builder.addAction(
+                    0,
+                    context.getString(R.string.alert_answer_on_computer),
+                    HerdallLiveActionReceiver.deferIntent(context, id xor 0x5A5A, sessionKey, gateId, payloadDigest, hostId),
                 )
-                builder.addAction(0, context.getString(R.string.lock_decide_on_computer), deferIntent)
             }
-            val muteIntent = PendingIntent.getBroadcast(
-                context,
-                notifId xor 0x3C3C,
-                Intent(context, HerdallLiveActionReceiver::class.java).apply {
-                    action = HerdallLiveActionReceiver.ACTION_MUTE_SESSION
-                    putExtra(HerdallLiveActionReceiver.EXTRA_SESSION_KEY, sessionKey)
-                    if (!hostId.isNullOrBlank()) {
-                        putExtra(HerdallLiveActionReceiver.EXTRA_HOST_ID, hostId)
-                    }
-                },
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            builder.addAction(
+                0,
+                context.getString(R.string.menu_mute),
+                HerdallLiveActionReceiver.muteIntent(context, id xor 0x3C3C, sessionKey, hostId),
             )
-            builder.addAction(0, context.getString(R.string.lock_mute), muteIntent)
         }
+        val isShown = show(if (isDone) TAG_COMPLETION else TAG_ATTENTION, id, builder)
+        if (isShown && !isDone) {
+            deliveredSessions.add(scopedId)
+            offeredDigests[scopedId] = payloadDigest
+        }
+    }
 
-        val tag = if (isCompletion) TAG_COMPLETION else TAG_ATTENTION
+    private fun postLimit(payload: AndroidFcmAlertPayload, alertId: String, hostId: String?, host: String?) {
+        // An alert nobody can hear must not keep the next one quiet.
+        if (!settings().limits || !NotificationManagerCompat.from(context).areNotificationsEnabled()) return
+        val now = System.currentTimeMillis()
+        val limit = LimitAlertMemory.limitOf(payload.agent, payload.quotaWindow)
+        val effect = limitAlerts.effectOf(alertId, limit, payload.resetsAtMs, now)
+        if (effect == LimitAlertEffect.NONE) return
+        val agent = agentName(payload.agent, payload.harnessName)
+        val left = payload.remainingPct
+        val resetsAt = payload.resetsAtMs?.takeIf { it > now }
+        val title = when {
+            settings().hideDetails -> context.getString(R.string.alert_limit_hidden)
+            left == null || left <= 0 -> context.getString(R.string.alert_limit_reached, agent)
+            else -> context.getString(R.string.alert_limit_low, agent, left)
+        }
+        val window = context.getString(
+            when (limitWindowName(payload.quotaWindow, resetsAt, now)) {
+                LimitWindowName.FIVE_HOURS -> R.string.alert_limit_5h
+                LimitWindowName.WEEK -> R.string.alert_limit_week
+                LimitWindowName.ANY -> R.string.alert_limit_any
+            },
+        )
+        val resets = resetsAt?.let { "${ClockText.resetLine(context, it, now)}." }
+        // Without the computer, so there is one entry for a limit: the newest text and computer.
+        val id = "limit:$limit".hashCode()
+        val open = Intent(context, MainActivity::class.java).apply {
+            action = MainActivity.ACTION_OPEN_LIMITS
+            putExtra(MainActivity.EXTRA_HOST_ID, hostId)
+        }
+        show(
+            TAG_LIMIT,
+            id,
+            builder(CHANNEL_LIMITS, AlertText(title, listOfNotNull(window, resets).joinToString(" "), host), open, id)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setSilent(effect == LimitAlertEffect.REPLACE_QUIETLY),
+        )
+    }
+
+    private fun builder(
+        channel: String,
+        text: AlertText,
+        open: Intent,
+        requestCode: Int,
+    ): NotificationCompat.Builder {
+        open.flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        val builder = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_stat_herdall)
+            .setColor(ContextCompat.getColor(context, R.color.brand))
+            .setContentTitle(text.title)
+            .setAutoCancel(true)
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    context,
+                    requestCode,
+                    open,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
+        // Android 16 groups alerts without a group by itself and takes their sound away.
+        if (Build.VERSION.SDK_INT >= 36) builder.setGroup(channel)
+        if (!settings().hideDetails) {
+            text.detail?.takeIf { it.isNotBlank() }?.let {
+                builder.setContentText(it).setStyle(NotificationCompat.BigTextStyle().bigText(it))
+            }
+            text.place?.takeIf { it.isNotBlank() }?.let(builder::setSubText)
+        }
+        return builder
+    }
+
+    private fun show(tag: String, id: Int, builder: NotificationCompat.Builder): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            return
+            return false
         }
-        try {
-            NotificationManagerCompat.from(context).notify(
-                tag,
-                notifId,
-                builder.build(),
-            )
-            if (!isCompletion) {
-                deliveredSessions.add(scopedId)
-            }
+        return try {
+            NotificationManagerCompat.from(context).notify(tag, id, builder.build())
+            true
         } catch (_: SecurityException) {
-            // Permission revoked mid-flight; ignore safely
+            // Taken away in this moment.
+            false
         }
+    }
+
+    // endregion
+
+    /** Alerts from before the app was closed, so an answered one does not stay forever. */
+    private fun shownSessions(): List<String> = runCatching {
+        context.getSystemService(NotificationManager::class.java).activeNotifications
+            .filter { it.tag == TAG_ATTENTION }
+            .mapNotNull { it.notification.extras.getString(EXTRA_SCOPED_ID) }
+    }.getOrDefault(emptyList())
+
+    private fun withdraw(scopedId: String) {
+        runCatching { NotificationManagerCompat.from(context).cancel(TAG_ATTENTION, scopedId.hashCode()) }
+        deliveredSessions.remove(scopedId)
+        offeredDigests.remove(scopedId)
+    }
+
+    private fun addOnce(key: String): Boolean {
+        if (!alertedOnce.add(key)) return false
+        if (alertedOnce.size > 200) alertedOnce.remove(alertedOnce.first())
+        return true
+    }
+
+    private fun scopeOf(hostId: String?): String = hostId?.trim()?.takeIf { it.isNotEmpty() } ?: "default"
+
+    /** "Claude", "Codex", or the name of a custom run. */
+    private fun agentName(raw: String?, harness: String?): String {
+        val kind = AgentKind.entries.firstOrNull { it.wireName.equals(raw?.trim(), ignoreCase = true) }
+        val name = harness?.trim()?.takeIf { it.isNotEmpty() && it != kind?.displayName }
+        return name ?: kind?.plainName ?: raw?.trim()?.takeIf { it.isNotEmpty() } ?: context.getString(R.string.alert_agent)
     }
 
     companion object {
         private const val CHANNEL_ATTENTION = "herdall_attention"
         private const val CHANNEL_COMPLETION = "herdall_completion"
+        private const val CHANNEL_LIMITS = "herdall_limits"
+        private const val OLD_CHANNEL_COMPLETED = "herdall_completed"
         internal const val TAG_ATTENTION = "herdall_attention"
         private const val TAG_COMPLETION = "herdall_completion"
+        private const val TAG_LIMIT = "herdall_limit"
+        private const val KIND_QUOTA_LOW = "quota_low"
+        private const val EXTRA_SCOPED_ID = "dev.herdall.android.scoped_id"
     }
 }

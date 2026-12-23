@@ -42,13 +42,13 @@
 		<string>_herdall._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Scan the Herdall pairing QR code displayed on your computer.</string>
+	<string>Herdall uses the camera to scan the pairing code on your computer.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Discover and connect directly to your paired Herdall daemon over local Wi-Fi.</string>
+	<string>Herdall finds your computer and connects to it directly on the same network.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Dictate brief steering instructions to your local coding agent using on-device speech recognition.</string>
+	<string>Herdall listens while you dictate a message to an agent. The sound stays on this phone.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Convert your voice into text on-device when steering or replying to a coding agent.</string>
+	<string>Herdall turns what you dictate into text on this phone.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSSupportsLiveActivitiesFrequentUpdates</key>

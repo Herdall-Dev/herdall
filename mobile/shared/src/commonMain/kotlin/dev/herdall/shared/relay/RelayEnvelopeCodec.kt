@@ -105,6 +105,12 @@ data class AndroidFcmAlertPayload(
     val subtitle: String? = null,
     @SerialName("host_name") val hostName: String? = null,
     @SerialName("room_id") val roomId: String? = null,
+    /** Absent for session alerts, `quota_low` when an account limit runs low. */
+    val kind: String? = null,
+    /** `5h` or `7d`. */
+    @SerialName("quota_window") val quotaWindow: String? = null,
+    @SerialName("remaining_pct") val remainingPct: Int? = null,
+    @SerialName("resets_at_ms") val resetsAtMs: Long? = null,
 )
 
 data class DerivedSessionKeys(

@@ -9,7 +9,6 @@ import dev.herdall.shared.model.QuotaAutoResumeInfo
 import dev.herdall.shared.model.RunMetadata
 import dev.herdall.shared.model.SessionSnapshot
 import dev.herdall.shared.model.SessionStatus
-import dev.herdall.shared.model.TransportKind
 import dev.herdall.shared.model.WaitReason
 import dev.herdall.shared.model.deferActionAccessibilityLabel
 import dev.herdall.shared.model.deferActionLabel
@@ -17,7 +16,6 @@ import dev.herdall.shared.model.diagnosePairingError
 import dev.herdall.shared.model.formatGateCountdown
 import dev.herdall.shared.model.formatGateCountdownAccessibility
 import dev.herdall.shared.model.gateTimeoutHint
-import dev.herdall.shared.model.gateWaitingForHostLabel
 import dev.herdall.shared.model.hostDisplayName
 import dev.herdall.shared.model.waitingReasonLabel
 import kotlin.test.AfterTest
@@ -51,7 +49,6 @@ class HerdallI18nTest {
         assertEquals("Bilgisayarda cevapla", deferActionLabel())
         assertEquals("Mac'te cevapla", deferActionLabel("macOS"))
         assertEquals("Studio üzerinde cevapla", deferActionAccessibilityLabel("Studio"))
-        assertEquals("Studio bekleniyor\u2026", gateWaitingForHostLabel("Studio"))
         assertEquals("Süre dolarsa onay bilgisayarına geçer; ajan bekler.", gateTimeoutHint(null))
         assertEquals("Süre dolarsa onay Studio üzerine geçer; ajan bekler.", gateTimeoutHint("Studio"))
         assertEquals("2:05 kaldı", formatGateCountdown(now + 125_000L, now))
@@ -85,15 +82,6 @@ class HerdallI18nTest {
         assertTrue(advice.title.contains("süresi doldu"))
         assertTrue(advice.guidance.contains("herdall pair"))
 
-        assertEquals("Yerel ağ", TransportKind.LAN.plainDisplayLabel)
-        assertEquals("Tailscale", TransportKind.TAILSCALE.plainDisplayLabel)
-        assertEquals("Şifreli aktarım", TransportKind.RELAY.plainDisplayLabel)
-        assertEquals("Yerel", TransportKind.LOOPBACK.plainDisplayLabel)
-
         HerdallLocalization.setLocaleOverride(HerdallLocale.EN)
-        assertEquals("Local Wi-Fi", TransportKind.LAN.plainDisplayLabel)
-        assertEquals("Tailscale", TransportKind.TAILSCALE.plainDisplayLabel)
-        assertEquals("Encrypted relay", TransportKind.RELAY.plainDisplayLabel)
-        assertEquals("Local", TransportKind.LOOPBACK.plainDisplayLabel)
     }
 }

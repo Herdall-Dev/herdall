@@ -9,7 +9,7 @@ import dev.herdall.shared.storage.AndroidSecureHostStore
 
 /**
  * Receives end-to-end encrypted data-only FCM pushes from `relay.herdall.dev`.
- * Decrypts locally using the paired Mac's `e2eeKeyB64Url` without waking the Relay WebSocket
+ * Decrypts locally using the paired computer's `e2eeKeyB64Url` without waking the Relay WebSocket
  * (preserving Android FCM Standby battery & Cloudflare DO hibernation).
  */
 class HerdallMessagingService : FirebaseMessagingService() {

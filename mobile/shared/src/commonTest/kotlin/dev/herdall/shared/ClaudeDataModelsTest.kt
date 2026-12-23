@@ -11,7 +11,6 @@ import dev.herdall.shared.model.PullRequestInfo
 import dev.herdall.shared.model.PullRequestReviewState
 import dev.herdall.shared.model.QuotaWindow
 import dev.herdall.shared.model.RunMetadata
-import dev.herdall.shared.model.repositorySectionsIfNeeded
 import dev.herdall.shared.model.SessionDigest
 import dev.herdall.shared.model.SessionSnapshot
 import dev.herdall.shared.model.SessionStatus
@@ -80,7 +79,6 @@ class ClaudeDataModelsTest {
         assertEquals(PullRequestReviewState.APPROVED, pr.reviewStateKind)
         assertEquals("PR #1234", pr.chipText)
         assertEquals("Approved", pr.reviewStateLabel)
-        assertEquals("PR #1234 · Approved", pr.fullText)
         assertEquals("https://github.com/acme/app/pull/1234", pr.openableUrl)
         assertEquals("Open pull request 1234, approved", pr.accessibilityLabel)
         assertEquals(LineTotals(156, 23), sess.lineTotals)
@@ -119,7 +117,6 @@ class ClaudeDataModelsTest {
         assertEquals(PullRequestReviewState.UNKNOWN, pr.reviewStateKind)
         assertNull(pr.reviewStateLabel)
         assertEquals("PR #77", pr.chipText)
-        assertEquals("PR #77", pr.fullText)
         assertNull(pr.openableUrl)
         assertEquals("Pull request 77", pr.accessibilityLabel)
 
@@ -259,114 +256,35 @@ class ClaudeDataModelsTest {
             updatedAtMs = nowMs,
         )
         assertEquals(listOf("5h", "7d", "spend"), quota.visibleWindows(nowMs).map { it.label })
-        assertEquals(
-            "Claude quota: 76 percent remaining in 5 hour window; " +
-                "58 percent remaining in 7 day window; 40 percent remaining in monthly spend",
-            quota.accessibilityDescription(nowMs),
-        )
     }
 
     @Test
-    fun groupsWorktreesByRepositoryAndSplitsSameNamedRepos() {
-        fun session(key: String, root: String, repo: String?, branch: String?, at: Long) = SessionSnapshot(
-            sessionKey = key,
+    fun worktreesCarryTheNameOfTheirRepository() {
+        fun session(root: String?, repo: String?) = SessionSnapshot(
+            sessionKey = "$root:$repo",
             agent = AgentKind.CLAUDE,
             projectName = "app",
             projectRoot = root,
             repoRoot = repo,
-            gitBranch = branch,
             status = SessionStatus.RUNNING,
-            lastEventAtMs = at,
         )
-        val main = session("main", "/Users/dev/work/app", "/Users/dev/work/app", "main", 3)
-        val worktree = session("wt", "/Users/dev/work/app-wt/feature", "/Users/dev/work/app/", "feat/login", 2)
-        val other = session("other", "/Users/dev/oss/app", "/Users/dev/oss/app", "main", 1)
-        val legacy = session("legacy", "/Users/dev/oss/app", null, "dev", 0)
+        val worktree = session("/Users/dev/work/app-wt/feature", "/Users/dev/work/app/")
+        assertEquals("app", worktree.repoGroupTitle)
 
-        val state = MissionControlUiState(
-            sessions = listOf(main, worktree, other, legacy).associateBy { it.sessionKey },
-            order = listOf("main", "wt", "other", "legacy"),
-        )
-        val groups = state.groupedByProject
-        assertEquals(2, groups.size)
-
-        val work = groups.first { it.groupKey == "/Users/dev/work/app" }
-        assertEquals("app", work.projectName)
-        // Ordered by branch: feat/login before main.
-        assertEquals(listOf("wt", "main"), work.sessions.map { it.sessionKey })
-        assertTrue(work.spansMultipleBranches)
-
-        val oss = groups.first { it.groupKey == "/Users/dev/oss/app" }
-        assertEquals("app", oss.projectName)
-        assertEquals(listOf("legacy", "other"), oss.sessions.map { it.sessionKey })
-
-        // Without any path the project name is the key and the title.
-        val bare = SessionSnapshot(
-            sessionKey = "b",
-            agent = AgentKind.CODEX,
-            projectName = "scratch",
-            status = SessionStatus.IDLE,
-        )
-        assertEquals("scratch", bare.repoGroupKey)
-        assertEquals("scratch", bare.repoGroupTitle)
-        val single = MissionControlUiState(sessions = mapOf("b" to bare), order = listOf("b")).groupedByProject
-        assertFalse(single.single().spansMultipleBranches)
+        // Without any path the project name is the title.
+        val bare = session(null, null)
+        assertEquals("app", bare.repoGroupTitle)
     }
 
     @Test
-    fun repositorySectionsAppearOnlyWhenTheyGroupSomething() {
-        fun session(key: String, repo: String) = SessionSnapshot(
-            sessionKey = key,
-            agent = AgentKind.CLAUDE,
-            projectName = repo.substringAfterLast('/'),
-            repoRoot = repo,
-            status = SessionStatus.RUNNING,
-        )
-        fun groups(vararg s: SessionSnapshot) = MissionControlUiState(
-            sessions = s.associateBy { it.sessionKey },
-            order = s.map { it.sessionKey },
-        ).groupedByProject
-
-        val a = session("a", "/r/app")
-        val b = session("b", "/r/other")
-        val wt = session("wt", "/r/app")
-        // One run per repository: headers would group nothing.
-        assertNull(repositorySectionsIfNeeded(groups(a, b)))
-        // One repository: nothing to separate.
-        assertNull(repositorySectionsIfNeeded(groups(a, wt)))
-        assertEquals(listOf("/r/app", "/r/other"), repositorySectionsIfNeeded(groups(a, b, wt))?.map { it.groupKey })
-    }
-
-    @Test
-    fun groupKeepsSessionOrderForEqualBranches() {
-        fun session(key: String, branch: String?) = SessionSnapshot(
-            sessionKey = key,
-            agent = AgentKind.CLAUDE,
-            projectName = "app",
-            repoRoot = "/r/app",
-            gitBranch = branch,
-            status = SessionStatus.RUNNING,
-        )
-        val state = MissionControlUiState(
-            sessions = listOf(session("a", null), session("b", "main"), session("c", "Main"), session("d", "dev"))
-                .associateBy { it.sessionKey },
-            order = listOf("a", "b", "c", "d"),
-        )
-        assertEquals(listOf("d", "b", "c", "a"), state.groupedByProject.single().sessions.map { it.sessionKey })
-    }
-
-    @Test
-    fun demoDataShowsClaudeTitlePullRequestLineTotalsAndSpend() {
-        val state = DemoMissionData.buildInitialMissionState(now = 1_800_000_000_000L)
-        val gateway = state.sessions["demo:gateway"]!!
-        assertEquals("Per-tenant rate limits", gateway.displayTitle)
-        assertEquals("PR #1234 · Approved", gateway.visiblePullRequest?.fullText)
-        assertNotNull(gateway.visiblePullRequest?.openableUrl)
-        assertEquals("+156 \u221223", gateway.lineTotals?.displayText)
+    fun demoDataShowsTitlePullRequestLineTotalsAndLimits() {
+        val now = 1_800_000_000_000L
+        val state = DemoMissionData.buildInitialMissionState(now = now)
+        val docs = state.sessions[DemoMissionData.DOCS_KEY]!!
+        assertEquals("Rewrite the install guide", docs.displayTitle)
+        assertNotNull(docs.visiblePullRequest?.openableUrl)
+        assertEquals("+156 \u221223", docs.lineTotals?.displayText)
         val claude = state.quotas.first { it.agent == AgentKind.CLAUDE }
-        assertEquals(
-            listOf("5h", "7d", "Monthly spend"),
-            claude.visibleWindows(1_800_000_000_000L).map { it.displayLabel },
-        )
+        assertEquals(listOf("5h" to 24, "7d" to 58), claude.visibleWindows(now).map { it.label to it.remainingPct })
     }
 }

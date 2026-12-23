@@ -8,395 +8,746 @@ enum L10n {
     }
 
     static var commonCancel: String { tr("common.cancel", defaultValue: "Cancel") }
-    static var commonClose: String { tr("common.close", defaultValue: "Close") }
     static var commonDismiss: String { tr("common.dismiss", defaultValue: "Dismiss") }
-    static var commonDone: String { tr("common.done", defaultValue: "Done") }
     static var commonRetry: String { tr("common.retry", defaultValue: "Retry") }
 
-    static var detailActionRequiredOnComputer: String {
-        tr("detail.action_required_computer", defaultValue: "Action required on your computer")
-    }
-
-    static var emptyUnpairedPhase: String { tr("empty.unpaired.phase", defaultValue: "READY TO PAIR") }
-    static var emptyUnpairedTitle: String { tr("empty.unpaired.title", defaultValue: "Pair your computer") }
-    static var emptyUnpairedSubtitle: String {
-        tr(
-            "empty.unpaired.subtitle",
-            defaultValue: "Connect your Mac or Linux computer to monitor live coding agents and respond from your phone."
-        )
-    }
-    static var emptyUnpairedSteps: [String] {
-        [
-            tr("empty.unpaired.step1", defaultValue: "Install Herdall on your Mac or Linux computer (herdall.dev)."),
-            tr("empty.unpaired.step2", defaultValue: "Open the Herdall app or run herdall pair in a terminal."),
-            tr("empty.unpaired.step3", defaultValue: "Scan the QR code below to connect."),
-        ]
-    }
-    static func emptyUnpairedFoundWifi(_ host: String) -> String {
-        String(format: tr("empty.unpaired.found_wifi", defaultValue: "Found %@ on Wi-Fi · Tap to pair"), host)
-    }
-    static var emptyUnpairedScanQr: String { tr("empty.unpaired.scan_qr", defaultValue: "Scan QR Code") }
-    static var emptyUnpairedPreviewDemo: String { tr("empty.unpaired.preview_demo", defaultValue: "Preview Demo") }
-
-    static var emptyRevokedPhase: String { tr("empty.revoked.phase", defaultValue: "REVOKED") }
-    static var emptyRevokedTitle: String { tr("empty.revoked.title", defaultValue: "Access revoked") }
-    static var emptyRevokedSubtitle: String {
-        tr("empty.revoked.subtitle", defaultValue: "This device was revoked on your computer. Scan a fresh QR code to reconnect.")
-    }
-    static var emptyRevokedPairAgain: String { tr("empty.revoked.pair_again", defaultValue: "Pair Again") }
-    static var emptyRevokedForget: String { tr("empty.revoked.forget", defaultValue: "Forget Computer") }
-
-    static var emptyOfflinePhase: String { tr("empty.offline.phase", defaultValue: "OFFLINE") }
-    static func emptyOfflineTitle(_ host: String) -> String {
-        String(format: tr("empty.offline.title", defaultValue: "%@ is asleep or offline"), host)
-    }
-    static var emptyOfflineSubtitle: String {
-        tr(
-            "empty.offline.subtitle",
-            defaultValue: "Herdall will reconnect automatically over encrypted Relay or Wi-Fi as soon as your computer wakes up."
-        )
-    }
-    static var emptyOfflineRetry: String { tr("empty.offline.retry", defaultValue: "Retry Now") }
-
-    static var emptyConnectedPhase: String { tr("empty.connected.phase", defaultValue: "CONNECTED") }
-    static var emptyConnectedTitle: String { tr("empty.connected.title", defaultValue: "All quiet on your computer") }
-    static var emptyConnectedSubtitle: String {
-        tr(
-            "empty.connected.subtitle",
-            defaultValue: "Start a session in Claude Code, Codex, Gemini, Cursor, OpenCode, or another supported agent and it will appear here."
-        )
-    }
-    static var emptyConnectedCodeHintTitle: String {
-        tr("empty.connected.code_hint_title", defaultValue: "OPTIONAL · TRACK A SCRIPT OR LOOP")
-    }
-
-    static var emptySyncingPhase: String { tr("empty.syncing.phase", defaultValue: "SYNCING") }
-    static var emptySyncingTitle: String { tr("empty.syncing.title", defaultValue: "Connecting to computer") }
-    static func emptySyncingSubtitle(_ host: String) -> String {
-        String(format: tr("empty.syncing.subtitle", defaultValue: "Syncing live sessions from %@…"), host)
-    }
-
-    static var gateRemoteOffNotice: String {
-        tr(
-            "gate.remote_off_notice",
-            defaultValue: "Remote approvals are off — approve on your computer or enable this device in Herdall settings."
-        )
-    }
-
-    static var steeringOffNotice: String {
-        tr(
-            "steering.off_notice",
-            defaultValue: "Remote steering is off. Enable steering and authorize this device in Herdall settings on your computer."
-        )
-    }
-
-    static var screenshotSendToComputer: String {
-        tr("screenshot.send_to_computer", defaultValue: "Send screenshot to computer")
-    }
-    static var screenshotSendingToComputer: String {
-        tr("screenshot.sending_to_computer", defaultValue: "Sending screenshot to computer…")
-    }
-    static var screenshotSendToAgent: String {
-        tr("screenshot.send_to_agent", defaultValue: "Send screenshot to agent")
-    }
-
-    static var pairTitlePaired: String { tr("pair.title.paired", defaultValue: "Computer & Settings") }
-    static var pairTitleUnpaired: String { tr("pair.title.unpaired", defaultValue: "Pair Computer") }
-    static var pairUseCopiedLink: String { tr("pair.use_copied_link", defaultValue: "Use copied pairing link") }
-    static var pairScannerHint: String {
-        tr(
-            "pair.scanner_hint",
-            defaultValue: "Open Herdall on your Mac or run `herdall pair` on Mac or Linux, then point your camera at the QR code."
-        )
-    }
-    static var pairCameraUnavailableHint: String {
-        tr(
-            "pair.camera_unavailable_hint",
-            defaultValue: "Run `herdall pair` on your Mac or Linux computer and paste the `herdall://pair?...` link below."
-        )
-    }
-    static var pairApprovalDemo: String { tr("pair.approval_status.demo", defaultValue: "Demo active") }
-    static var pairApprovalAuthorized: String { tr("pair.approval_status.authorized", defaultValue: "Authorized on computer") }
-    static var pairApprovalEnableOnComputer: String {
-        tr("pair.approval_status.enable_on_computer", defaultValue: "Enable “Can approve” in Herdall settings on your computer")
-    }
-    static var pairApprovalOff: String { tr("pair.approval_status.off", defaultValue: "Off on computer") }
-
-    static var lockDecideOnComputer: String { tr("lock.decide_on_computer", defaultValue: "Decide on computer") }
-    static var lockMute: String { tr("lock.mute", defaultValue: "Mute") }
-    static var lockOpenToApprove: String { tr("lock.open_to_approve", defaultValue: "Open Herdall to approve") }
-    static var lockOpenToRefresh: String { tr("lock.open_to_refresh", defaultValue: "Open to refresh") }
-    static var lockRefresh: String { tr("lock.refresh", defaultValue: "Refresh") }
-
-    static var notifVerbError: String { tr("notif.verb.error", defaultValue: "Error") }
-    static var notifVerbQuestion: String { tr("notif.verb.question", defaultValue: "Question") }
-    static var notifVerbApprove: String { tr("notif.verb.approve", defaultValue: "Approve") }
-    static var notifVerbAttention: String { tr("notif.verb.attention", defaultValue: "Needs attention") }
-
-    // MARK: - Phase 2 Navigation, Inbox, Decision & F10 Plain-Language Copy
-
-    static var tabInbox: String { tr("tab.inbox", defaultValue: "Inbox") }
-    static var tabSessions: String { tr("tab.sessions", defaultValue: "Sessions") }
-    static var tabActivity: String { tr("tab.activity", defaultValue: "Activity") }
-
-    static var inboxTierWaiting: String { tr("inbox.tier.waiting", defaultValue: "Needs your decision") }
-    static var inboxTierErrors: String { tr("inbox.tier.errors", defaultValue: "Errors & handoff alerts") }
-    static var inboxTierOutcomes: String { tr("inbox.tier.outcomes", defaultValue: "New completed outcomes") }
-    static var inboxTierRunning: String { tr("inbox.tier.running", defaultValue: "Running now") }
-    static var inboxTierRecent: String { tr("inbox.tier.recent", defaultValue: "Recent completed") }
-    static var inboxClearTitle: String { tr("inbox.clear.title", defaultValue: "No pending decisions") }
-    static var inboxClearSubtitle: String { tr("inbox.clear.subtitle", defaultValue: "Active agents are running normally.") }
-    static var inboxClearCta: String { tr("inbox.clear.cta", defaultValue: "View running sessions") }
-    static var inboxLowRiskInAppNote: String {
-        tr("inbox.low_risk_in_app_note", defaultValue: "In-app only · Lock Screen never shows 1-tap Allow")
-    }
-
-    static func decisionNextRequest(_ count: Int) -> String {
-        String(format: tr("decision.next_request", defaultValue: "Next request (%lld left)"), Int64(count))
-    }
+    static var commonDiscard: String { tr("common.discard", defaultValue: "Discard") }
 
     static var actionAllow: String { tr("action.allow", defaultValue: "Allow") }
     static var actionDeny: String { tr("action.deny", defaultValue: "Deny") }
-    static var actionSteer: String { tr("action.steer", defaultValue: "Steer") }
-    static var actionReply: String { tr("action.reply", defaultValue: "Reply") }
-    static var actionHandoff: String { tr("action.handoff", defaultValue: "Hand off") }
-    static var actionLog: String { tr("action.log", defaultValue: "Log") }
-    static var actionMore: String { tr("action.more", defaultValue: "More actions") }
-    static var actionPin: String { tr("action.pin", defaultValue: "Pin session") }
-    static var actionUnpin: String { tr("action.unpin", defaultValue: "Unpin session") }
-    static var actionMute: String { tr("action.mute", defaultValue: "Mute alerts") }
-    static var actionUnmute: String { tr("action.unmute", defaultValue: "Unmute alerts") }
-    static var actionWatch: String { tr("action.watch", defaultValue: "Watch this turn") }
-    static var actionUnwatch: String { tr("action.unwatch", defaultValue: "Stop watching turn") }
-    static var actionClear: String { tr("action.clear", defaultValue: "Clear session") }
-    static var actionClearAllErrors: String { tr("action.clear_all_errors", defaultValue: "Clear finished errors") }
 
-    static var sessionsFilterAll: String { tr("sessions.filter.all", defaultValue: "All") }
-    static var sessionsFilterWaiting: String { tr("sessions.filter.waiting", defaultValue: "Waiting") }
-    static var sessionsFilterRunning: String { tr("sessions.filter.running", defaultValue: "Running") }
-    static var sessionsFilterCompleted: String { tr("sessions.filter.completed", defaultValue: "Completed") }
-    static var sessionsEmptyFilterTitle: String { tr("sessions.empty_filter.title", defaultValue: "No sessions match this filter") }
-    static var sessionsEmptyFilterCta: String { tr("sessions.empty_filter.cta", defaultValue: "Clear filter") }
+    // BEGIN app screens
+    // MARK: - Agents list
 
-    static var detailTabNow: String { tr("detail.tab.now", defaultValue: "Now") }
-    static var detailTabOutcome: String { tr("detail.tab.outcome", defaultValue: "Outcome") }
-    static var detailTabLog: String { tr("detail.tab.log", defaultValue: "Log") }
-
-    static var settingsSectionTitle: String { tr("settings.section.title", defaultValue: "FEATURES & CONTROLS") }
-    static var settingsUsageLimitsTitle: String { tr("settings.usage_limits.title", defaultValue: "Usage limits") }
-    static var settingsUsageLimitsSubtitle: String {
-        tr("settings.usage_limits.subtitle", defaultValue: "Show context window and 5h / 7d account quota bars.")
+    static var agentsTitle: String { tr("agents.title", defaultValue: "Agents") }
+    static var agentsNothingNeedsYou: String { tr("agents.nothing_needs_you", defaultValue: "Nothing needs you.") }
+    static var agentsSearch: String { tr("agents.search", defaultValue: "Search agents") }
+    static var agentsClearFailed: String { tr("agents.clear_failed", defaultValue: "Clear all") }
+    static var agentsMarkSeen: String { tr("agents.mark_seen", defaultValue: "Mark as seen") }
+    static var agentsSettings: String { tr("agents.settings", defaultValue: "Settings") }
+    static var agentsComputers: String { tr("agents.computers", defaultValue: "Computers") }
+    static var agentsSwitchComputer: String { tr("agents.switch_computer", defaultValue: "Switch computer") }
+    static var agentsManageComputers: String { tr("agents.manage_computers", defaultValue: "Manage computers") }
+    static func agentsOnBattery(_ value: String) -> String {
+        String(format: tr("agents.on_battery", defaultValue: "%@ is on battery and may go to sleep."), value)
     }
-    static var settingsDailyActivityTitle: String { tr("settings.daily_activity.title", defaultValue: "Daily activity log") }
-    static var settingsDailyActivitySubtitle: String {
-        tr("settings.daily_activity.subtitle", defaultValue: "Show daily mission time, 7-day cadence, and quotas when agents are quiet.")
+    static var agentsDemoLine: String { tr("agents.demo_line", defaultValue: "This is sample data.") }
+    static var agentsDemoPair: String { tr("agents.demo_pair", defaultValue: "Pair your computer") }
+    static func agentsConnecting(_ value: String) -> String {
+        String(format: tr("agents.connecting", defaultValue: "Connecting to %@"), value)
     }
-    static var settingsHandoffTitle: String { tr("settings.handoff.title", defaultValue: "Hand off to another agent") }
-    static var settingsHandoffSubtitle: String {
-        tr("settings.handoff.subtitle", defaultValue: "Show handoff button and low-quota nudges to copy a redacted handoff brief.")
+    static func agentsOffline(_ value: String) -> String {
+        String(format: tr("agents.offline", defaultValue: "%@ is offline."), value)
     }
-    static var settingsRemoteApprovalsTitle: String { tr("settings.remote_approvals.title", defaultValue: "Remote approvals") }
-    static var settingsRemoteApprovalsSubtitle: String {
-        tr("settings.remote_approvals.subtitle", defaultValue: "Show Allow, Deny and Decide on computer cards when an agent asks for permission.")
+    static func agentsLastSeen(_ value: String) -> String {
+        String(format: tr("agents.last_seen", defaultValue: "Last seen %@."), value)
     }
-    static var settingsViewActivity: String { tr("settings.view_activity", defaultValue: "View activity") }
-
-    // MARK: - Phase 3 Unified Steer, Guided Handoff & Detail Inspector
-
-    static var steerTitle: String { tr("steer.title", defaultValue: "Steer session") }
-    static var steerModeNow: String { tr("steer.mode.now", defaultValue: "Now") }
-    static var steerModeAfterStep: String { tr("steer.mode.after_step", defaultValue: "After step") }
-    static var steerModePause: String { tr("steer.mode.pause", defaultValue: "Pause") }
-    static var steerModeHandoff: String { tr("steer.mode.handoff", defaultValue: "Hand off") }
-    static var steerPlaceholderNow: String {
-        tr("steer.placeholder.now", defaultValue: "Send a redirect for the next tool step…")
+    static func agentsAwayLine(_ value: String) -> String {
+        String(format: tr("agents.away_line", defaultValue: "While you were away: %@."), value)
     }
-    static var steerPlaceholderAfterStep: String {
-        tr("steer.placeholder.after_step", defaultValue: "Queue a follow-up for after this turn…")
+    static func agentsAwayDone(_ value: Int) -> String {
+        String(format: tr("agents.away_done", defaultValue: "%lld finished"), Int64(value))
     }
-    static var steerPlaceholderPauseReason: String {
-        tr("steer.placeholder.pause_reason", defaultValue: "Optional reason for pausing…")
+    static func agentsAwayFailed(_ value: Int) -> String {
+        String(format: tr("agents.away_failed", defaultValue: "%lld failed"), Int64(value))
     }
-    static var steerSendNow: String { tr("steer.send_now", defaultValue: "Send note now") }
-    static var steerQueueAfterStep: String { tr("steer.queue_after_step", defaultValue: "Queue for next step") }
-    static var steerPauseTurn: String { tr("steer.pause_turn", defaultValue: "Pause turn safely") }
-    static var steerPauseExplain: String {
+    static func agentsAwayWaiting(_ value: Int) -> String {
+        String(format: tr("agents.away_waiting", defaultValue: "%lld waiting for you"), Int64(value))
+    }
+    static func agentsAwayFiles(_ value: Int) -> String {
+        String(format: tr("agents.away_files", defaultValue: "%lld files changed"), Int64(value))
+    }
+    static var agentsEmptyTitle: String { tr("agents.empty.title", defaultValue: "No agents running") }
+    static func agentsEmptyText(_ value: String) -> String {
+        String(format: tr("agents.empty.text", defaultValue: "Start Claude, Codex or another agent on %@ and it shows up here."), value)
+    }
+    static var agentsOfflineText: String {
         tr(
-            "steer.pause_explain",
-            defaultValue: "Requests a clean pause before the agent's next tool step so you can inspect or hand off safely."
+            "agents.offline_text",
+            defaultValue: "Herdall reconnects on its own when the computer is awake."
         )
     }
-    static var steerPausePendingBanner: String {
-        tr("steer.pause_pending_banner", defaultValue: "Clean pause pending at next tool step")
-    }
-    static func steerQueuedNotesCount(_ count: Int) -> String {
-        String(format: tr("steer.queued_notes_count", defaultValue: "%lld note(s) queued"), Int64(count))
-    }
-    static var steerClearQueued: String { tr("steer.clear_queued", defaultValue: "Clear") }
-    static var steerIdleNoteHint: String {
+    static var agentsUnpairedTitle: String { tr("agents.unpaired.title", defaultValue: "Pair your computer") }
+    static var agentsUnpairedText: String {
         tr(
-            "steer.idle_note_hint",
-            defaultValue: "Notes are delivered when this agent starts its next step on your computer. To continue immediately with another agent, switch to Hand off."
+            "agents.unpaired.text",
+            defaultValue: "See what your coding agents are doing and answer them from here. Install Herdall on your Mac or Linux computer from herdall.dev, then show its pairing code."
         )
     }
-    static var steerQuickChips: [String] {
-        [
-            tr("steer.chip.minimal_diff", defaultValue: "Keep diff minimal"),
-            tr("steer.chip.run_tests", defaultValue: "Run tests next"),
-            tr("steer.chip.no_unrelated", defaultValue: "Don't touch unrelated files"),
-            tr("steer.chip.summarize", defaultValue: "Summarize progress"),
-        ]
+    static func agentsUnpairedFound(_ value: String) -> String {
+        String(format: tr("agents.unpaired.found", defaultValue: "Found %@ on this network."), value)
     }
-    static var steerVoiceStart: String { tr("steer.voice_start", defaultValue: "Dictate note") }
-    static var steerVoiceStop: String { tr("steer.voice_stop", defaultValue: "Stop dictating") }
-    static var steerDenyPlaceholder: String {
-        tr("steer.deny_placeholder", defaultValue: "Optional reason to guide the agent…")
+    static var agentsUnpairedScan: String { tr("agents.unpaired.scan", defaultValue: "Scan the code") }
+    static var agentsUnpairedDemo: String { tr("agents.unpaired.demo", defaultValue: "Try it with sample data") }
+    static var agentsRevokedTitle: String { tr("agents.revoked.title", defaultValue: "This phone was removed") }
+    static var agentsRevokedText: String {
+        tr(
+            "agents.revoked.text",
+            defaultValue: "Someone removed it in Herdall on your computer. Pair it again to keep using it."
+        )
     }
-    static var steerDenyNow: String { tr("steer.deny_now", defaultValue: "Deny now") }
-    static var steerDenyAndSteer: String { tr("steer.deny_and_steer", defaultValue: "Deny & steer") }
+    static var agentsRevokedPair: String { tr("agents.revoked.pair", defaultValue: "Pair again") }
+    static var agentsRevokedForget: String { tr("agents.revoked.forget", defaultValue: "Forget this computer") }
+    static var agentsSpokenShowsLimits: String { tr("agents.a11y.shows_limits", defaultValue: "Shows limits") }
 
-    static var handoffTitle: String { tr("handoff.title", defaultValue: "Hand off to another agent") }
-    static var handoffPreparing: String {
-        tr("handoff.preparing", defaultValue: "Preparing redacted handoff brief…")
-    }
-    static var handoffStep1Title: String { tr("handoff.step1.title", defaultValue: "1. Pause current agent") }
-    static func handoffStep1Warning(_ agent: String) -> String {
-        String(
-            format: tr("handoff.step1.warning", defaultValue: "Pause %@ before letting a backup agent edit the same files."),
-            agent
+    // MARK: - Session actions
+
+    static var menuMore: String { tr("menu.more", defaultValue: "More") }
+    static var menuPin: String { tr("menu.pin", defaultValue: "Pin") }
+    static var menuUnpin: String { tr("menu.unpin", defaultValue: "Unpin") }
+    static var menuMute: String { tr("menu.mute", defaultValue: "Mute") }
+    static var menuUnmute: String { tr("menu.unmute", defaultValue: "Unmute") }
+    static var menuNotifyDone: String { tr("menu.notify_done", defaultValue: "Notify me when it is done") }
+    static var menuPause: String { tr("menu.pause", defaultValue: "Pause at the next step") }
+    static var menuHandoff: String { tr("menu.handoff", defaultValue: "Hand off to another agent") }
+    static var menuScreenshot: String { tr("menu.screenshot", defaultValue: "Send a screenshot") }
+    static var menuNote: String { tr("menu.note", defaultValue: "Leave a note") }
+    static var menuActivity: String { tr("menu.activity", defaultValue: "Activity log") }
+    static var menuDismiss: String { tr("menu.dismiss", defaultValue: "Remove from the list") }
+    static var menuCopyPath: String { tr("menu.copy_path", defaultValue: "Copy path") }
+
+    // MARK: - Requests and answers
+
+    static var requestWantsToRun: String { tr("request.wants_to_run", defaultValue: "Wants to run") }
+    static var requestHighRisk: String { tr("request.high_risk", defaultValue: "High risk.") }
+    static var requestHoldToAllow: String { tr("request.hold_to_allow", defaultValue: "Hold to allow") }
+    static var requestHoldHint: String { tr("request.hold_hint", defaultValue: "High risk. Asks you to confirm.") }
+    static var requestConfirmTitle: String {
+        tr(
+            "request.confirm_title",
+            defaultValue: "Allow this high risk action?"
         )
     }
-    static func handoffStep1PauseCta(_ agent: String) -> String {
-        String(format: tr("handoff.step1.pause_cta", defaultValue: "Pause %@ now"), agent)
+    static var requestApprovePlan: String { tr("request.approve_plan", defaultValue: "Approve") }
+    static var requestChangePlan: String { tr("request.change_plan", defaultValue: "Ask for changes") }
+    static var requestMoreTime: String { tr("request.more_time", defaultValue: "More time") }
+    static var requestMoreTimeHint: String { tr("request.more_time_hint", defaultValue: "Adds up to a minute.") }
+    static func requestAnswerOn(_ value: String) -> String {
+        String(format: tr("request.answer_on", defaultValue: "Answer on %@"), value)
     }
-    static var handoffStep1PausedPending: String {
-        tr("handoff.step1.paused_pending", defaultValue: "Pause requested — will stop cleanly before the next tool step.")
+    static var requestAnswerOnDefault: String {
+        tr(
+            "request.answer_on_default",
+            defaultValue: "Answer on your computer"
+        )
     }
-    static var handoffStep1ReadonlyNote: String {
-        tr("handoff.step1.readonly_note", defaultValue: "Copying the brief is read-only and always safe.")
+    static var requestAnswerOnShort: String { tr("request.answer_on_short", defaultValue: "Answer on computer") }
+    static func requestRuleFolder(_ value: String) -> String {
+        String(format: tr("request.rule.folder", defaultValue: "Allow edits in %@ for 30 min"), value)
     }
-    static var handoffStep2Title: String { tr("handoff.step2.title", defaultValue: "2. Choose backup agent") }
-    static var handoffStep2Ready: String { tr("handoff.step2.ready", defaultValue: "Ready") }
-    static var handoffStep2Exhausted: String { tr("handoff.step2.exhausted", defaultValue: "0% · Exhausted") }
-    static var handoffStep3Title: String { tr("handoff.step3.title", defaultValue: "3. Review handoff brief") }
+    static func requestRuleFile(_ value: String) -> String {
+        String(format: tr("request.rule.file", defaultValue: "Allow edits to %@ for 30 min"), value)
+    }
+    static func requestRuleCommand(_ value: String) -> String {
+        String(format: tr("request.rule.command", defaultValue: "Allow commands that start with “%@” for 30 min"), value)
+    }
+    static func requestDenyTitle(_ value: String) -> String {
+        String(format: tr("request.deny_title", defaultValue: "What should %@ do instead?"), value)
+    }
+    static var requestDenyPlanTitle: String {
+        tr(
+            "request.deny_plan_title",
+            defaultValue: "What should change in the plan?"
+        )
+    }
+    static var requestOptional: String { tr("request.optional", defaultValue: "Optional") }
+    static var requestBack: String { tr("request.back", defaultValue: "Back") }
+    static var requestSuggestions: String { tr("request.suggestions", defaultValue: "Suggestions") }
+    static var requestChooseSome: String { tr("request.choose_some", defaultValue: "Choose one or more.") }
+    static var requestAnotherAnswer: String { tr("request.another_answer", defaultValue: "Another answer") }
+    static var requestYourAnswer: String { tr("request.your_answer", defaultValue: "Your answer") }
+    static var requestSendAnswers: String { tr("request.send_answers", defaultValue: "Send answers") }
+    static var requestSend: String { tr("request.send", defaultValue: "Send") }
+    static var requestSending: String { tr("request.sending", defaultValue: "Sending") }
+    static func requestNext(_ value: String) -> String {
+        String(format: tr("request.next", defaultValue: "Next: %@"), value)
+    }
+    static var requestGone: String { tr("request.gone", defaultValue: "This session is no longer listed.") }
+    static func requestLinesChanged(_ a: Int, _ b: Int) -> String {
+        String(format: tr("request.lines_changed", defaultValue: "%lld lines added, %lld removed"), Int64(a), Int64(b))
+    }
+    static var suggestReadOnly: String { tr("suggest.read_only", defaultValue: "Do a read-only check first") }
+    static var suggestTests: String { tr("suggest.tests", defaultValue: "Run the tests first") }
+    static var suggestNoPush: String { tr("suggest.no_push", defaultValue: "Do not push") }
+    static var suggestExplain: String { tr("suggest.explain", defaultValue: "Explain it first") }
+    static var suggestSmall: String { tr("suggest.small", defaultValue: "Keep the change small") }
+    static var suggestUnrelated: String { tr("suggest.unrelated", defaultValue: "Leave other files alone") }
+    static var suggestAddTests: String { tr("suggest.add_tests", defaultValue: "Add tests as well") }
+    static var suggestSimplify: String { tr("suggest.simplify", defaultValue: "Make the plan simpler") }
+    static var suggestSplit: String { tr("suggest.split", defaultValue: "Split it into smaller steps") }
+    static var suggestKeepApi: String { tr("suggest.keep_api", defaultValue: "Do not break the API") }
+    static var suggestSafest: String { tr("suggest.safest", defaultValue: "Take the safest way") }
+    static var suggestSummarize: String { tr("suggest.summarize", defaultValue: "Stop and sum up") }
+
+    // MARK: - Session detail
+
+    static var detailContinueWith: String { tr("detail.continue_with", defaultValue: "Continue with") }
+    static var detailBriefFooter: String {
+        tr(
+            "detail.brief_footer",
+            defaultValue: "The brief has the goal, the open steps, the branch and the changed files."
+        )
+    }
+    static func detailCopyBriefFor(_ value: String) -> String {
+        String(format: tr("detail.copy_brief_for", defaultValue: "Copy brief for %@"), value)
+    }
+    static func detailBriefCopied(_ value: String) -> String {
+        String(format: tr("detail.brief_copied", defaultValue: "Brief for %@ copied."), value)
+    }
+    static func detailAskPlan(_ value: String) -> String {
+        String(format: tr("detail.ask_plan", defaultValue: "Ask %@ for a plan, read-only"), value)
+    }
+    static var detailPreparingBrief: String { tr("detail.preparing_brief", defaultValue: "Preparing the brief") }
+    static func detailHitLimit(_ value: String) -> String {
+        String(format: tr("detail.hit_limit", defaultValue: "%@ hit its usage limit and stopped."), value)
+    }
+    static var detailFileChangedOne: String { tr("detail.file_changed_one", defaultValue: "One file was changed.") }
+    static func detailFilesChanged(_ value: Int) -> String {
+        String(format: tr("detail.files_changed", defaultValue: "%lld files were changed."), Int64(value))
+    }
+    static var detailChangedFiles: String { tr("detail.changed_files", defaultValue: "Changed files") }
+    static func detailAllFiles(_ value: Int) -> String {
+        String(format: tr("detail.all_files", defaultValue: "All %lld files"), Int64(value))
+    }
+    static var detailPreviewOff: String {
+        tr(
+            "detail.preview_off",
+            defaultValue: "File preview is off. You can switch it on in Herdall on your computer."
+        )
+    }
+    static var detailSteps: String { tr("detail.steps", defaultValue: "Steps") }
+    static var detailStepDone: String { tr("detail.step_done", defaultValue: "Done") }
+    static var detailStepActive: String { tr("detail.step_active", defaultValue: "In progress") }
+    static var detailStepPending: String { tr("detail.step_pending", defaultValue: "Not started") }
+    static var detailStepFailed: String { tr("detail.step_failed", defaultValue: "Failed") }
+    static var detailSubagents: String { tr("detail.subagents", defaultValue: "Subagents") }
+    static var detailPauses: String { tr("detail.pauses", defaultValue: "Pauses at the next step.") }
+    static var detailNoteWaitingOne: String { tr("detail.note_waiting_one", defaultValue: "One note is waiting.") }
+    static func detailNotesWaiting(_ value: Int) -> String {
+        String(format: tr("detail.notes_waiting", defaultValue: "%lld notes are waiting."), Int64(value))
+    }
+    static var detailCancelNotes: String { tr("detail.cancel_notes", defaultValue: "Cancel") }
+    static func detailLowLimitHint(_ value: String) -> String {
+        String(format: tr("detail.low_limit_hint", defaultValue: "%@ is low on its limit. Another agent can take over."), value)
+    }
+    static var detailContextHint: String {
+        tr(
+            "detail.context_hint",
+            defaultValue: "The context is almost full. A fresh agent can take over."
+        )
+    }
+    static var detailOtherSession: String { tr("detail.other_session", defaultValue: "Open the other session") }
+    static var detailCopied: String { tr("detail.copied", defaultValue: "Copied.") }
+    static var detailLoading: String { tr("detail.loading", defaultValue: "Loading") }
+    static var detailDictate: String { tr("detail.dictate", defaultValue: "Dictate") }
+    static var detailStopDictating: String { tr("detail.stop_dictating", defaultValue: "Stop dictating") }
+
+    // MARK: - Allow rules
+
+    static var rulesTitle: String { tr("rules.title", defaultValue: "Allowed for now") }
+    static func rulesEditsIn(_ value: String) -> String {
+        String(format: tr("rules.edits_in", defaultValue: "Edits in %@"), value)
+    }
+    static func rulesEditsTo(_ value: String) -> String {
+        String(format: tr("rules.edits_to", defaultValue: "Edits to %@"), value)
+    }
+    static func rulesCommands(_ value: String) -> String {
+        String(format: tr("rules.commands", defaultValue: "Commands that start with “%@”"), value)
+    }
+    static func rulesMinutesLeft(_ value: Int) -> String {
+        String(format: tr("rules.minutes_left", defaultValue: "%lld min left"), Int64(value))
+    }
+    static var rulesStop: String { tr("rules.stop", defaultValue: "Stop allowing") }
+    static var rulesStopAll: String { tr("rules.stop_all", defaultValue: "Stop allowing all") }
+
+    // MARK: - About this session
+
+    static var aboutTitle: String { tr("about.title", defaultValue: "About this session") }
+    static var aboutGoal: String { tr("about.goal", defaultValue: "Goal") }
+    static var aboutLatest: String { tr("about.latest", defaultValue: "Latest request") }
+    static var aboutPlan: String { tr("about.plan", defaultValue: "Plan") }
+    static var aboutReviewApproved: String { tr("about.review.approved", defaultValue: "Approved") }
+    static var aboutReviewChanges: String { tr("about.review.changes", defaultValue: "Changes requested") }
+    static var aboutReviewPending: String { tr("about.review.pending", defaultValue: "Review pending") }
+    static var aboutReviewDraft: String { tr("about.review.draft", defaultValue: "Draft") }
+    static var aboutAgent: String { tr("about.agent", defaultValue: "Agent") }
+    static var aboutModel: String { tr("about.model", defaultValue: "Model") }
+    static var aboutContext: String { tr("about.context", defaultValue: "Context") }
+    static func aboutContextUsed(_ value: Int) -> String {
+        String(format: tr("about.context_used", defaultValue: "%lld%% used"), Int64(value))
+    }
+    static var aboutTokens: String { tr("about.tokens", defaultValue: "Tokens") }
+    static var aboutCost: String { tr("about.cost", defaultValue: "Cost") }
+    static var aboutLines: String { tr("about.lines", defaultValue: "Lines changed") }
+    static var aboutWorked: String { tr("about.worked", defaultValue: "Working time") }
+    static var aboutReads: String { tr("about.reads", defaultValue: "Files read") }
+    static var aboutEdits: String { tr("about.edits", defaultValue: "Edits") }
+    static var aboutCommands: String { tr("about.commands", defaultValue: "Commands") }
+    static var aboutApprovals: String { tr("about.approvals", defaultValue: "Approvals") }
+    static var aboutRecentResults: String { tr("about.recent_results", defaultValue: "Recent results") }
+    static func aboutGoodOf(_ a: Int, _ b: Int) -> String {
+        String(format: tr("about.good_of", defaultValue: "%lld of %lld good"), Int64(a), Int64(b))
+    }
+    static var aboutWork: String { tr("about.work", defaultValue: "Work so far") }
+
+    // MARK: - Activity log
+
+    static var activityTitle: String { tr("activity.title", defaultValue: "Activity log") }
+    static var activitySummary: String { tr("activity.summary", defaultValue: "Summary") }
+    static var activityEvents: String { tr("activity.events", defaultValue: "All events") }
+    static var activityFailedOnly: String { tr("activity.failed_only", defaultValue: "Failed only") }
+    static var activityEmpty: String { tr("activity.empty", defaultValue: "No activity yet") }
+    static var activityNoneFailed: String { tr("activity.none_failed", defaultValue: "Nothing failed") }
+    static func activityTimes(_ value: Int) -> String {
+        String(format: tr("activity.times", defaultValue: "%lld times"), Int64(value))
+    }
+
+    // MARK: - Limits
+
+    static var limitsTitle: String { tr("limits.title", defaultValue: "Limits") }
+    static var limitsFooter: String {
+        tr(
+            "limits.footer",
+            defaultValue: "Other agents only report a limit once they hit it."
+        )
+    }
+    static func limitsUntil(_ value: String) -> String {
+        String(format: tr("limits.until", defaultValue: "until %@"), value)
+    }
+    static func limitsResetToday(_ value: String) -> String {
+        String(format: tr("limits.reset_today", defaultValue: "Resets today at %@"), value)
+    }
+    static func limitsResetTomorrow(_ value: String) -> String {
+        String(format: tr("limits.reset_tomorrow", defaultValue: "Resets tomorrow at %@"), value)
+    }
+    static func limitsResetDay(_ a: String, _ b: String) -> String {
+        String(format: tr("limits.reset_day", defaultValue: "Resets %@ at %@"), a, b)
+    }
+    static var limitsEmpty: String { tr("limits.empty", defaultValue: "No limits to show") }
+    static var limitsEmptyText: String {
+        tr(
+            "limits.empty_text",
+            defaultValue: "Claude and Codex report what is left while they work."
+        )
+    }
+    static var limitsWeek: String { tr("limits.week", defaultValue: "Last 7 days") }
+
+    // MARK: - Last 7 days
+
+    static var weekFinished: String { tr("week.finished", defaultValue: "Finished tasks") }
+    static var weekActive: String { tr("week.active", defaultValue: "Working time") }
+    static var weekEdits: String { tr("week.edits", defaultValue: "Edits") }
+    static var weekCommands: String { tr("week.commands", defaultValue: "Commands") }
+    static var weekRepos: String { tr("week.repos", defaultValue: "Repositories") }
+
+    // MARK: - Settings
+
+    static var settingsTitle: String { tr("settings.title", defaultValue: "Settings") }
+    static var settingsAlerts: String { tr("settings.alerts", defaultValue: "Alerts") }
+    static var settingsNotifications: String { tr("settings.notifications", defaultValue: "Notifications") }
+    static var settingsOn: String { tr("settings.on", defaultValue: "On") }
+    static var settingsOff: String { tr("settings.off", defaultValue: "Off") }
+    static var settingsAlertsFooter: String {
+        tr(
+            "settings.alerts_footer",
+            defaultValue: "Herdall tells you when an agent needs you, fails, or finishes work that took a minute or more."
+        )
+    }
+    static func settingsAlertsFooterAfter(_ length: String) -> String {
+        String(format: tr("settings.alerts_footer.after", defaultValue: "Herdall tells you when an agent needs you, fails, or finishes work that took at least %@."), length)
+    }
+    static var settingsAlertsFooterNoDone: String {
+        tr(
+            "settings.alerts_footer.no_done",
+            defaultValue: "Herdall tells you when an agent needs you or fails. For finished work, choose Notify me when it is done in the menu of a task."
+        )
+    }
+    static var settingsPairAnother: String { tr("settings.pair_another", defaultValue: "Pair another computer") }
+    static var settingsPair: String { tr("settings.pair", defaultValue: "Pair a computer") }
+    static func settingsCanDoBoth(_ value: String) -> String {
+        String(format: tr("settings.can.both", defaultValue: "This phone can answer requests and send messages on %@. You change that on each computer."), value)
+    }
+    static func settingsCanAnswer(_ value: String) -> String {
+        String(format: tr("settings.can.answer", defaultValue: "This phone can answer requests on %@. You change that on each computer."), value)
+    }
+    static func settingsCanMessage(_ value: String) -> String {
+        String(format: tr("settings.can.message", defaultValue: "This phone can send messages on %@. You change that on each computer."), value)
+    }
+    static func settingsCanWatch(_ value: String) -> String {
+        String(format: tr("settings.can.watch", defaultValue: "This phone can only watch %@. You change that on each computer."), value)
+    }
+    static var settingsLockScreen: String { tr("settings.lock_screen", defaultValue: "Lock Screen") }
+    static var settingsLockScreenText: String {
+        tr(
+            "settings.lock_screen_text",
+            defaultValue: "Alerts show the task and what the agent wants. To hide that, turn on \"Hide details in iPhone alerts\" in Herdall on your Mac. On Linux, run \"herdall relay privacy on\"."
+        )
+    }
+    static var settingsLockScreenFooter: String {
+        tr(
+            "settings.lock_screen_footer",
+            defaultValue: "Alert text passes through the relay and Apple. Everything in the app is end-to-end encrypted."
+        )
+    }
+    static var settingsSuggestAgent: String { tr("settings.suggest_agent", defaultValue: "Suggest another agent") }
+    static var settingsSuggestAgentFooter: String {
+        tr(
+            "settings.suggest_agent_footer",
+            defaultValue: "When a limit runs low or an agent stops, Herdall offers a brief for another one."
+        )
+    }
+    static var settingsLanguage: String { tr("settings.language", defaultValue: "Language") }
+    static var settingsLanguageValue: String { tr("settings.language_value", defaultValue: "English") }
+    static var settingsAbout: String { tr("settings.about", defaultValue: "About") }
+    static var settingsVersion: String { tr("settings.version", defaultValue: "Version") }
+    static var settingsWebsite: String { tr("settings.website", defaultValue: "Website") }
+    static var settingsPrivacy: String { tr("settings.privacy", defaultValue: "Privacy policy") }
+    static var settingsLeaveDemo: String { tr("settings.leave_demo", defaultValue: "Leave the sample data") }
+
+    // MARK: - Computer
+
+    static var computerLan: String { tr("computer.lan", defaultValue: "Connected on this network") }
+    static var computerTailscale: String { tr("computer.tailscale", defaultValue: "Connected through Tailscale") }
+    static var computerRelay: String { tr("computer.relay", defaultValue: "Connected through the relay") }
+    static var computerConnecting: String { tr("computer.connecting", defaultValue: "Connecting") }
+    static var computerOffline: String { tr("computer.offline", defaultValue: "Offline") }
+    static var computerPaired: String { tr("computer.paired", defaultValue: "Paired") }
+    static var computerRemoved: String { tr("computer.removed", defaultValue: "This phone was removed") }
+    static var computerShow: String { tr("computer.show", defaultValue: "Show this computer") }
+    static var computerThisPhoneCan: String { tr("computer.this_phone_can", defaultValue: "This phone can") }
+    static var computerCanAnswer: String { tr("computer.can.answer", defaultValue: "Answer requests") }
+    static var computerCanNotes: String { tr("computer.can.notes", defaultValue: "Send notes while an agent works") }
+    static var computerCanReply: String { tr("computer.can.reply", defaultValue: "Reply to finished work") }
+    static var computerCanPlan: String { tr("computer.can.plan", defaultValue: "Start a read-only plan") }
+    static var computerCanScreenshot: String { tr("computer.can.screenshot", defaultValue: "Send screenshots") }
+    static var computerCanPreview: String { tr("computer.can.preview", defaultValue: "Show changed files") }
+    static var computerCanFooter: String {
+        tr(
+            "computer.can_footer",
+            defaultValue: "You change this in Herdall on the computer."
+        )
+    }
+    static var computerConnection: String { tr("computer.connection", defaultValue: "Connection") }
+    static var computerStatus: String { tr("computer.status", defaultValue: "Status") }
+    static var computerAddress: String { tr("computer.address", defaultValue: "Address") }
+    static var computerRelayOnly: String { tr("computer.relay_only", defaultValue: "Relay only") }
+    static var computerFingerprint: String { tr("computer.fingerprint", defaultValue: "Fingerprint") }
+    static var computerDeviceId: String { tr("computer.device_id", defaultValue: "This phone's ID") }
+    static var computerPower: String { tr("computer.power", defaultValue: "Power") }
+    static var computerPowerPlugged: String { tr("computer.power.plugged", defaultValue: "Plugged in") }
+    static var computerPowerBattery: String { tr("computer.power.battery", defaultValue: "On battery") }
+    static func computerPowerBatteryPercent(_ value: Int) -> String {
+        String(format: tr("computer.power.battery_percent", defaultValue: "On battery, %lld%%"), Int64(value))
+    }
+    static var computerKeptAwake: String { tr("computer.kept_awake", defaultValue: "Kept awake") }
+    static var computerUnpair: String { tr("computer.unpair", defaultValue: "Unpair this computer") }
+    static func computerUnpairTitle(_ value: String) -> String {
+        String(format: tr("computer.unpair_title", defaultValue: "Unpair %@?"), value)
+    }
+    static var computerUnpairText: String {
+        tr(
+            "computer.unpair_text",
+            defaultValue: "This phone stops getting updates and alerts from it until you pair again."
+        )
+    }
+    static var computerUnpairConfirm: String { tr("computer.unpair_confirm", defaultValue: "Unpair") }
+
+    // MARK: - Note
+
+    static func noteFor(_ value: String) -> String {
+        String(format: tr("note.for", defaultValue: "Note for %@"), value)
+    }
+    static var noteWhen: String { tr("note.when", defaultValue: "Deliver") }
+    static var noteNextStep: String { tr("note.next_step", defaultValue: "At the next step") }
+    static var noteTurnEnd: String { tr("note.turn_end", defaultValue: "When this turn ends") }
+    static var noteDiscardTitle: String { tr("note.discard_title", defaultValue: "Discard this note?") }
+    static var noteKeep: String { tr("note.keep", defaultValue: "Keep writing") }
+
+    // MARK: - Dictation
+
+    static var voiceNoSpeech: String {
+        tr(
+            "voice.no_speech",
+            defaultValue: "Allow speech recognition for Herdall in Settings to dictate."
+        )
+    }
+    static var voiceNoMicrophone: String {
+        tr(
+            "voice.no_microphone",
+            defaultValue: "Allow the microphone for Herdall in Settings to dictate."
+        )
+    }
+    static var voiceUnavailable: String {
+        tr(
+            "voice.unavailable",
+            defaultValue: "Dictation is not available right now."
+        )
+    }
+    static var voiceNotInstalled: String {
+        tr(
+            "voice.not_installed",
+            defaultValue: "This language is not installed for offline dictation. You can add it in Settings, under Keyboard."
+        )
+    }
+    static var voiceBusy: String { tr("voice.busy", defaultValue: "The microphone is in use or not available.") }
+
+    // MARK: - Handoff
+
+    static var handoffTitle: String { tr("handoff.title", defaultValue: "Hand off") }
+    static func handoffStillWorking(_ value: String) -> String {
+        String(format: tr("handoff.still_working", defaultValue: "%@ is still working. Pause it before another agent edits the same files."), value)
+    }
     static var handoffCopyBrief: String { tr("handoff.copy_brief", defaultValue: "Copy brief") }
-    static var handoffCopiedBrief: String {
-        tr("handoff.copied_brief", defaultValue: "Copied — paste on your computer")
-    }
-    static var handoffShareBrief: String { tr("handoff.share_brief", defaultValue: "Share handoff brief") }
-    static var handoffStep4Title: String { tr("handoff.step4.title", defaultValue: "4. Start on your computer") }
-    static func handoffLaunchPlanCta(_ agent: String) -> String {
-        String(format: tr("handoff.launch_plan_cta", defaultValue: "Start %@ in read-only Plan Mode"), agent)
-    }
-    static var handoffLaunchPlanHint: String {
+    static var handoffShareBrief: String { tr("handoff.share_brief", defaultValue: "Share brief") }
+    static var handoffShowBrief: String { tr("handoff.show_brief", defaultValue: "Read the brief") }
+    static var handoffBrief: String { tr("handoff.brief", defaultValue: "Handoff brief") }
+    static var handoffPlanFooter: String {
         tr(
-            "handoff.launch_plan_hint",
-            defaultValue: "Starts on your computer in read-only Plan Mode. No files are modified until you approve."
+            "handoff.plan_footer",
+            defaultValue: "The plan starts on your computer and changes no files."
         )
     }
-
-    static var detailLoadingActivity: String { tr("detail.loading_activity", defaultValue: "Loading activity…") }
-    static var detailSubtabSteps: String { tr("detail.subtab.steps", defaultValue: "Steps") }
-    static var detailSubtabEvents: String { tr("detail.subtab.events", defaultValue: "Events") }
-    static var detailSubtabFiles: String { tr("detail.subtab.files", defaultValue: "Files") }
-    static var detailErrorsOnly: String { tr("detail.errors_only", defaultValue: "Errors only") }
-
-    // MARK: - Phase 4 Ambient Backbone, Direct Decision Deep Link & Rule Audit/Revoke
-
-    static func lockAgentsRunningCount(_ count: Int) -> String {
-        String(format: tr("lock.agents_running_count", defaultValue: "%lld running"), Int64(count))
-    }
-    static func lockRequestsWaitingCount(_ count: Int) -> String {
-        String(format: tr("lock.requests_waiting_count", defaultValue: "%lld waiting"), Int64(count))
-    }
-    static var decisionAlreadyHandled: String {
+    static var handoffNoAgents: String {
         tr(
-            "decision.already_handled",
-            defaultValue: "This approval request was already answered or moved back to your computer."
-        )
-    }
-    static var rulesSectionTitle: String { tr("rules.section_title", defaultValue: "Active session rules") }
-    static var rulesSectionSubtitle: String {
-        tr(
-            "rules.section_subtitle",
-            defaultValue: "Auto-allows matching low-risk calls for this session only (RAM-only)."
-        )
-    }
-    static var rulesRevoke: String { tr("rules.revoke", defaultValue: "Revoke") }
-    static var rulesRevokeAll: String { tr("rules.revoke_all", defaultValue: "Revoke all") }
-    static func rulesExpiresMin(_ minutes: Int) -> String {
-        String(format: tr("rules.expires_min", defaultValue: "%lldm left"), Int64(minutes))
-    }
-    static var rulesGateScopeHint: String {
-        tr(
-            "rules.gate_scope_hint",
-            defaultValue: "Auto-allows matching calls in this session for 30 min · Revoke anytime"
+            "handoff.no_agents",
+            defaultValue: "No other agent is set up on this computer."
         )
     }
 
-    // D1 Idle CLI Reply
-    static var steerModeReplyIdle: String { tr("steer.mode.reply_idle", defaultValue: "Reply") }
-    static func steerReplyIdleExplain(_ agentName: String) -> String {
-        String(
-            format: tr(
-                "steer.reply_idle_explain",
-                defaultValue: "Resumes this %@ CLI session on your computer (zero-TCC). Remote approvals stay active for write actions."
-            ),
-            agentName
-        )
-    }
-    static var steerReplyIdleOffNotice: String {
+    // MARK: - Pairing
+
+    static var pairText: String {
         tr(
-            "steer.reply_idle_off_notice",
-            defaultValue: "Idle CLI replies are off on your Mac. Enable them in Herdall Settings → Baton Pass 2.0 & Protocol Bridges, or use Hand off."
+            "pair.text",
+            defaultValue: "Open Herdall on your computer, or run herdall pair in a terminal. Then point the camera at the code."
         )
     }
-    static var steerPlaceholderReplyIdle: String {
-        tr("steer.placeholder.reply_idle", defaultValue: "Reply to continue this session…")
+    static var pairCamera: String { tr("pair.camera", defaultValue: "Camera for the pairing code") }
+    static var pairCameraOff: String { tr("pair.camera_off", defaultValue: "Herdall may not use the camera") }
+    static var pairCameraOffText: String {
+        tr(
+            "pair.camera_off_text",
+            defaultValue: "Allow it in Settings, or paste the link below."
+        )
     }
-    static var steerSendReply: String { tr("steer.send_reply", defaultValue: "Send reply") }
+    static var pairCameraNone: String { tr("pair.camera_none", defaultValue: "No camera here") }
+    static var pairCameraNoneText: String {
+        tr(
+            "pair.camera_none_text",
+            defaultValue: "Paste the pairing link below instead."
+        )
+    }
+    static var pairOpenSettings: String { tr("pair.open_settings", defaultValue: "Open Settings") }
+    static var pairLink: String { tr("pair.link", defaultValue: "Pairing link") }
+    static var pairLinkInstead: String { tr("pair.link_instead", defaultValue: "Or use the link") }
+    static var pairNotALink: String { tr("pair.not_a_link", defaultValue: "That is not a pairing link.") }
+    static var pairConnect: String { tr("pair.connect", defaultValue: "Pair") }
+    static var pairBusy: String { tr("pair.busy", defaultValue: "Pairing") }
+    static var pairConnectionFooter: String {
+        tr(
+            "pair.connection_footer",
+            defaultValue: "On the same network the phone connects straight to your computer. Anywhere else it uses the relay, end-to-end encrypted."
+        )
+    }
+    static var pairNeedsLink: String { tr("pair.needs_link", defaultValue: "Scan the code or paste the link first.") }
 
-    // Home Screen / StandBy Widget
-    static var widgetHomeTitle: String { tr("widget.home.title", defaultValue: "Herdall Mission") }
-    static var widgetHomeDescription: String {
-        tr("widget.home.description", defaultValue: "See sessions waiting on you and jump straight into any decision.")
+    // MARK: - File preview
+
+    static var previewView: String { tr("preview.view", defaultValue: "View") }
+    static var previewPage: String { tr("preview.page", defaultValue: "Page") }
+    static var previewChanges: String { tr("preview.changes", defaultValue: "Changes") }
+    static var previewSource: String { tr("preview.source", defaultValue: "Source") }
+    static var previewCopy: String { tr("preview.copy", defaultValue: "Copy") }
+    static var previewReload: String { tr("preview.reload", defaultValue: "Reload") }
+    static var previewWide: String { tr("preview.wide", defaultValue: "Desktop width") }
+    static var previewScripts: String { tr("preview.scripts", defaultValue: "Run scripts on this page") }
+    static var previewWrap: String { tr("preview.wrap", defaultValue: "Wrap long lines") }
+    static var previewLinkBlocked: String {
+        tr(
+            "preview.link_blocked",
+            defaultValue: "Links do not open in the preview."
+        )
     }
-    static var widgetHomeAllQuiet: String { tr("widget.home.all_quiet", defaultValue: "All quiet") }
-    static var widgetHomeOpenApp: String { tr("widget.home.open_app", defaultValue: "Open Herdall") }
-    static func widgetHomeSummaryWaiting(_ count: Int) -> String {
-        String(format: tr("widget.home.summary_waiting", defaultValue: "%lld waiting"), Int64(count))
+    static var previewTruncated: String {
+        tr(
+            "preview.truncated",
+            defaultValue: "This file is long. You see the first part."
+        )
     }
-    static func widgetHomeSummaryRunning(_ count: Int) -> String {
-        String(format: tr("widget.home.summary_running", defaultValue: "%lld running"), Int64(count))
+    static var previewEmpty: String { tr("preview.empty", defaultValue: "This file is empty") }
+    static var previewNoChanges: String { tr("preview.no_changes", defaultValue: "No open changes") }
+    static var previewOffTitle: String { tr("preview.off.title", defaultValue: "File preview is off") }
+    static var previewFolderTitle: String { tr("preview.folder.title", defaultValue: "macOS blocks this folder") }
+    static var previewFolderText: String {
+        tr(
+            "preview.folder.text",
+            defaultValue: "Allow Herdall to read it in System Settings on your Mac, or open the file there."
+        )
     }
-    static func widgetHomeSummaryError(_ count: Int) -> String {
-        String(format: tr("widget.home.summary_error", defaultValue: "%lld error"), Int64(count))
+    static var previewSecretTitle: String { tr("preview.secret.title", defaultValue: "This file may hold secrets") }
+    static var previewSecretText: String {
+        tr(
+            "preview.secret.text",
+            defaultValue: "Keys, passwords and environment files are never sent to a phone."
+        )
+    }
+    static var previewBinaryTitle: String { tr("preview.binary.title", defaultValue: "This is not a text file") }
+    static var previewBinaryText: String { tr("preview.binary.text", defaultValue: "Open it on your computer.") }
+    static func previewPicture(_ name: String, _ width: Int, _ height: Int) -> String {
+        String(format: tr("preview.picture", defaultValue: "%@, %lld by %lld pixels"), name, Int64(width), Int64(height))
+    }
+    static var previewDamagedTitle: String { tr("preview.damaged.title", defaultValue: "This image cannot be opened") }
+    static var previewDamagedText: String {
+        tr(
+            "preview.damaged.text",
+            defaultValue: "The file is damaged or not finished yet. Check it on your computer."
+        )
+    }
+    static var previewLargeTitle: String {
+        tr(
+            "preview.large.title",
+            defaultValue: "This image is too large for the phone"
+        )
+    }
+    static var previewLargeText: String {
+        tr(
+            "preview.large.text",
+            defaultValue: "Images up to 5 MB can be shown here. Open it on your computer."
+        )
+    }
+    static var previewPixelsText: String {
+        tr(
+            "preview.pixels.text",
+            defaultValue: "It has too many pixels to open here. Open it on your computer."
+        )
+    }
+    static var previewChangedTitle: String { tr("preview.changed.title", defaultValue: "The file is still changing") }
+    static var previewChangedText: String {
+        tr(
+            "preview.changed.text",
+            defaultValue: "It was changed again while it was loading. Try again in a moment."
+        )
+    }
+    static var previewUnreadableTitle: String {
+        tr(
+            "preview.unreadable.title",
+            defaultValue: "Your computer could not read this file"
+        )
+    }
+    static var previewBusyTitle: String { tr("preview.busy.title", defaultValue: "Your computer is busy") }
+    static var previewBusyText: String {
+        tr(
+            "preview.busy.text",
+            defaultValue: "Too many files are loading. Try again in a moment."
+        )
+    }
+    static var previewScopeTitle: String { tr("preview.scope.title", defaultValue: "This file cannot be shown") }
+    static var previewScopeText: String {
+        tr(
+            "preview.scope.text",
+            defaultValue: "Only files this session worked on are sent to the phone."
+        )
+    }
+    static var previewMissingTitle: String { tr("preview.missing.title", defaultValue: "The file is gone") }
+    static var previewMissingText: String {
+        tr(
+            "preview.missing.text",
+            defaultValue: "It was moved or deleted after the agent worked on it."
+        )
+    }
+    static var previewTimeoutTitle: String {
+        tr(
+            "preview.timeout.title",
+            defaultValue: "Your computer did not answer in time"
+        )
+    }
+    static var previewTimeoutText: String {
+        tr(
+            "preview.timeout.text",
+            defaultValue: "It may be asleep or on a slow connection."
+        )
+    }
+    static var previewOfflineTitle: String {
+        tr(
+            "preview.offline.title",
+            defaultValue: "The file could not be loaded"
+        )
+    }
+    static var previewOfflineText: String {
+        tr(
+            "preview.offline.text",
+            defaultValue: "Check that your computer is awake and online."
+        )
+    }
+    static var previewUpdateTitle: String {
+        tr(
+            "preview.update.title",
+            defaultValue: "Update Herdall on your computer"
+        )
+    }
+    static var previewUpdateText: String {
+        tr(
+            "preview.update.text",
+            defaultValue: "The version there cannot show files on a phone yet."
+        )
     }
 
-    // Final UX Glossary & Workspace i18n
-    static var quotaLimitReached: String { tr("quota.limit_reached", defaultValue: "Usage limit reached") }
-    static var advisoryInspectOther: String { tr("advisory.inspect_other", defaultValue: "Inspect other") }
-    static var advisoryPauseTurn: String { tr("advisory.pause_turn", defaultValue: "Pause turn") }
-    static func activityActiveBadge(_ count: Int) -> String {
-        String(format: tr("activity.active_badge", defaultValue: "ACTIVITY · %lld ACTIVE"), Int64(count))
+    // MARK: - Screenshot
+
+    static var screenshotHint: String {
+        tr(
+            "screenshot.hint",
+            defaultValue: "Draw on the picture to point something out."
+        )
     }
-    static var activityAllQuiet: String { tr("activity.all_quiet", defaultValue: "CONNECTED · ALL QUIET") }
-    static var activityLast7Days: String { tr("activity.last_7_days", defaultValue: "LAST 7 DAYS") }
-    static var activityUsagePerAgent: String { tr("activity.usage_per_agent", defaultValue: "USAGE PER AGENT") }
-    static var workspaceSessionGoal: String { tr("workspace.session_goal", defaultValue: "SESSION GOAL") }
-    static var workspaceLatest: String { tr("workspace.latest", defaultValue: "LATEST") }
-    static var workspaceRecentActivity: String { tr("workspace.recent_activity", defaultValue: "RECENT ACTIVITY") }
-    static func workspaceStatEdits(_ count: Int) -> String {
-        String(format: tr("workspace.stat_edits", defaultValue: "%lld edits"), Int64(count))
+    static var screenshotPicture: String { tr("screenshot.picture", defaultValue: "The screenshot") }
+    static func screenshotLines(_ value: Int) -> String {
+        String(format: tr("screenshot.lines", defaultValue: "%lld lines drawn"), Int64(value))
     }
-    static func workspaceStatReads(_ count: Int) -> String {
-        String(format: tr("workspace.stat_reads", defaultValue: "%lld reads"), Int64(count))
+    static var screenshotLineOne: String { tr("screenshot.line_one", defaultValue: "1 line drawn") }
+    static var screenshotUndo: String { tr("screenshot.undo", defaultValue: "Undo last line") }
+    static var screenshotClear: String { tr("screenshot.clear", defaultValue: "Remove all lines") }
+    static var screenshotCaption: String { tr("screenshot.caption", defaultValue: "What to look at") }
+    static var screenshotFor: String { tr("screenshot.for", defaultValue: "For") }
+    static var screenshotGeneral: String { tr("screenshot.general", defaultValue: "No session, just the computer") }
+    static var screenshotBroken: String { tr("screenshot.broken", defaultValue: "This picture could not be opened.") }
+    static var screenshotDiscardTitle: String {
+        tr(
+            "screenshot.discard_title",
+            defaultValue: "Discard this screenshot?"
+        )
     }
-    static func workspaceStatCmds(_ count: Int) -> String {
-        String(format: tr("workspace.stat_cmds", defaultValue: "%lld cmds"), Int64(count))
+
+    // MARK: - Lock Screen, Dynamic Island and widgets
+
+    static var glanceNeedsYouOne: String { tr("glance.needs_you_one", defaultValue: "1 needs you") }
+    static func glanceNeedYou(_ value: Int) -> String {
+        String(format: tr("glance.need_you", defaultValue: "%lld need you"), Int64(value))
     }
-    static var screenshotSendTitle: String { tr("screenshot.send_title", defaultValue: "SEND SCREENSHOT") }
-    static func inboxSwitchHostA11y(_ hostName: String) -> String {
-        String(format: tr("inbox.switch_host_a11y", defaultValue: "Switch to %@"), hostName)
+    static func glanceFailed(_ value: Int) -> String {
+        String(format: tr("glance.failed", defaultValue: "%lld failed"), Int64(value))
     }
+    static func glanceWorking(_ value: Int) -> String {
+        String(format: tr("glance.working", defaultValue: "%lld working"), Int64(value))
+    }
+    static var glanceDone: String { tr("glance.done", defaultValue: "Done") }
+    static var glanceStale: String { tr("glance.stale", defaultValue: "Open Herdall to update") }
+    static var glanceHidden: String { tr("glance.hidden", defaultValue: "Unlock to see the task") }
+    static var widgetDescription: String { tr("widget.description", defaultValue: "Shows which agents need you.") }
+    static var widgetOpenText: String { tr("widget.open_text", defaultValue: "Open the app to see your agents.") }
+    static var widgetSampleTask: String { tr("widget.sample_task", defaultValue: "Rate-limit the login route") }
+    static var widgetSampleLine: String {
+        tr(
+            "widget.sample_line",
+            defaultValue: "Wants to edit src/routes/login.ts"
+        )
+    }
+    static var widgetSampleTaskTwo: String { tr("widget.sample_task_two", defaultValue: "Move sync to a queue") }
+    static var widgetSampleLineTwo: String {
+        tr(
+            "widget.sample_line_two",
+            defaultValue: "Running the integration tests"
+        )
+    }
+    // END app screens
 }

@@ -10,15 +10,16 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
+import dev.herdall.android.service.AgentsGlance
+import dev.herdall.android.service.AlertSettingsStore
 import dev.herdall.android.service.HerdallLiveUpdateBuilder
 import dev.herdall.android.service.HerdallNotifier
+import dev.herdall.android.widget.HerdallWidgetStore
 import dev.herdall.shared.a2ui.MissionControlUiState
 import dev.herdall.shared.controller.HerdallController
 import dev.herdall.shared.crypto.AndroidPlatformCrypto
 import dev.herdall.shared.discovery.AndroidLanDiscovery
 import dev.herdall.shared.model.ConnectionState
-import dev.herdall.shared.model.LiveSurfacePhase
-import dev.herdall.shared.model.LiveSurfaceSnapshot
 import dev.herdall.shared.model.PairedHostConfig
 import dev.herdall.shared.storage.AndroidSecureHostStore
 import kotlinx.coroutines.CoroutineScope
@@ -59,7 +60,8 @@ class HerdallRuntime(private val appContext: Context) {
         storage = AndroidSecureHostStore(appContext),
         crypto = AndroidPlatformCrypto(),
     )
-    val notifier = HerdallNotifier(appContext)
+    val alertSettings = AlertSettingsStore(appContext)
+    val notifier = HerdallNotifier(appContext) { alertSettings.state.value }
     private val liveBuilder = HerdallLiveUpdateBuilder(appContext)
 
     val lanDiscovery = AndroidLanDiscovery(
@@ -73,14 +75,12 @@ class HerdallRuntime(private val appContext: Context) {
     val liveMonitorEnabled: StateFlow<Boolean> = _liveMonitorEnabled.asStateFlow()
 
     private val _isAppForeground = MutableStateFlow(false)
-    val isAppForeground: StateFlow<Boolean> = _isAppForeground.asStateFlow()
 
-    val fcmTokenSynced: StateFlow<Boolean> = controller.fcmTokenSynced
+    private var liveUpdateJob: Job? = null
+    private var lastGlance: Pair<AgentsGlance, LiveLook>? = null
 
-    private var throttledLivePostJob: Job? = null
-    private var lastActiveSessionKey: String? = null
-    private var lastLiveSnapshot: LiveSurfaceSnapshot? = null
-    private var dismissedSessionKey: String? = null
+    /** What was waiting when the user swiped the card away; only something new brings it back. */
+    private var dismissedKeys: Set<String>? = null
 
     init {
         scope.launch {
@@ -94,8 +94,9 @@ class HerdallRuntime(private val appContext: Context) {
                         hostId = activeHost?.hostId,
                         hostName = resolvedHostName,
                         showHostBadge = controller.pairedHosts.value.size > 1,
+                        capabilities = controller.hostCapabilities.value,
                     )
-                    dev.herdall.android.widget.HerdallWidgetStore.saveFromMission(
+                    HerdallWidgetStore.saveFromMission(
                         context = appContext,
                         mission = st,
                         hostName = resolvedHostName,
@@ -117,30 +118,33 @@ class HerdallRuntime(private val appContext: Context) {
                 base,
                 _isAppForeground,
                 _liveMonitorEnabled,
-            ) { quad, isFg, liveEnabled ->
-                LiveRenderInputs(quad.a, quad.b, quad.c, quad.d, isFg, liveEnabled)
+                combine(alertSettings.state, controller.hostCapabilities) { alerts, capabilities ->
+                    LiveLook(alerts.hideDetails, capabilities.canApprove)
+                },
+            ) { quad, isFg, liveEnabled, look ->
+                LiveRenderInputs(quad.a, quad.b, quad.c, quad.d, isFg, liveEnabled, look)
             }.collect { input ->
                 if (input.conn is ConnectionState.Unpaired ||
                     input.conn is ConnectionState.Revoked ||
                     input.host == null
                 ) {
                     notifier.reset()
-                    dev.herdall.android.widget.HerdallWidgetStore.clear(appContext)
-                    cancelLiveUpdateCard(clearSessionTracking = true)
+                    HerdallWidgetStore.clear(appContext)
+                    cancelLiveUpdateCard()
                     return@collect
                 }
                 if (input.demo || !input.isFg || !input.liveEnabled) {
-                    cancelLiveUpdateCard(clearSessionTracking = input.demo)
+                    cancelLiveUpdateCard()
                     return@collect
                 }
-                syncForegroundLiveUpdate(input.mission, input.host)
+                syncLiveUpdate(input.mission, input.host, input.look)
             }
         }
     }
 
     fun onAppForeground() {
         _isAppForeground.value = true
-        dismissedSessionKey = null
+        dismissedKeys = null
         lanDiscovery.start()
         controller.checkCatchUpDigestOnResume()
         controller.start()
@@ -152,7 +156,7 @@ class HerdallRuntime(private val appContext: Context) {
         lanDiscovery.stop()
         controller.markAppBackgrounded()
         controller.stop()
-        cancelLiveUpdateCard(clearSessionTracking = false)
+        cancelLiveUpdateCard()
     }
 
     fun onFcmTokenUpdated(token: String) {
@@ -186,15 +190,15 @@ class HerdallRuntime(private val appContext: Context) {
         prefs.edit().putBoolean(KEY_LIVE_MONITOR_ENABLED, enabled).apply()
         _liveMonitorEnabled.value = enabled
         if (enabled) {
-            dismissedSessionKey = null
+            dismissedKeys = null
         } else {
-            cancelLiveUpdateCard(clearSessionTracking = false)
+            cancelLiveUpdateCard()
         }
     }
 
     fun dismissLiveUpdateCard() {
-        dismissedSessionKey = lastActiveSessionKey
-        cancelLiveUpdateCard(clearSessionTracking = false)
+        dismissedKeys = lastGlance?.first?.urgentKeys.orEmpty()
+        cancelLiveUpdateCard()
     }
 
     /**
@@ -221,86 +225,51 @@ class HerdallRuntime(private val appContext: Context) {
     fun onNotificationPermissionGranted() {
         val host = controller.pairedHost.value ?: return
         if (_isAppForeground.value && _liveMonitorEnabled.value && !controller.isDemoMode.value) {
-            lastLiveSnapshot = null
-            syncForegroundLiveUpdate(controller.missionState.value, host)
+            lastGlance = null
+            val look = LiveLook(alertSettings.state.value.hideDetails, controller.hostCapabilities.value.canApprove)
+            syncLiveUpdate(controller.missionState.value, host, look)
         }
     }
 
-    private fun syncForegroundLiveUpdate(mission: MissionControlUiState, host: PairedHostConfig) {
-        if (!mission.isInitialLoaded) return
-        val hostName = host.hostName.ifBlank { mission.host.name }
-        dev.herdall.android.widget.HerdallWidgetStore.saveFromMission(
-            context = appContext,
-            mission = mission,
-            hostName = hostName,
-            hostId = host.hostId,
-        )
-        if (!hasNotificationPermission()) return
-        val snapshot = mission.projectLiveSurface(
-            hostName = hostName,
-            lastActiveSessionKey = lastActiveSessionKey,
-            hostId = host.hostId,
-        )
-
-        if (snapshot == null) {
-            cancelLiveUpdateCard(clearSessionTracking = true)
+    private fun syncLiveUpdate(mission: MissionControlUiState, host: PairedHostConfig, look: LiveLook) {
+        if (!mission.isInitialLoaded || !hasNotificationPermission()) return
+        val glance = AgentsGlance.of(mission, System.currentTimeMillis())
+        if (glance.isEmpty) {
+            dismissedKeys = null
+            cancelLiveUpdateCard()
             return
         }
+        if (dismissedKeys?.containsAll(glance.urgentKeys) == true) return
+        dismissedKeys = null
 
-        if (snapshot.phase == LiveSurfacePhase.COMPLETED) {
-            lastActiveSessionKey = null
-            lastLiveSnapshot = null
-            dismissedSessionKey = null
-            cancelLiveUpdateCard(clearSessionTracking = false)
-            liveBuilder.postCompletionSummary(snapshot)
-            return
-        }
+        val shown = glance to look
+        val previous = lastGlance
+        if (shown == previous) return
+        lastGlance = shown
+        // Tool calls change the working rows many times a second; a new request must not wait.
+        val isUrgent = previous == null ||
+            previous.second != look ||
+            previous.first.urgentKeys != glance.urgentKeys
 
-        if (dismissedSessionKey == snapshot.sessionKey &&
-            snapshot.phase != LiveSurfacePhase.WAITING &&
-            snapshot.phase != LiveSurfacePhase.ERROR
-        ) {
-            return
-        }
-
-        lastActiveSessionKey = snapshot.sessionKey
-        if (snapshot == lastLiveSnapshot) return
-
-        val prev = lastLiveSnapshot
-        lastLiveSnapshot = snapshot
-        val urgent = prev == null ||
-            prev.phase != snapshot.phase ||
-            prev.sessionKey != snapshot.sessionKey ||
-            snapshot.phase == LiveSurfacePhase.WAITING ||
-            snapshot.phase == LiveSurfacePhase.ERROR
-
-        throttledLivePostJob?.cancel()
-        throttledLivePostJob = scope.launch {
-            if (!urgent) {
-                delay(800L)
-            }
-            if (!_isAppForeground.value || !_liveMonitorEnabled.value || !hasNotificationPermission()) {
-                return@launch
-            }
+        liveUpdateJob?.cancel()
+        liveUpdateJob = scope.launch {
+            if (!isUrgent) delay(800L)
+            if (!_isAppForeground.value || !_liveMonitorEnabled.value || !hasNotificationPermission()) return@launch
             try {
                 NotificationManagerCompat.from(appContext).notify(
                     HerdallLiveUpdateBuilder.NOTIFICATION_ID_LIVE,
-                    liveBuilder.buildActiveNotification(snapshot),
+                    liveBuilder.build(glance, host.hostId, look.hideDetails, look.canAnswer, System.currentTimeMillis()),
                 )
             } catch (_: SecurityException) {
-                // Permission revoked mid-flight; ignore safely
+                // Taken away in this moment.
             }
         }
     }
 
-    private fun cancelLiveUpdateCard(clearSessionTracking: Boolean) {
-        throttledLivePostJob?.cancel()
-        throttledLivePostJob = null
-        lastLiveSnapshot = null
-        if (clearSessionTracking) {
-            lastActiveSessionKey = null
-            dismissedSessionKey = null
-        }
+    private fun cancelLiveUpdateCard() {
+        liveUpdateJob?.cancel()
+        liveUpdateJob = null
+        lastGlance = null
         runCatching {
             NotificationManagerCompat.from(appContext).cancel(HerdallLiveUpdateBuilder.NOTIFICATION_ID_LIVE)
         }
@@ -314,7 +283,11 @@ class HerdallRuntime(private val appContext: Context) {
         val demo: Boolean,
         val isFg: Boolean,
         val liveEnabled: Boolean,
+        val look: LiveLook,
     )
+
+    /** What changes the Live Update besides the sessions. */
+    private data class LiveLook(val hideDetails: Boolean, val canAnswer: Boolean)
 
     companion object {
         private const val PREFS_NAME = "herdall_prefs"

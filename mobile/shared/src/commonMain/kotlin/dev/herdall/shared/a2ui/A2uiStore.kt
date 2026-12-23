@@ -5,15 +5,15 @@ import dev.herdall.shared.model.AttentionItem
 import dev.herdall.shared.model.CanonicalEvent
 import dev.herdall.shared.model.DailyFlightLog
 import dev.herdall.shared.model.HostInfo
-import dev.herdall.shared.model.InboxItem
-import dev.herdall.shared.model.InboxTier
+import dev.herdall.shared.model.HandoffChoice
+import dev.herdall.shared.model.HandoffResponse
+import dev.herdall.shared.model.InboxGroup
+import dev.herdall.shared.model.InboxPresenter
+import dev.herdall.shared.model.LimitSummary
 import dev.herdall.shared.model.Milestone
 import dev.herdall.shared.model.MissionSummary
-import dev.herdall.shared.model.ProjectSessionGroup
 import dev.herdall.shared.model.SessionSnapshot
 import dev.herdall.shared.model.SessionStatus
-import dev.herdall.shared.model.hasUnseenOutcome
-import dev.herdall.shared.model.isLowRiskInlineEligible
 import dev.herdall.shared.util.PlatformLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,11 +38,33 @@ data class MissionControlUiState(
     val flightLog: DailyFlightLog = DailyFlightLog(),
     val isInitialLoaded: Boolean = false,
 ) {
-    fun visibleQuotas(nowMs: Long): List<AgentQuota> =
-        quotas.mapNotNull { q ->
-            val active = q.visibleWindows(nowMs)
-            if (active.isEmpty()) null else q.copy(windows = active)
-        }
+
+    /**
+     * The inbox: non-empty sections in fixed order (needs you, failed, done, working, earlier), each
+     * session exactly once. Needs you: pinned first, then the longest wait. Working: pinned first,
+     * then by session start, so rows never move while agents work. The others: newest first. Muted
+     * sessions stay in their section after the others. Pass [hostName] only to name the computer in
+     * [dev.herdall.shared.model.InboxRow.place].
+     */
+    fun inboxSections(
+        seenOutcomes: Map<String, Long>,
+        nowMs: Long,
+        hostName: String? = null,
+    ): List<InboxGroup> = InboxPresenter.groups(orderedSessions, seenOutcomes, nowMs, hostName)
+
+    /** Unmuted sessions that wait for the user: the badge number. */
+    val needsYouCount: Int
+        get() = sessions.values.count { it.status == SessionStatus.WAITING_INPUT && !it.muted }
+
+    /** What is left per account, tightest first. Accounts without a current window are left out. */
+    fun limitSummaries(nowMs: Long): List<LimitSummary> =
+        quotas.mapNotNull { it.limitSummary(nowMs) }
+            .sortedWith(compareBy<LimitSummary> { it.percentLeft }.thenBy { it.agent.ordinal })
+
+    /** "Continue with" rows for a handoff response, with the same percent the limits show. */
+    fun handoffChoices(response: HandoffResponse, nowMs: Long): List<HandoffChoice> =
+        InboxPresenter.handoffChoices(response, limitSummaries(nowMs))
+
     val orderedSessions: List<SessionSnapshot>
         get() {
             val byOrder = order.mapNotNull { sessions[it] }
@@ -55,31 +77,6 @@ data class MissionControlUiState(
                         .thenByDescending { it.lastEventAtMs }
                 )
             return byOrder + remainder
-        }
-
-    /**
-     * Sessions grouped by repository (`repo_root` ?: `project_root` ?: `project_name`), so linked
-     * worktrees of one repo share a group and unrelated repos with the same folder name do not.
-     * Within a group, sessions are ordered by branch (stable, so ties keep [orderedSessions] order).
-     */
-    val groupedByProject: List<ProjectSessionGroup>
-        get() {
-            val grouped = orderedSessions.groupBy { it.repoGroupKey }
-            return grouped.entries
-                .map { (key, list) ->
-                    ProjectSessionGroup(
-                        projectName = list.first().repoGroupTitle,
-                        sessions = list.sortedWith(
-                            compareBy(nullsLast()) { s: SessionSnapshot -> s.branchLabel?.lowercase() }
-                        ),
-                        groupKey = key,
-                    )
-                }
-                .sortedWith(
-                    compareByDescending<ProjectSessionGroup> { g -> g.sessions.any { it.pinned } }
-                        .thenBy { g -> g.sessions.minOfOrNull { it.status.priority } ?: 99 }
-                        .thenByDescending { g -> g.sessions.maxOfOrNull { it.lastEventAtMs } ?: 0L }
-                )
         }
 
     val stageSessions: List<SessionSnapshot>
@@ -112,114 +109,6 @@ data class MissionControlUiState(
     val dismissibleErrorSessions: List<SessionSnapshot>
         get() = alertSessions.filter { it.canDismiss }
 
-    val hasUnmutedWaitingAlert: Boolean
-        get() = alertSessions.any { it.status == SessionStatus.WAITING_INPUT && !it.muted }
-
-    /**
-     * Phase 2 Decision Inbox projection (single active host):
-     * Tier 1: [SessionStatus.WAITING_INPUT]
-     * Tier 2: [SessionStatus.ERROR] or active proactive handoff signal (fixes F02 drop bug)
-     * Tier 3: Completed/idle sessions with unseen outcome ([hasUnseenOutcome])
-     *
-     * Stably ordered by tier -> pinned -> oldest waiting/event timestamp -> sessionKey so cards
-     * never jump under the user's thumb when newer requests arrive.
-     */
-    fun inboxItems(
-        seenOutcomes: Map<String, Long> = emptyMap(),
-        nowMs: Long = 0L,
-    ): List<InboxItem> {
-        val items = ArrayList<InboxItem>()
-        val claimed = HashSet<String>()
-
-        for (session in orderedSessions) {
-            if (session.status == SessionStatus.WAITING_INPUT) {
-                items += InboxItem(
-                    session = session,
-                    tier = InboxTier.WAITING_DECISION,
-                    inlineLowRiskEligible = isLowRiskInlineEligible(session),
-                )
-                claimed += session.sessionKey
-            }
-        }
-
-        for (session in orderedSessions) {
-            if (session.sessionKey in claimed) continue
-            val isErrorOrHandoff = session.status == SessionStatus.ERROR ||
-                (nowMs > 0L && session.proactiveHandoffSignal(quotas, nowMs) != null) ||
-                (nowMs == 0L && session.isQuotaLimitError)
-            if (isErrorOrHandoff) {
-                items += InboxItem(
-                    session = session,
-                    tier = InboxTier.ERROR_OR_HANDOFF,
-                    inlineLowRiskEligible = false,
-                )
-                claimed += session.sessionKey
-            }
-        }
-
-        for (session in orderedSessions) {
-            if (session.sessionKey in claimed) continue
-            if (hasUnseenOutcome(session, seenOutcomes)) {
-                items += InboxItem(
-                    session = session,
-                    tier = InboxTier.UNSEEN_OUTCOME,
-                    inlineLowRiskEligible = false,
-                )
-                claimed += session.sessionKey
-            }
-        }
-
-        return items.sortedWith(
-            compareBy<InboxItem> { it.tier.ordinal }
-                .thenByDescending { it.session.pinned }
-                .thenBy { item ->
-                    item.session.waiting?.sinceMs?.takeIf { it > 0L } ?: item.session.lastEventAtMs
-                }
-                .thenBy { it.session.sessionKey }
-        )
-    }
-
-    val runningSessions: List<SessionSnapshot>
-        get() = orderedSessions
-            .filter { it.status == SessionStatus.RUNNING }
-            .sortedWith(
-                compareByDescending<SessionSnapshot> { it.pinned }
-                    .thenByDescending { it.lastEventAtMs }
-                    .thenBy { it.sessionKey }
-            )
-
-    fun recentCompletedSessions(seenOutcomes: Map<String, Long> = emptyMap()): List<SessionSnapshot> =
-        orderedSessions
-            .filter {
-                (it.isCompletedState || it.status == SessionStatus.IDLE || it.status == SessionStatus.ENDED) &&
-                    !hasUnseenOutcome(it, seenOutcomes)
-            }
-            .sortedWith(
-                compareByDescending<SessionSnapshot> { it.lastEventAtMs }
-                    .thenBy { it.sessionKey }
-            )
-
-    /** Pending decision queue stably ordered for cross-session "Next request" stepping. */
-    val pendingDecisionSessions: List<SessionSnapshot>
-        get() = orderedSessions
-            .filter { it.status == SessionStatus.WAITING_INPUT }
-            .sortedWith(
-                compareByDescending<SessionSnapshot> { it.pinned }
-                    .thenBy { s -> s.waiting?.sinceMs?.takeIf { it > 0L } ?: s.lastEventAtMs }
-                    .thenBy { it.sessionKey }
-            )
-
-    fun projectLiveSurface(
-        hostName: String,
-        lastActiveSessionKey: String? = null,
-        hostId: String? = null,
-    ): dev.herdall.shared.model.LiveSurfaceSnapshot? =
-        dev.herdall.shared.model.LiveSurfaceProjector.project(
-            mission = this,
-            hostName = hostName,
-            lastActiveSessionKey = lastActiveSessionKey,
-            hostId = hostId,
-        )
 }
 
 data class SessionDetailUiState(

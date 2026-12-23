@@ -6,194 +6,247 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import dev.herdall.android.MainActivity
 import dev.herdall.android.R
+import dev.herdall.android.service.AgentsGlance
+import dev.herdall.android.ui.common.ClockText
 import dev.herdall.shared.a2ui.MissionControlUiState
+import dev.herdall.shared.model.InboxSection
+import dev.herdall.shared.model.LiveSurfaceProjector
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class WidgetQueueRow(
-    val badgeKind: String,
-    val badgeLabel: String,
-    val agentName: String,
-    val summary: String,
-    val deepLinkUri: String,
+internal data class WidgetRow(
+    val section: InboxSection,
+    /** The state as a word, for TalkBack. */
+    val state: String,
+    val line: String,
+    val place: String,
+    val link: String,
 )
 
-data class AndroidWidgetSnapshot(
+internal data class WidgetSnapshot(
     val hostName: String,
-    val waitingCount: Int,
-    val runningCount: Int,
-    val errorCount: Int,
-    val primaryDeepLinkUri: String,
-    val rows: List<WidgetQueueRow>,
-)
-
-object HerdallWidgetStore {
-    private const val PREFS = "herdall_widget_v1"
-    private const val KEY_JSON = "snapshot_json"
-    private var lastSignature: String? = null
-
-    fun saveFromMission(
-        context: Context,
-        mission: MissionControlUiState,
-        hostName: String,
-        hostId: String?,
-    ) {
-        val projected = mission.projectLiveSurface(
-            hostName = hostName,
-            lastActiveSessionKey = null,
-            hostId = hostId,
-        )
-        val snapshot = if (projected != null) {
-            AndroidWidgetSnapshot(
-                hostName = hostName,
-                waitingCount = projected.waitingCount,
-                runningCount = projected.runningCount,
-                errorCount = projected.errorCount,
-                primaryDeepLinkUri = projected.deepLinkUri,
-                rows = projected.queueItems.take(3).map { item ->
-                    WidgetQueueRow(
-                        badgeKind = item.badgeKind,
-                        badgeLabel = item.badgeLabel,
-                        agentName = item.agentName,
-                        summary = item.summary,
-                        deepLinkUri = item.deepLinkUri,
-                    )
-                },
-            )
-        } else {
-            AndroidWidgetSnapshot(
-                hostName = hostName,
-                waitingCount = 0,
-                runningCount = 0,
-                errorCount = 0,
-                primaryDeepLinkUri = "herdall://",
-                rows = emptyList(),
-            )
-        }
-        save(context, snapshot)
-    }
-
-    fun save(context: Context, snapshot: AndroidWidgetSnapshot) {
-        val root = JSONObject().apply {
-            put("host_name", snapshot.hostName)
-            put("waiting", snapshot.waitingCount)
-            put("running", snapshot.runningCount)
-            put("error", snapshot.errorCount)
-            put("primary_uri", snapshot.primaryDeepLinkUri)
-            val arr = JSONArray()
-            snapshot.rows.take(3).forEach { r ->
-                arr.put(
-                    JSONObject().apply {
-                        put("badge_kind", r.badgeKind)
-                        put("badge_label", r.badgeLabel)
-                        put("agent_name", r.agentName)
-                        put("summary", r.summary)
-                        put("deep_link_uri", r.deepLinkUri)
-                    }
-                )
-            }
-            put("rows", arr)
-        }
-        val encoded = root.toString()
-        if (encoded == lastSignature) return
-        lastSignature = encoded
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_JSON, encoded)
-            .apply()
-        HerdallMissionWidgetProvider.refreshAll(context)
-    }
-
-    fun clear(context: Context) {
-        lastSignature = null
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .remove(KEY_JSON)
-            .apply()
-        HerdallMissionWidgetProvider.refreshAll(context)
-    }
-
-    fun load(context: Context): AndroidWidgetSnapshot? {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_JSON, null) ?: return null
-        return runCatching {
-            val obj = JSONObject(raw)
-            val arr = obj.optJSONArray("rows") ?: JSONArray()
-            val rows = buildList {
-                for (i in 0 until minOf(arr.length(), 3)) {
-                    val item = arr.optJSONObject(i) ?: continue
-                    add(
-                        WidgetQueueRow(
-                            badgeKind = item.optString("badge_kind", "running"),
-                            badgeLabel = item.optString("badge_label", "Running"),
-                            agentName = item.optString("agent_name", "Agent"),
-                            summary = item.optString("summary", ""),
-                            deepLinkUri = item.optString("deep_link_uri", "herdall://"),
-                        )
+    val needsYou: Int,
+    val failed: Int,
+    val working: Int,
+    val rows: List<WidgetRow>,
+    /** The app only listens while it is open, so the widget says how old it is. */
+    val savedAtMs: Long,
+) {
+    fun toJson(): String = JSONObject().apply {
+        put("host", hostName)
+        put("needs_you", needsYou)
+        put("failed", failed)
+        put("working", working)
+        put("saved_at", savedAtMs)
+        put(
+            "rows",
+            JSONArray().apply {
+                rows.forEach {
+                    put(
+                        JSONObject()
+                            .put("section", it.section.name)
+                            .put("state", it.state)
+                            .put("line", it.line)
+                            .put("place", it.place)
+                            .put("link", it.link),
                     )
                 }
-            }
-            AndroidWidgetSnapshot(
-                hostName = obj.optString("host_name", "Herdall"),
-                waitingCount = obj.optInt("waiting", 0),
-                runningCount = obj.optInt("running", 0),
-                errorCount = obj.optInt("error", 0),
-                primaryDeepLinkUri = obj.optString("primary_uri", "herdall://"),
-                rows = rows,
+            },
+        )
+    }.toString()
+
+    companion object {
+        fun fromJson(raw: String): WidgetSnapshot? = runCatching {
+            val root = JSONObject(raw)
+            val rows = root.getJSONArray("rows")
+            WidgetSnapshot(
+                hostName = root.getString("host"),
+                needsYou = root.getInt("needs_you"),
+                failed = root.getInt("failed"),
+                working = root.getInt("working"),
+                savedAtMs = root.getLong("saved_at"),
+                rows = List(rows.length()) { index ->
+                    val row = rows.getJSONObject(index)
+                    WidgetRow(
+                        section = InboxSection.valueOf(row.getString("section")),
+                        state = row.getString("state"),
+                        line = row.getString("line"),
+                        place = row.getString("place"),
+                        link = row.getString("link"),
+                    )
+                },
             )
         }.getOrNull()
     }
 }
 
+/** The last state the widget was given. Kept so it can be drawn again without a connection. */
+object HerdallWidgetStore {
+    private const val PREFS = "herdall_widget_v2"
+    private const val OLD_PREFS = "herdall_widget_v1"
+    private const val KEY = "snapshot"
+    private const val REFRESH_MS = 60_000L
+    private var last: WidgetSnapshot? = null
+
+    @Synchronized
+    fun saveFromMission(context: Context, mission: MissionControlUiState, hostName: String, hostId: String?) {
+        val now = System.currentTimeMillis()
+        val glance = AgentsGlance.of(mission, now)
+        val snapshot = WidgetSnapshot(
+            hostName = hostName,
+            needsYou = glance.needsYou,
+            failed = glance.failed,
+            working = glance.working,
+            rows = glance.rows.take(HerdallMissionWidgetProvider.MAX_ROWS).map {
+                WidgetRow(
+                    section = it.section,
+                    state = it.section.title,
+                    line = if (it.section == InboxSection.WORKING) it.title else it.line,
+                    place = it.place,
+                    link = LiveSurfaceProjector.sessionDeepLinkUri(
+                        it.sessionKey, hostId, it.session.waiting?.gate?.gateId,
+                    ),
+                )
+            },
+            savedAtMs = now,
+        )
+        val previous = last
+        if (previous != null && previous == snapshot.copy(savedAtMs = previous.savedAtMs) &&
+            now - previous.savedAtMs < REFRESH_MS
+        ) {
+            return
+        }
+        last = snapshot
+        prefs(context).edit().putString(KEY, snapshot.toJson()).apply()
+        HerdallMissionWidgetProvider.refreshAll(context)
+    }
+
+    @Synchronized
+    fun clear(context: Context) {
+        val prefs = prefs(context)
+        if (last == null && !prefs.contains(KEY)) return
+        last = null
+        prefs.edit().remove(KEY).apply()
+        context.deleteSharedPreferences(OLD_PREFS)
+        HerdallMissionWidgetProvider.refreshAll(context)
+    }
+
+    internal fun load(context: Context): WidgetSnapshot? =
+        prefs(context).getString(KEY, null)?.let(WidgetSnapshot::fromJson)
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+}
+
 /**
- * Phase 4 Home Screen Widget (Ambient Backbone).
- * Strictly preserves the Lock-Screen / outside-app Red Line: zero 1-tap Allow buttons; tapping
- * opens Herdall directly at the selected decision or session.
+ * Home screen widget: who needs somebody, and what works. Every tap opens the app; the widget itself
+ * never allows, denies or adds time.
  */
 class HerdallMissionWidgetProvider : AppWidgetProvider() {
-    override fun onUpdate(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        appWidgetIds: IntArray,
-    ) {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val snapshot = HerdallWidgetStore.load(context)
-        for (appWidgetId in appWidgetIds) {
-            appWidgetManager.updateAppWidget(appWidgetId, buildRemoteViews(context, snapshot))
-        }
+        ids.forEach { manager.updateAppWidget(it, viewsFor(context, manager, it, snapshot)) }
+    }
+
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
+        manager.updateAppWidget(id, viewsFor(context, manager, id, HerdallWidgetStore.load(context)))
     }
 
     companion object {
+        internal const val MAX_ROWS = 3
+        private const val WIDTH = 180f
+
+        /** Height that fits the header and this many rows. */
+        private val HEIGHTS = listOf(0 to 40f, 1 to 116f, 2 to 164f, 3 to 212f)
+
         fun refreshAll(context: Context) {
-            val mgr = AppWidgetManager.getInstance(context)
-            val ids = mgr.getAppWidgetIds(ComponentName(context, HerdallMissionWidgetProvider::class.java))
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(ComponentName(context, HerdallMissionWidgetProvider::class.java))
             if (ids.isEmpty()) return
             val snapshot = HerdallWidgetStore.load(context)
-            for (id in ids) {
-                mgr.updateAppWidget(id, buildRemoteViews(context, snapshot))
+            ids.forEach { manager.updateAppWidget(it, viewsFor(context, manager, it, snapshot)) }
+        }
+
+        private fun viewsFor(
+            context: Context,
+            manager: AppWidgetManager,
+            id: Int,
+            snapshot: WidgetSnapshot?,
+        ): RemoteViews {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                return RemoteViews(
+                    HEIGHTS.associate { (rows, height) -> SizeF(WIDTH, height) to build(context, snapshot, rows) },
+                )
+            }
+            val height = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+            // Font scale is not part of the reported height.
+            val usable = height / context.resources.configuration.fontScale.coerceAtLeast(1f)
+            return build(context, snapshot, HEIGHTS.lastOrNull { it.second <= usable }?.first ?: 1)
+        }
+
+        private fun build(context: Context, snapshot: WidgetSnapshot?, maxRows: Int): RemoteViews {
+            val views = RemoteViews(context.packageName, R.layout.widget_agents)
+            views.setTextViewText(R.id.widget_title, title(context, snapshot))
+            val subtitle = subtitle(context, snapshot)
+            views.setTextViewText(R.id.widget_subtitle, subtitle)
+            views.setOnClickPendingIntent(R.id.widget_root, openIntent(context, null, 7100))
+            ROWS.forEachIndexed { index, ids ->
+                val row = snapshot?.rows?.getOrNull(index)?.takeIf { index < maxRows }
+                views.setViewVisibility(ids.row, if (row == null) View.GONE else View.VISIBLE)
+                if (row == null) return@forEachIndexed
+                views.setImageViewResource(
+                    ids.mark,
+                    when (row.section) {
+                        InboxSection.NEEDS_YOU -> R.drawable.ic_state_ask
+                        InboxSection.FAILED -> R.drawable.ic_state_failed
+                        else -> R.drawable.ic_state_working
+                    },
+                )
+                views.setContentDescription(ids.mark, row.state)
+                views.setTextViewText(ids.line, row.line)
+                views.setTextViewText(ids.place, row.place)
+                views.setOnClickPendingIntent(ids.row, openIntent(context, row.link, 7101 + index))
+            }
+            return views
+        }
+
+        private fun title(context: Context, snapshot: WidgetSnapshot?): String {
+            val resources = context.resources
+            return when {
+                snapshot == null -> context.getString(R.string.widget_open)
+                snapshot.needsYou > 0 ->
+                    resources.getQuantityString(R.plurals.glance_need_you, snapshot.needsYou, snapshot.needsYou)
+                snapshot.failed > 0 ->
+                    resources.getQuantityString(R.plurals.glance_failed, snapshot.failed, snapshot.failed)
+                else -> context.getString(R.string.inbox_nothing_needs_you)
             }
         }
 
-        private fun badgeTint(kind: String): Int = when (kind) {
-            "high", "error" -> Color.parseColor("#F87171")
-            "med", "question" -> Color.parseColor("#FBBF24")
-            "low" -> Color.parseColor("#38BDF8")
-            else -> Color.parseColor("#34D399")
+        /** "2 working · studio-mac · 16:40" */
+        private fun subtitle(context: Context, snapshot: WidgetSnapshot?): String {
+            if (snapshot == null) return context.getString(R.string.widget_open_text)
+            return listOfNotNull(
+                snapshot.working.takeIf { it > 0 }?.let { context.getString(R.string.live_working, it) },
+                snapshot.hostName.takeIf { it.isNotBlank() },
+                ClockText.time(context, snapshot.savedAtMs),
+            ).joinToString(" \u00b7 ")
         }
 
-        private fun deepLinkPendingIntent(context: Context, uriString: String, requestCode: Int): PendingIntent {
-            val intent = if (uriString.startsWith("herdall://")) {
-                Intent(Intent.ACTION_VIEW, Uri.parse(uriString), context, MainActivity::class.java)
+        private fun openIntent(context: Context, link: String?, requestCode: Int): PendingIntent {
+            val intent = if (link != null) {
+                Intent(Intent.ACTION_VIEW, Uri.parse(link), context, MainActivity::class.java)
             } else {
                 Intent(context, MainActivity::class.java)
-            }.apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             }
+            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
             return PendingIntent.getActivity(
                 context,
                 requestCode,
@@ -202,57 +255,12 @@ class HerdallMissionWidgetProvider : AppWidgetProvider() {
             )
         }
 
-        private fun buildRemoteViews(context: Context, snapshot: AndroidWidgetSnapshot?): RemoteViews {
-            val views = RemoteViews(context.packageName, R.layout.widget_herdall_mission)
-            val hostTitle = snapshot?.hostName?.takeIf { it.isNotBlank() }
-                ?: context.getString(R.string.widget_home_title)
-            views.setTextViewText(R.id.widget_host_name, hostTitle)
+        private class RowIds(val row: Int, val mark: Int, val line: Int, val place: Int)
 
-            val primaryUri = snapshot?.primaryDeepLinkUri?.takeIf { it.isNotBlank() } ?: "herdall://"
-            views.setOnClickPendingIntent(R.id.widget_root, deepLinkPendingIntent(context, primaryUri, 7100))
-
-            if (snapshot == null || snapshot.rows.isEmpty()) {
-                views.setViewVisibility(R.id.widget_summary_pill, View.GONE)
-                views.setViewVisibility(R.id.widget_empty_container, View.VISIBLE)
-                views.setViewVisibility(R.id.widget_rows_container, View.GONE)
-                return views
-            }
-
-            val summaryText = when {
-                snapshot.waitingCount > 0 -> context.getString(R.string.widget_home_summary_waiting, snapshot.waitingCount)
-                snapshot.errorCount > 0 -> context.getString(R.string.widget_home_summary_error, snapshot.errorCount)
-                snapshot.runningCount > 0 -> context.getString(R.string.widget_home_summary_running, snapshot.runningCount)
-                else -> null
-            }
-            if (summaryText != null) {
-                views.setTextViewText(R.id.widget_summary_pill, summaryText)
-                views.setViewVisibility(R.id.widget_summary_pill, View.VISIBLE)
-            } else {
-                views.setViewVisibility(R.id.widget_summary_pill, View.GONE)
-            }
-
-            views.setViewVisibility(R.id.widget_empty_container, View.GONE)
-            views.setViewVisibility(R.id.widget_rows_container, View.VISIBLE)
-
-            val rowSpecs = listOf(
-                Triple(R.id.widget_row_0, R.id.widget_row_0_badge, R.id.widget_row_0_text),
-                Triple(R.id.widget_row_1, R.id.widget_row_1_badge, R.id.widget_row_1_text),
-                Triple(R.id.widget_row_2, R.id.widget_row_2_badge, R.id.widget_row_2_text),
-            )
-            rowSpecs.forEachIndexed { idx, (rowId, badgeId, textId) ->
-                val item = snapshot.rows.getOrNull(idx)
-                if (item != null) {
-                    views.setViewVisibility(rowId, View.VISIBLE)
-                    views.setTextViewText(badgeId, item.badgeLabel)
-                    views.setTextColor(badgeId, badgeTint(item.badgeKind))
-                    val line = if (item.summary.isNotBlank()) "${item.agentName} · ${item.summary}" else item.agentName
-                    views.setTextViewText(textId, line)
-                    views.setOnClickPendingIntent(rowId, deepLinkPendingIntent(context, item.deepLinkUri, 7101 + idx))
-                } else {
-                    views.setViewVisibility(rowId, View.GONE)
-                }
-            }
-            return views
-        }
+        private val ROWS = listOf(
+            RowIds(R.id.widget_row_0, R.id.widget_mark_0, R.id.widget_line_0, R.id.widget_place_0),
+            RowIds(R.id.widget_row_1, R.id.widget_mark_1, R.id.widget_line_1, R.id.widget_place_1),
+            RowIds(R.id.widget_row_2, R.id.widget_mark_2, R.id.widget_line_2, R.id.widget_place_2),
+        )
     }
 }
