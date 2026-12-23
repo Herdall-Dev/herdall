@@ -94,6 +94,7 @@ In Cloudflare Dashboard (`herdall.dev` zone):
    - Push Notifications (Production APNs matches `APNS_KEY_ID` / `APNS_PRIVATE_KEY` on `relay.herdall.dev`)
    - Live Activities (`NSSupportsLiveActivities = YES`, `HerdallWidgetExtension`)
    - Local Network (`NSLocalNetworkUsageDescription`, Bonjour `_herdall._tcp`)
+   - App Group `group.dev.herdall.ios` also for `dev.herdall.ios.notification-service` (it remembers limit alerts there)
 3. Build Release archive & upload to App Store Connect:
    ```bash
    ./scripts/build-ios-archive.sh
@@ -102,7 +103,7 @@ In Cloudflare Dashboard (`herdall.dev` zone):
 4. **App Store Connect Metadata:**
    - **Privacy Policy URL:** `https://herdall.dev/privacy`
    - **Support URL:** `https://herdall.dev/support`
-   - **App Review Demo Notes:** Tell Apple reviewers they can tap **Preview Demo** on the launch screen to explore all features (Mission Control, Session Detail, Subagents, Alerts) offline without pairing a Mac.
+   - **App Review Demo Notes:** Tell Apple reviewers they can tap **Try it with sample data** on the first screen to explore all features (answering requests, results, handoff, limits) offline without pairing a computer.
    - **App Privacy Nutrition Label:** Data Not Linked to You → Device ID (anonymous random push token) for App Functionality only; Zero Tracking.
 
 ---
