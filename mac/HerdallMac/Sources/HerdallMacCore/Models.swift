@@ -1,5 +1,9 @@
 import Foundation
 
+// Mirrors `HerdallModels.kt`, including a few helpers that only the phones show today (for example
+// `barLine` or `gateTimeoutHint`), so both sides stay easy to compare. A helper without a Kotlin
+// counterpart belongs here only while the Mac app uses it.
+
 public enum AgentKind: String, Codable, CaseIterable, Hashable, Sendable {
     case antigravity
     case claude
@@ -22,20 +26,6 @@ public enum AgentKind: String, Codable, CaseIterable, Hashable, Sendable {
         case .windsurf: return "Windsurf"
         case .cline: return "Cline"
         case .custom: return "Harness"
-        }
-    }
-
-    public var shortTag: String {
-        switch self {
-        case .antigravity: return "AG"
-        case .claude: return "CL"
-        case .grok: return "GK"
-        case .codex: return "CX"
-        case .gemini: return "GM"
-        case .opencode: return "OC"
-        case .windsurf: return "WS"
-        case .cline: return "CN"
-        case .custom: return "RN"
         }
     }
 
@@ -166,20 +156,6 @@ public struct RunMetadata: Codable, Hashable, Sendable {
         }
         return nil
     }
-
-    public var derivedBadge: String? {
-        if let b = badge?.trimmingCharacters(in: .whitespacesAndNewlines), !b.isEmpty {
-            return String(b.uppercased().prefix(3))
-        }
-        guard let h = harness?.trimmingCharacters(in: .whitespacesAndNewlines), !h.isEmpty else {
-            return nil
-        }
-        let words = h.split(whereSeparator: { $0 == " " || $0 == "-" || $0 == "_" })
-        if words.count >= 2, let a = words[0].first, let b = words[1].first {
-            return "\(a)\(b)".uppercased()
-        }
-        return String(h.prefix(2)).uppercased()
-    }
 }
 
 public enum AgentSurface: String, Codable, Hashable, Sendable {
@@ -205,10 +181,6 @@ public enum SessionStatus: String, Codable, Hashable, Sendable {
     case error
     case stale
     case ended
-
-    public var isAttentionRequired: Bool {
-        self == .waitingInput || self == .error
-    }
 
     public var isActive: Bool {
         self == .running || self == .waitingInput
@@ -272,22 +244,6 @@ public enum ActivityPhase: String, Codable, Hashable, Sendable {
     }
 }
 
-public enum StageStep: Int, CaseIterable, Hashable, Sendable {
-    case read = 0
-    case edit = 1
-    case build = 2
-    case done = 3
-
-    public var label: String {
-        switch self {
-        case .read: return "Read"
-        case .edit: return "Edit"
-        case .build: return "Build"
-        case .done: return "Done"
-        }
-    }
-}
-
 public struct InstrumentFact: Hashable, Sendable {
     public let label: String
     public let value: String
@@ -298,30 +254,6 @@ public struct InstrumentFact: Hashable, Sendable {
         self.label = label
         self.value = value
         self.accessibilityLabel = accessibilityLabel
-    }
-}
-
-public struct InstrumentStage: Hashable, Sendable {
-    public let label: String
-    public let state: String
-
-    public init(label: String, state: String) {
-        self.label = label
-        self.state = state
-    }
-}
-
-public struct InstrumentTrailItem: Hashable, Sendable {
-    public let tag: String
-    public let title: String
-    public let detail: String?
-    public let isAlert: Bool
-
-    public init(tag: String, title: String, detail: String? = nil, isAlert: Bool = false) {
-        self.tag = tag
-        self.title = title
-        self.detail = detail
-        self.isAlert = isAlert
     }
 }
 
@@ -465,20 +397,6 @@ public enum ProactiveHandoffSignal: String, Equatable, Sendable {
     case toolStall
     case lowRunway
     case contextRot
-
-    public var isCritical: Bool {
-        self == .quotaExhausted || self == .fixLoop
-    }
-
-    public var nudgeLabel: String {
-        switch self {
-        case .quotaExhausted: return "Quota limit reached · Baton Pass handoff"
-        case .fixLoop: return "Fix loop detected · Hand off to fresh agent"
-        case .toolStall: return "Tool stalled · Hand off to backup agent"
-        case .lowRunway: return "Low runway · Hand off to backup agent"
-        case .contextRot: return "Context heavy · Hand off with clean brief"
-        }
-    }
 }
 
 public struct SessionAdvisory: Codable, Hashable, Identifiable, Sendable {
@@ -589,8 +507,8 @@ public struct PendingGateInfo: Codable, Hashable, Sendable {
     public let riskReasons: [String]
     public let sessionRuleSuggestion: String?
     public let questions: [GateQuestionItem]
-    /// Latest deadline "More time" can reach. Present only for lease-capable gates (Claude Code on
-    /// a daemon that supports `/v1/gate/extend`); absent on older daemons and other agents.
+    /// Latest deadline "More time" can reach. Present only for lease-capable gates (Claude Code
+    /// and Codex on a daemon that supports `/v1/gate/extend`); absent on older daemons and other agents.
     public let maxExpiresAtMs: Int64?
 
     enum CodingKeys: String, CodingKey {
@@ -782,11 +700,6 @@ public struct GateConfig: Codable, Hashable, Sendable {
 
     /// Agents the settings offer as gate toggles, in display order.
     public static let gateCapableAgents: [AgentKind] = [.claude, .codex, .opencode, .gemini, .grok]
-
-    /// `enabledAgents` without passive-only agents (an older daemon may still report them).
-    public var activeGateAgents: [AgentKind] {
-        enabledAgents.filter { !Self.isPassiveOnlyAgent($0) }
-    }
 }
 
 public struct GateDecideResponse: Codable, Hashable, Sendable {
@@ -830,6 +743,12 @@ public let quotaAutoResumeVisibleMs: Int64 = 30 * 60_000
 
 /// Line shown in the gate area when the session's approvals cannot reach the phone.
 public let remoteApprovalsOffLine = "Remote approvals are off for this session."
+
+/// Same list as the daemon's `is_quota_or_rate_limit_error` (`src/usage.rs`).
+private let quotaErrorMarkers = [
+    "429", "resource_exhausted", "resourceexhausted", "quota", "rate limit", "rate_limit",
+    "usage limit", "usage_limit_exceeded", "spend_limit_exceeded",
+]
 
 /// Host names the daemon or pairing use when the real name is unknown.
 private let hostNamePlaceholders: Set<String> = ["herdall host", "this mac"]
@@ -1044,15 +963,6 @@ public func deferActionAccessibilityLabel(hostName: String?, locale: HerdallLoca
     }
 }
 
-/// Text shown in place of the gate buttons once the countdown hits 0 with the gate still open.
-public func gateWaitingForHostLabel(hostName: String?, locale: HerdallLocale = .en) -> String {
-    let host = hostDisplayName(hostName, locale: locale)
-    switch locale {
-    case .en: return "Waiting for \(host)\u{2026}"
-    case .tr: return "\(host) bekleniyor\u{2026}"
-    }
-}
-
 /// One-line pre-expiry explanation shown inside the approval card before the countdown reaches 0.
 public func gateTimeoutHint(hostName: String?, locale: HerdallLocale = .en) -> String {
     let host = hostDisplayName(hostName, locale: locale)
@@ -1248,6 +1158,10 @@ public struct HealthResponse: Codable, Equatable, Sendable {
     public let remoteIdleReplyEnabled: Bool
     public let filePreviewMode: String?
     public let filePreviewRemoteEnabled: Bool?
+    /// Finished turns are announced from this length on; 0 is off, nil an older daemon (then 60).
+    public let longTurnNotifySecs: Int?
+    /// How this computer names itself in the id of a low-limit alert.
+    public let alertHostTag: String?
 
     enum CodingKeys: String, CodingKey {
         case ok, version
@@ -1264,6 +1178,8 @@ public struct HealthResponse: Codable, Equatable, Sendable {
         case remoteIdleReplyEnabled = "remote_idle_reply_enabled"
         case filePreviewMode = "file_preview_mode"
         case filePreviewRemoteEnabled = "file_preview_remote_enabled"
+        case longTurnNotifySecs = "long_turn_notify_secs"
+        case alertHostTag = "alert_host_tag"
     }
 
     public init(from decoder: Decoder) throws {
@@ -1283,6 +1199,8 @@ public struct HealthResponse: Codable, Equatable, Sendable {
         self.remoteIdleReplyEnabled = try c.decodeIfPresent(Bool.self, forKey: .remoteIdleReplyEnabled) ?? false
         self.filePreviewMode = try c.decodeIfPresent(String.self, forKey: .filePreviewMode)
         self.filePreviewRemoteEnabled = try c.decodeIfPresent(Bool.self, forKey: .filePreviewRemoteEnabled)
+        self.longTurnNotifySecs = try c.decodeIfPresent(Int.self, forKey: .longTurnNotifySecs)
+        self.alertHostTag = try c.decodeIfPresent(String.self, forKey: .alertHostTag)
     }
 }
 
@@ -1297,6 +1215,12 @@ public struct HandoffLaunchResponse: Codable, Hashable, Sendable {
         case targetAgent = "target_agent"
         case briefPath = "brief_path"
     }
+}
+
+public struct SessionReplyResponse: Codable, Hashable, Sendable {
+    public let ok: Bool
+    public let agent: AgentKind?
+    public let launched: String?
 }
 
 public struct WaitingState: Codable, Hashable, Sendable {
@@ -1570,10 +1494,6 @@ public struct SessionUsage: Codable, Hashable, Sendable {
         self.costUsdMicros = costUsdMicros
     }
 
-    public var hasDisplayableData: Bool {
-        contextUsedPct != nil || (contextTokens ?? 0) > 0 || (costUsdMicros ?? 0) > 0
-    }
-
     public var formattedTokensSummary: String? {
         guard let tokens = contextTokens, tokens > 0 else { return nil }
         if let window = contextWindowTokens, window > 0 {
@@ -1585,16 +1505,6 @@ public struct SessionUsage: Codable, Hashable, Sendable {
     public var formattedCost: String? {
         guard let micros = costUsdMicros else { return nil }
         return formatUsdMicros(micros)
-    }
-
-    public var compactHeaderBadge: String? {
-        if let pct = contextUsedPct {
-            return "CTX \(max(0, min(100, pct)))%"
-        }
-        if let tokens = contextTokens, tokens > 0 {
-            return "\(formatCompactTokens(tokens)) tok"
-        }
-        return nil
     }
 }
 
@@ -1637,16 +1547,6 @@ public struct QuotaWindow: Codable, Hashable, Sendable {
         isSpend ? spendWindowTitle(period: period) : label
     }
 
-    /// Spoken window name for quota descriptions ("5 hour window", "monthly spend").
-    public var accessibilityWindowName: String {
-        switch label.lowercased() {
-        case "5h": return "5 hour window"
-        case "7d": return "7 day window"
-        case spendWindowLabel: return spendWindowTitle(period: period).lowercased()
-        default: return "\(label) window"
-        }
-    }
-
     /// Display order: 5h, 7d, any other window, then spend.
     var displayRank: Int {
         switch label.lowercased() {
@@ -1663,11 +1563,6 @@ public struct QuotaWindow: Codable, Hashable, Sendable {
         }
         let ttl: Int64 = label.lowercased() == "5h" ? 6 * 3600 * 1000 : 24 * 3600 * 1000
         return nowMs - updatedAtMs <= ttl
-    }
-
-    public func formattedResetCountdown(nowMs: Int64) -> String? {
-        guard let reset = resetsAtMs else { return nil }
-        return formatResetCountdown(resetsAtMs: reset, nowMs: nowMs)
     }
 }
 
@@ -1707,13 +1602,6 @@ public struct AgentQuota: Codable, Hashable, Identifiable, Sendable {
         nowMs - updatedAtMs > Self.staleThresholdMs
     }
 
-    public func staleAgeLabel(nowMs: Int64) -> String? {
-        guard isStale(nowMs: nowMs) else { return nil }
-        let mins = max(1, (nowMs - updatedAtMs) / 60_000)
-        if mins < 60 { return "\(mins)m ago" }
-        return "\(mins / 60)h ago"
-    }
-
     public func bindingWindow(nowMs: Int64) -> QuotaWindow? {
         let active = visibleWindows(nowMs: nowMs)
         return active.min { a, b in
@@ -1725,18 +1613,6 @@ public struct AgentQuota: Codable, Hashable, Identifiable, Sendable {
             if aIs5h != bIs5h { return aIs5h }
             return a.label < b.label
         }
-    }
-
-    public func accessibilityDescription(nowMs: Int64) -> String {
-        let active = visibleWindows(nowMs: nowMs)
-        let parts = active.map { w -> String in
-            let windowName = w.accessibilityWindowName
-            if let cd = w.formattedResetCountdown(nowMs: nowMs) {
-                return "\(w.remainingPct) percent remaining in \(windowName), resets in \(cd)"
-            }
-            return "\(w.remainingPct) percent remaining in \(windowName)"
-        }
-        return "\(agent.displayName) quota: \(parts.joined(separator: "; "))"
     }
 }
 
@@ -1807,20 +1683,6 @@ public struct DailyFlightLog: Codable, Hashable, Sendable {
     public var hasHistory: Bool {
         todayMissions > 0 || last7Days.contains(where: { $0.missions > 0 })
     }
-
-    public var statsSubtitle: String? {
-        var parts: [String] = []
-        if todayEdits > 0 {
-            parts.append(todayEdits == 1 ? "1 edit" : "\(todayEdits) edits")
-        }
-        if todayCommands > 0 {
-            parts.append(todayCommands == 1 ? "1 command" : "\(todayCommands) commands")
-        }
-        if todayRepos > 0 {
-            parts.append(todayRepos == 1 ? "1 repo" : "\(todayRepos) repos")
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
 }
 
 public func formatFlightDuration(_ ms: Int64) -> String {
@@ -1862,22 +1724,6 @@ public func formatUsdMicros(_ micros: Int64) -> String? {
     let remCents = cents % 100
     let pad = remCents < 10 ? "0\(remCents)" : "\(remCents)"
     return "$\(dollars).\(pad)"
-}
-
-public func formatResetCountdown(resetsAtMs: Int64, nowMs: Int64) -> String? {
-    let deltaSec = (resetsAtMs - nowMs) / 1000
-    guard deltaSec > 0 else { return nil }
-    if deltaSec < 3600 {
-        return "\(max(1, deltaSec / 60))m"
-    }
-    let hours = deltaSec / 3600
-    if hours < 24 {
-        let mins = (deltaSec % 3600) / 60
-        return mins > 0 ? "\(hours)h \(mins)m" : "\(hours)h"
-    }
-    let days = hours / 24
-    let remHours = hours % 24
-    return remHours > 0 ? "\(days)d \(remHours)h" : "\(days)d"
 }
 
 /// `QuotaWindow.label` of the Claude spend-limit window.
@@ -2016,59 +1862,6 @@ public func lastPathComponent(of path: String?) -> String? {
     return name.isEmpty ? nil : name
 }
 
-/// Sessions that share one repository (linked worktrees included).
-public struct SessionRepositoryGroup: Hashable, Identifiable, Sendable {
-    public var id: String { key }
-    public let key: String
-    public let title: String
-    public let sessions: [SessionSnapshot]
-
-    public init(key: String, title: String, sessions: [SessionSnapshot]) {
-        self.key = key
-        self.title = title
-        self.sessions = sessions
-    }
-}
-
-/// Groups sessions by `repoRoot ?: projectRoot ?: projectName`, groups in first-seen order.
-/// Within a group, sessions are ordered by branch (sessions without a branch last), then
-/// by their incoming order.
-public func groupSessionsByRepository(_ sessions: [SessionSnapshot]) -> [SessionRepositoryGroup] {
-    var order: [String] = []
-    var buckets: [String: [(Int, SessionSnapshot)]] = [:]
-    for (idx, sess) in sessions.enumerated() {
-        let key = sess.repositoryGroupKey
-        if buckets[key] == nil {
-            order.append(key)
-            buckets[key] = []
-        }
-        buckets[key]?.append((idx, sess))
-    }
-    return order.map { key in
-        let members = buckets[key] ?? []
-        let sorted = members.sorted { a, b in
-            let ab = a.1.branchLabel?.lowercased()
-            let bb = b.1.branchLabel?.lowercased()
-            switch (ab, bb) {
-            case let (x?, y?) where x != y: return x < y
-            case (.some, nil): return true
-            case (nil, .some): return false
-            default: return a.0 < b.0
-            }
-        }
-        let title = members.first?.1.repositoryGroupTitle ?? key
-        return SessionRepositoryGroup(key: key, title: title, sessions: sorted.map(\.1))
-    }
-}
-
-/// Repository section headers earn their space only when they group something: two or more
-/// repositories, and at least one of them holding two or more runs (for example two worktrees).
-/// Otherwise every header would sit over a single run, so the board stays flat (KMP parity).
-public func repositorySectionsIfNeeded(_ sessions: [SessionSnapshot]) -> [SessionRepositoryGroup]? {
-    let groups = groupSessionsByRepository(sessions)
-    return groups.count >= 2 && groups.contains(where: { $0.sessions.count >= 2 }) ? groups : nil
-}
-
 public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
     public var id: String { sessionKey }
 
@@ -2099,6 +1892,8 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
     public let statusChangedAtMs: Int64
     public let lastEventAtMs: Int64
     public let lastTurnDurationMs: Int64?
+    /// Why the last turn ended ("completed", "user_canceled", ...), as the agent reported it.
+    public let lastTerminationReason: String?
     public let pinned: Bool
     public let muted: Bool
     public let digest: SessionDigest?
@@ -2154,6 +1949,7 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
         case statusChangedAtMs = "status_changed_at_ms"
         case lastEventAtMs = "last_event_at_ms"
         case lastTurnDurationMs = "last_turn_duration_ms"
+        case lastTerminationReason = "last_termination_reason"
         case quotaObserved = "quota_observed"
         case activeMs = "active_ms"
         case fileDeltas = "file_deltas"
@@ -2199,6 +1995,7 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
         self.statusChangedAtMs = try c.decodeIfPresent(Int64.self, forKey: .statusChangedAtMs) ?? 0
         self.lastEventAtMs = try c.decodeIfPresent(Int64.self, forKey: .lastEventAtMs) ?? 0
         self.lastTurnDurationMs = try c.decodeIfPresent(Int64.self, forKey: .lastTurnDurationMs)
+        self.lastTerminationReason = try? c.decodeIfPresent(String.self, forKey: .lastTerminationReason)
         self.pinned = try c.decodeIfPresent(Bool.self, forKey: .pinned) ?? false
         self.muted = try c.decodeIfPresent(Bool.self, forKey: .muted) ?? false
         self.digest = try c.decodeIfPresent(SessionDigest.self, forKey: .digest)
@@ -2256,36 +2053,6 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
         if let root = normalizedRoot(repoRoot) { return root }
         if let root = normalizedRoot(projectRoot) { return root }
         return projectName.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    /// Repository section title: last path component of `repoRoot`, else the project name.
-    public var repositoryGroupTitle: String {
-        if let name = lastPathComponent(of: repoRoot) { return name }
-        let clean = projectName.trimmingCharacters(in: .whitespacesAndNewlines)
-        return clean.isEmpty ? agent.displayName : clean
-    }
-
-    /// Flight board row meta: "feat/login · PR #1234 · Approved"; nil when neither is known.
-    public var flightBoardMetaLine: String? {
-        var parts: [String] = []
-        if let branch = branchLabel { parts.append(branch) }
-        if let pr = pullRequest {
-            parts.append(pr.chipText)
-            if let state = pr.reviewStateLabel { parts.append(state) }
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-
-    /// Spoken form of `flightBoardMetaLine`: "Branch feat/login, pull request 1234, approved".
-    public var flightBoardMetaAccessibilityLabel: String? {
-        var parts: [String] = []
-        if let branch = branchLabel { parts.append("Branch \(branch)") }
-        if let pr = pullRequest {
-            var spoken = "\(pr.isMergeRequest ? "merge" : "pull") request \(pr.number)"
-            if let state = pr.reviewStateLabel { spoken += ", \(state.lowercased())" }
-            parts.append(parts.isEmpty ? spoken.prefix(1).uppercased() + spoken.dropFirst() : spoken)
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 
     /// The git branch to show on a row; nil when unknown.
@@ -2406,10 +2173,6 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
         return nil
     }
 
-    public var stageSubtitleModel: String? {
-        shortModelName
-    }
-
     public var repoFilesTouchedCount: Int {
         filesTouched.filter { classifyTouchedPath($0).fileClass == .repo }.count
     }
@@ -2497,10 +2260,6 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
         return nonScratch.isEmpty ? scratch : nonScratch
     }
 
-    public var harnessBadge: String {
-        run?.derivedBadge ?? agent.shortTag
-    }
-
     public var isCustomRun: Bool {
         run != nil || agent == .custom
     }
@@ -2524,7 +2283,7 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
             return true
         }
         guard let err = lastError?.lowercased() else { return false }
-        return err.contains("429") || err.contains("rate limit") || err.contains("quota")
+        return quotaErrorMarkers.contains { err.contains($0) }
     }
 
     public func proactiveHandoffSignal(
@@ -2588,21 +2347,6 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
         return parts.joined(separator: " · ")
     }
 
-    public var dialHeroValue: String? {
-        guard let r = run else { return nil }
-        if let cur = r.iterationCurrent, let tot = r.iterationTotal, tot > 0 {
-            return "\(cur) / \(tot)"
-        }
-        if let pct = r.progressPct {
-            return "\(max(0, min(100, pct)))%"
-        }
-        return nil
-    }
-
-    public var totalElapsedAnchorMs: Int64 {
-        startedAtMs > 0 ? startedAtMs : timerAnchorMs
-    }
-
     public var canDismiss: Bool {
         status == .idle || status == .ended || status == .stale || status == .error
     }
@@ -2630,19 +2374,6 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
         return plain
     }
 
-    public var outcomeHasRichStructure: Bool {
-        guard let detail = lastOutcomeDetail?.trimmingCharacters(in: .whitespacesAndNewlines), !detail.isEmpty else {
-            return false
-        }
-        if detail.contains("\n") { return true }
-        if detail.hasPrefix("# ") || detail.hasPrefix("## ") || detail.hasPrefix("### ") { return true }
-        if detail.hasPrefix("- ") || detail.hasPrefix("* ") || detail.hasPrefix("• ") || detail.hasPrefix("> ") {
-            return true
-        }
-        if detail.contains("```") { return true }
-        return outcomeClosingQuestion != nil
-    }
-
     public var primaryActivityLine: String {
         if let h = digest?.headline, !h.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return h
@@ -2662,47 +2393,6 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
         if let out = lastOutcomePreview, !out.isEmpty { return out }
         if let prompt = lastPromptPreview, !prompt.isEmpty { return prompt }
         return status.badge
-    }
-
-    public var stageStepIndex: Int {
-        if let phase = digest?.phase {
-            switch phase {
-            case .planning, .exploring: return 0
-            case .editing: return 1
-            case .buildingTesting, .delegating: return 2
-            case .idle, .ended: return 3
-            case .waitingApproval, .waitingAnswer, .error, .stale:
-                if (digest?.stats.commands ?? 0) > 0 { return 2 }
-                if (digest?.stats.edits ?? 0) > 0 || !filesTouched.isEmpty { return 1 }
-                return 0
-            }
-        }
-        switch status {
-        case .running: return activeTools.isEmpty ? 0 : 2
-        case .idle, .ended: return 3
-        default: return filesTouched.isEmpty ? 0 : 1
-        }
-    }
-
-    public var stageRingProgress: Double {
-        if isCompletedState { return 1.0 }
-        if let frac = run?.effectiveProgressFraction {
-            if status == .stale { return max(0.12, min(0.35, frac)) }
-            return max(0.06, min(1.0, frac))
-        }
-        switch status {
-        case .waitingInput: return 0.78
-        case .error: return 0.38
-        case .idle, .ended: return 1.0
-        case .stale: return 0.25
-        case .running:
-            switch stageStepIndex {
-            case 0: return 0.28
-            case 1: return 0.56
-            case 2: return 0.82
-            default: return 0.94
-            }
-        }
     }
 
     public var stagePhaseLabel: String {
@@ -2765,31 +2455,6 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
         }
     }
 
-    public var stageSubtitle: String {
-        [stageSubtitleAgent, stageSubtitleBranch, stageSubtitleModel]
-            .compactMap { $0 }
-            .joined(separator: " · ")
-    }
-
-    public var dockLabel: String {
-        displayTitle
-    }
-
-    public func smartDockLabel(in allSessions: [SessionSnapshot]) -> String {
-        let base = displayTitle
-        let dupes = allSessions.filter { $0.displayTitle.caseInsensitiveCompare(base) == .orderedSame }
-        if dupes.count <= 1 { return base }
-        if let node = run?.currentNode, !node.isEmpty { return "\(base) · \(node)" }
-        if let branch = gitBranch, !branch.isEmpty,
-           dupes.filter({ $0.gitBranch?.caseInsensitiveCompare(branch) == .orderedSame }).count == 1 {
-            return "\(base) · \(branch)"
-        }
-        if let idx = dupes.firstIndex(where: { $0.sessionKey == sessionKey }) {
-            return "\(base) #\(idx + 1)"
-        }
-        return base
-    }
-
     public var timerAnchorMs: Int64 {
         switch status {
         case .waitingInput:
@@ -2808,25 +2473,12 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
             (!filesTouched.isEmpty || (digest?.stats.edits ?? 0) > 0 || (digest?.stats.commands ?? 0) > 0)
     }
 
-    public var displayBadge: String {
-        if status == .running, let d = digest { return d.phase.badge }
-        if status == .running && !activeTools.isEmpty { return "TOOL" }
-        return status.badge
-    }
-
     public var runningSubagentsCount: Int {
         activeSubagents.filter(\.isActive).count
     }
 
     public var finishedSubagentsCount: Int {
         activeSubagents.count - runningSubagentsCount
-    }
-
-    public var subagentFlightPill: String? {
-        guard !activeSubagents.isEmpty else { return nil }
-        let total = activeSubagents.count
-        let finished = finishedSubagentsCount
-        return finished > 0 ? "\(finished)/\(total) SUB" : "\(total) SUB"
     }
 
     public var completedStepsCount: Int {
@@ -2836,18 +2488,8 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
         }.count
     }
 
-    public var activeStepsCount: Int {
-        planSteps.filter { $0.state.caseInsensitiveCompare("active") == .orderedSame }.count
-    }
-
     public var hasFailedSteps: Bool {
         planSteps.contains { $0.state.caseInsensitiveCompare("error") == .orderedSame }
-    }
-
-    public var stepProgressFraction: Double? {
-        guard !planSteps.isEmpty else { return nil }
-        let raw = (Double(completedStepsCount) + 0.5 * Double(activeStepsCount)) / Double(planSteps.count)
-        return max(0.06, min(1.0, raw))
     }
 
     public var activeStepHeadline: String? {
@@ -2863,10 +2505,6 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
             }
         }
         return first
-    }
-
-    public var hasChecklistSteps: Bool {
-        !planSteps.isEmpty && (run?.nodes.isEmpty ?? true)
     }
 
     public func compactPlanSteps(limit: Int) -> [RunNode] {
@@ -2938,81 +2576,6 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
         }
 
         return selected.sorted().map { planSteps[$0] }
-    }
-
-    public var instrumentCompactStat: String {
-        if status == .waitingInput { return "WAIT" }
-        if status == .error { return "ERR" }
-        if status == .stale { return "STALE" }
-        if isCompletedState { return "DONE" }
-        if let cur = run?.iterationCurrent, let tot = run?.iterationTotal, tot > 0 {
-            return "\(cur)/\(tot)"
-        }
-        if let pct = run?.progressPct {
-            return "\(max(0, min(100, pct)))%"
-        }
-        if status == .running && runningSubagentsCount > 0 {
-            return runningSubagentsCount == 1 ? "SUB" : "SUB · \(runningSubagentsCount)"
-        }
-        return displayBadge
-    }
-
-    public var instrumentStages: [InstrumentStage] {
-        let customNodes = run?.nodes ?? []
-        if !customNodes.isEmpty {
-            return customNodes.prefix(5).map { node in
-                let lower = node.state.lowercased()
-                let normalized: String
-                if isCompletedState {
-                    normalized = "done"
-                } else if lower == "error" {
-                    normalized = "error"
-                } else if lower == "done" {
-                    normalized = "done"
-                } else if lower == "active" {
-                    normalized = status == .error ? "error" : "active"
-                } else {
-                    normalized = "pending"
-                }
-                return InstrumentStage(label: node.label, state: normalized)
-            }
-        }
-        if let r = run, let tot = r.iterationTotal, tot > 0 {
-            let labels = ["Init", "Loop", "Check", "Done"]
-            let frac = r.effectiveProgressFraction ?? 0.0
-            let activeIdx: Int
-            if isCompletedState {
-                activeIdx = 4
-            } else if frac >= 0.85 {
-                activeIdx = 2
-            } else if frac >= 0.10 {
-                activeIdx = 1
-            } else {
-                activeIdx = 0
-            }
-            return labels.enumerated().map { idx, label in
-                let st: String
-                if isCompletedState || idx < activeIdx {
-                    st = "done"
-                } else if idx == activeIdx {
-                    st = status == .error ? "error" : "active"
-                } else {
-                    st = "pending"
-                }
-                return InstrumentStage(label: label, state: st)
-            }
-        }
-        return StageStep.allCases.enumerated().map { idx, step in
-            let st: String
-            if isCompletedState || idx < stageStepIndex {
-                st = "done"
-            } else if idx == stageStepIndex {
-                st = status == .error ? "error" : "active"
-            } else {
-                st = "pending"
-            }
-            return InstrumentStage(label: step.label, state: st)
-        }
     }
 
     public var instrumentFacts: [InstrumentFact] {
@@ -3117,112 +2680,9 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
         }
         return Array(out.prefix(3))
     }
-
-    public var instrumentTrail: [InstrumentTrailItem] {
-        var out: [InstrumentTrailItem] = []
-        func addUnique(_ tag: String, _ title: String?, detail: String? = nil, isAlert: Bool = false) {
-            guard let cleanTitle = title?.trimmingCharacters(in: .whitespacesAndNewlines), !cleanTitle.isEmpty else {
-                return
-            }
-            let cleanDetail: String? = {
-                guard let d = detail?.trimmingCharacters(in: .whitespacesAndNewlines),
-                      !d.isEmpty,
-                      d.caseInsensitiveCompare(cleanTitle) != .orderedSame
-                else { return nil }
-                return d
-            }()
-            if !out.contains(where: { $0.title.caseInsensitiveCompare(cleanTitle) == .orderedSame }) {
-                out.append(InstrumentTrailItem(tag: tag, title: cleanTitle, detail: cleanDetail, isAlert: isAlert))
-            }
-        }
-
-        let explicitGoal = digest?.goal?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-        let initialGoalTrimmed = initialGoal?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-
-        if isCompletedState {
-            let hasOutcomeDetail = !(lastOutcomeDetail?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
-            if !hasOutcomeDetail, let outPrev = lastOutcomePreview?.trimmingCharacters(in: .whitespacesAndNewlines), !outPrev.isEmpty {
-                addUnique("OUT", outPrev)
-            }
-            if let goal = explicitGoal {
-                addUnique("GOAL", goal, detail: digest?.detail)
-            } else if let initGoal = initialGoalTrimmed {
-                addUnique("GOAL", initGoal)
-            } else if let prompt = lastPromptPreview?.trimmingCharacters(in: .whitespacesAndNewlines), !prompt.isEmpty {
-                addUnique("TASK", prompt)
-            }
-            let showcase = prioritizedShowcaseFiles
-            if !showcase.isEmpty {
-                let topFiles = showcase.prefix(2).map { classifyTouchedPath($0).fileName }.joined(separator: ", ")
-                let extra = showcase.count > 2 ? "+\(showcase.count - 2) more" : nil
-                addUnique("FILE", topFiles, detail: extra)
-            }
-            if out.isEmpty {
-                if let pulse = run?.pulse?.trimmingCharacters(in: .whitespacesAndNewlines), !pulse.isEmpty {
-                    addUnique("PULSE", pulse, detail: run?.currentNode)
-                } else {
-                    addUnique("DONE", missionReceiptLine ?? "Turn finished")
-                }
-            }
-            return Array(out.prefix(3))
-        }
-
-        switch status {
-        case .waitingInput:
-            let msg = waiting?.messagePreview?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-                ?? waiting?.toolName.map { "Approve \($0)" }
-                ?? "Waiting for input on Mac"
-            addUnique("WAIT", msg, detail: waiting?.targetSummary, isAlert: true)
-        case .error:
-            let err = lastError?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-                ?? digest?.headline.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-                ?? "Blocked by error"
-            addUnique("ERR", err, detail: lastToolSummary, isAlert: true)
-        default:
-            if let t = activeTools.last {
-                addUnique("NOW", t.name, detail: t.targetSummary)
-            } else if let pulse = run?.pulse?.trimmingCharacters(in: .whitespacesAndNewlines), !pulse.isEmpty {
-                addUnique("PULSE", pulse, detail: run?.currentNode)
-            }
-        }
-
-        if let tool = lastToolSummary?.trimmingCharacters(in: .whitespacesAndNewlines), !tool.isEmpty {
-            let dur: String? = lastToolDurationMs.flatMap { ms in
-                guard ms > 0 else { return nil }
-                return ms >= 1000 ? "\(ms / 1000)s" : "\(ms)ms"
-            }
-            addUnique("LAST", tool, detail: dur)
-        }
-
-        let hasOutcomeDetail = !(lastOutcomeDetail?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
-        if let goal = explicitGoal {
-            addUnique("GOAL", goal, detail: digest?.detail)
-        } else if let initGoal = initialGoalTrimmed {
-            addUnique("GOAL", initGoal)
-        } else if !hasOutcomeDetail, let outPrev = lastOutcomePreview?.trimmingCharacters(in: .whitespacesAndNewlines), !outPrev.isEmpty {
-            addUnique("OUT", outPrev)
-        } else if let prompt = lastPromptPreview?.trimmingCharacters(in: .whitespacesAndNewlines), !prompt.isEmpty {
-            addUnique("TASK", prompt)
-        }
-
-        let showcase = prioritizedShowcaseFiles
-        if !showcase.isEmpty {
-            let topFiles = showcase.prefix(2).map { classifyTouchedPath($0).fileName }.joined(separator: ", ")
-            let extra = showcase.count > 2 ? "+\(showcase.count - 2) more" : nil
-            addUnique("FILE", topFiles, detail: extra)
-        }
-
-        if out.isEmpty {
-            addUnique("LIVE", "Connected to \(stageSubtitleAgent)", detail: "Listening for activity")
-        }
-        return Array(out.prefix(3))
-    }
 }
 
 private extension String {
-    var nilIfEmpty: String? {
-        isEmpty ? nil : self
-    }
 }
 
 public struct CanonicalEvent: Codable, Hashable, Identifiable, Sendable {
@@ -3429,13 +2889,6 @@ public struct MissionControlState: Equatable, Sendable {
 
     public init() {}
 
-    public func visibleQuotas(nowMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000)) -> [AgentQuota] {
-        quotas.compactMap { q in
-            let active = q.visibleWindows(nowMs: nowMs)
-            return active.isEmpty ? nil : AgentQuota(agent: q.agent, windows: active, updatedAtMs: q.updatedAtMs)
-        }
-    }
-
     public var orderedSessions: [SessionSnapshot] {
         let byOrder = order.compactMap { sessions[$0] }
         let seen = Set(order)
@@ -3448,180 +2901,9 @@ public struct MissionControlState: Equatable, Sendable {
             }
         return byOrder + remainder
     }
-
-    public var stageSessions: [SessionSnapshot] {
-        let live = orderedSessions.filter {
-            $0.status == .waitingInput ||
-                $0.status == .running ||
-                $0.status == .idle ||
-                ($0.status == .ended && $0.run != nil) ||
-                $0.pinned
-        }
-        let pool = live.isEmpty ? orderedSessions : live
-        return pool.sorted { a, b in
-            let aWait = a.status == .waitingInput && !a.muted
-            let bWait = b.status == .waitingInput && !b.muted
-            if aWait != bWait { return aWait }
-            if a.pinned != b.pinned { return a.pinned }
-            let aRun = a.status == .running
-            let bRun = b.status == .running
-            if aRun != bRun { return aRun }
-            if a.status.priority != b.status.priority { return a.status.priority < b.status.priority }
-            return a.lastEventAtMs > b.lastEventAtMs
-        }
-    }
-
-    public var alertSessions: [SessionSnapshot] {
-        orderedSessions
-            .filter { $0.status == .waitingInput || $0.status == .error }
-            .sorted { a, b in
-                let aRank = a.status == .waitingInput ? 0 : 1
-                let bRank = b.status == .waitingInput ? 0 : 1
-                if aRank != bRank { return aRank < bRank }
-                return a.lastEventAtMs > b.lastEventAtMs
-            }
-    }
-
-    public var dismissibleErrorSessions: [SessionSnapshot] {
-        alertSessions.filter(\.canDismiss)
-    }
-
-    public var hasUnmutedWaitingAlert: Bool {
-        alertSessions.contains { $0.status == .waitingInput && !$0.muted }
-    }
-
-    public func inboxItems(
-        seenOutcomes: [String: Int64] = [:],
-        nowMs: Int64 = 0
-    ) -> [InboxItem] {
-        var items: [InboxItem] = []
-        var claimed = Set<String>()
-
-        for session in orderedSessions where session.status == .waitingInput {
-            items.append(
-                InboxItem(
-                    session: session,
-                    tier: .waitingDecision,
-                    inlineLowRiskEligible: isLowRiskInlineEligible(session)
-                )
-            )
-            claimed.insert(session.sessionKey)
-        }
-
-        for session in orderedSessions where !claimed.contains(session.sessionKey) {
-            let isErrorOrHandoff = session.status == .error ||
-                (nowMs > 0 && session.proactiveHandoffSignal(quotas: quotas, nowMs: nowMs) != nil) ||
-                (nowMs == 0 && session.isQuotaLimitError)
-            if isErrorOrHandoff {
-                items.append(
-                    InboxItem(
-                        session: session,
-                        tier: .errorOrHandoff,
-                        inlineLowRiskEligible: false
-                    )
-                )
-                claimed.insert(session.sessionKey)
-            }
-        }
-
-        for session in orderedSessions where !claimed.contains(session.sessionKey) {
-            if hasUnseenOutcome(session, seenOutcomes: seenOutcomes) {
-                items.append(
-                    InboxItem(
-                        session: session,
-                        tier: .unseenOutcome,
-                        inlineLowRiskEligible: false
-                    )
-                )
-                claimed.insert(session.sessionKey)
-            }
-        }
-
-        return items.sorted { a, b in
-            if a.tier.sortRank != b.tier.sortRank { return a.tier.sortRank < b.tier.sortRank }
-            if a.session.pinned != b.session.pinned { return a.session.pinned }
-            let aTs = (a.session.waiting?.sinceMs ?? 0) > 0 ? (a.session.waiting?.sinceMs ?? 0) : a.session.lastEventAtMs
-            let bTs = (b.session.waiting?.sinceMs ?? 0) > 0 ? (b.session.waiting?.sinceMs ?? 0) : b.session.lastEventAtMs
-            if aTs != bTs { return aTs < bTs }
-            return a.session.sessionKey < b.session.sessionKey
-        }
-    }
-
-    public var runningSessions: [SessionSnapshot] {
-        orderedSessions
-            .filter { $0.status == .running }
-            .sorted { a, b in
-                if a.pinned != b.pinned { return a.pinned }
-                if a.lastEventAtMs != b.lastEventAtMs { return a.lastEventAtMs > b.lastEventAtMs }
-                return a.sessionKey < b.sessionKey
-            }
-    }
-
-    public func recentCompletedSessions(seenOutcomes: [String: Int64] = [:]) -> [SessionSnapshot] {
-        orderedSessions
-            .filter {
-                ($0.isCompletedState || $0.status == .idle || $0.status == .ended) &&
-                    !hasUnseenOutcome($0, seenOutcomes: seenOutcomes)
-            }
-            .sorted { a, b in
-                if a.lastEventAtMs != b.lastEventAtMs { return a.lastEventAtMs > b.lastEventAtMs }
-                return a.sessionKey < b.sessionKey
-            }
-    }
-
-    public var pendingDecisionSessions: [SessionSnapshot] {
-        orderedSessions
-            .filter { $0.status == .waitingInput }
-            .sorted { a, b in
-                if a.pinned != b.pinned { return a.pinned }
-                let aTs = (a.waiting?.sinceMs ?? 0) > 0 ? (a.waiting?.sinceMs ?? 0) : a.lastEventAtMs
-                let bTs = (b.waiting?.sinceMs ?? 0) > 0 ? (b.waiting?.sinceMs ?? 0) : b.lastEventAtMs
-                if aTs != bTs { return aTs < bTs }
-                return a.sessionKey < b.sessionKey
-            }
-    }
-}
-
-public enum InboxTier: String, Hashable, Sendable {
-    case waitingDecision
-    case errorOrHandoff
-    case unseenOutcome
-
-    public var sortRank: Int {
-        switch self {
-        case .waitingDecision: return 0
-        case .errorOrHandoff: return 1
-        case .unseenOutcome: return 2
-        }
-    }
-}
-
-public struct InboxItem: Equatable, Hashable, Identifiable, Sendable {
-    public var id: String { session.sessionKey }
-    public let session: SessionSnapshot
-    public let tier: InboxTier
-    public let inlineLowRiskEligible: Bool
-
-    public init(session: SessionSnapshot, tier: InboxTier, inlineLowRiskEligible: Bool = false) {
-        self.session = session
-        self.tier = tier
-        self.inlineLowRiskEligible = inlineLowRiskEligible
-    }
 }
 
 public let maxSeenOutcomes: Int = 200
-
-public func isLowRiskInlineEligible(_ session: SessionSnapshot) -> Bool {
-    guard session.status == .waitingInput, !session.muted else { return false }
-    guard let gate = session.waiting?.gate else { return false }
-    guard gate.remoteAllowed, gate.riskLevel == .low else { return false }
-    guard gate.questions.isEmpty, gate.kind != .planApproval else { return false }
-    if let diff = gate.diffPreview?.trimmingCharacters(in: .whitespacesAndNewlines), !diff.isEmpty {
-        return false
-    }
-    let preview = gate.commandPreview.trimmingCharacters(in: .whitespacesAndNewlines)
-    return !preview.isEmpty && !preview.contains("\n") && !preview.contains("\r") && preview.count <= 160
-}
 
 public func hasUnseenOutcome(_ session: SessionSnapshot, seenOutcomes: [String: Int64]) -> Bool {
     guard session.status != .waitingInput && session.status != .error else { return false }
@@ -4170,37 +3452,6 @@ public func formatShortModelName(_ raw: String?) -> String? {
     let cleaned = tokens.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
     guard !cleaned.isEmpty else { return nil }
     return String(cleaned.prefix(18)).trimmingCharacters(in: CharacterSet(charactersIn: "- "))
-}
-
-public func formatAgentDisplayName(
-    rawAgent: String,
-    surface: AgentSurface? = nil,
-    harnessName: String? = nil
-) -> String {
-    if let h = harnessName?.trimmingCharacters(in: .whitespacesAndNewlines), !h.isEmpty {
-        return h
-    }
-    let norm = rawAgent.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-    if let kind = AgentKind(rawValue: norm) {
-        if kind == .grok && surface != .cli {
-            return "Cursor"
-        }
-        return kind.displayName
-    }
-    switch norm {
-    case "cursor": return "Cursor"
-    case "grok_build", "grok build": return "Grok Build"
-    case "gemini_cli", "gemini cli": return "Gemini CLI"
-    case "opencode", "open_code": return "OpenCode"
-    case "antigravity": return "Antigravity"
-    case "claude": return "Claude"
-    case "codex": return "Codex"
-    case "windsurf": return "Windsurf"
-    case "cline": return "Cline"
-    default:
-        let trimmed = rawAgent.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? "Agent" : trimmed
-    }
 }
 
 public func shortenFilePath(_ raw: String) -> String {

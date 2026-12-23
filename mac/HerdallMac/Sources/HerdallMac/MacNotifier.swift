@@ -4,60 +4,51 @@ import HerdallMacCore
 import UniformTypeIdentifiers
 import UserNotifications
 
+/// Posts what `AlertTracker` and `LimitAlertTracker` decide. Notifications never allow or deny
+/// anything: the only actions are Mute and handing the request back to the terminal.
 @MainActor
 final class MacNotifier: NSObject, UNUserNotificationCenterDelegate {
-    static let categoryAttention = "HERDALL_ATTENTION"
-    static let actionMute = "HERDALL_MUTE"
-    static let actionDefer = "HERDALL_DEFER"
+    private static let categoryRequest = "HERDALL_REQUEST"
+    private static let categorySession = "HERDALL_SESSION"
+    private nonisolated static let actionMute = "HERDALL_MUTE"
+    private nonisolated static let actionTerminal = "HERDALL_DEFER"
+    private static let soundsKey = "herdall.instrumentSounds"
+    private nonisolated static let limitThread = "limits"
 
-    private var seeded = false
-    private var notifiedKeys: Set<String> = []
-    private var transitionsSeeded = false
-    private var previousStatuses: [String: SessionStatus] = [:]
+    private let defaults: UserDefaults
+    private var previousStatuses: [String: SessionStatus]?
     private var lastCueAt: Date = .distantPast
-    private var badgePngCache: [AgentBrandGlyph: Data] = [:]
+    private var badgeCache: [AgentBrandGlyph: Data] = [:]
 
-    var onMuteFromNotification: ((String) -> Void)?
-    var onDeferGateFromNotification: ((String) -> Void)?
+    var onMute: ((String) -> Void)?
+    /// Session and the request the notification was about.
+    var onAnswerInTerminal: ((String, String?) -> Void)?
+    var onOpenSession: ((String) -> Void)?
+    var onOpenLimits: (() -> Void)?
 
-    var enabled: Bool {
-        get { UserDefaults.standard.object(forKey: "herdall.notifications.enabled") as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: "herdall.notifications.enabled") }
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
     }
 
-    var instrumentSoundsEnabled: Bool {
-        get { UserDefaults.standard.bool(forKey: "herdall.instrumentSounds") }
-        set { UserDefaults.standard.set(newValue, forKey: "herdall.instrumentSounds") }
+    var soundsEnabled: Bool {
+        get { defaults.bool(forKey: Self.soundsKey) }
+        set { defaults.set(newValue, forKey: Self.soundsKey) }
     }
 
-    private var canUseUserNotifications: Bool {
+    private var canNotify: Bool {
         Bundle.main.bundleURL.pathExtension == "app" && Bundle.main.bundleIdentifier != nil
     }
 
     func requestAuthorizationIfNeeded() {
-        guard canUseUserNotifications else { return }
+        guard canNotify else { return }
         let center = UNUserNotificationCenter.current()
         center.delegate = self
-        // Safe lock-screen triage ONLY: Defer to Terminal + Mute. NEVER 1-tap Allow!
-        // This notification is shown on the Mac host itself, so the defer title says what
-        // the action does (hand the prompt back to the terminal) rather than naming the host.
-        let deferAction = UNNotificationAction(
-            identifier: Self.actionDefer,
-            title: "Defer to Terminal",
-            options: []
-        )
-        let muteAction = UNNotificationAction(
-            identifier: Self.actionMute,
-            title: "Mute Session",
-            options: []
-        )
-        let category = UNNotificationCategory(
-            identifier: Self.categoryAttention,
-            actions: [deferAction, muteAction],
-            intentIdentifiers: [],
-            options: []
-        )
-        center.setNotificationCategories([category])
+        let terminal = UNNotificationAction(identifier: Self.actionTerminal, title: "Answer in the terminal")
+        let mute = UNNotificationAction(identifier: Self.actionMute, title: "Mute this session")
+        center.setNotificationCategories([
+            UNNotificationCategory(identifier: Self.categoryRequest, actions: [terminal, mute], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Self.categorySession, actions: [mute], intentIdentifiers: []),
+        ])
         center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
     }
 
@@ -66,216 +57,125 @@ final class MacNotifier: NSObject, UNUserNotificationCenterDelegate {
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        let sessionKey = response.notification.request.content.userInfo["session_key"] as? String
-        let actionId = response.actionIdentifier
+        let content = response.notification.request.content
+        let sessionKey = content.userInfo["session_key"] as? String
+        let gateId = content.userInfo["gate_id"] as? String
+        let isLimit = content.threadIdentifier == Self.limitThread
+        let action = response.actionIdentifier
         Task { @MainActor [weak self] in
-            if let sessionKey, !sessionKey.isEmpty {
-                if actionId == Self.actionMute {
-                    self?.onMuteFromNotification?(sessionKey)
-                } else if actionId == Self.actionDefer {
-                    self?.onDeferGateFromNotification?(sessionKey)
+            if isLimit, action == UNNotificationDefaultActionIdentifier {
+                self?.onOpenLimits?()
+            } else if let sessionKey, !sessionKey.isEmpty {
+                switch action {
+                case Self.actionMute: self?.onMute?(sessionKey)
+                case Self.actionTerminal: self?.onAnswerInTerminal?(sessionKey, gateId)
+                case UNNotificationDefaultActionIdentifier: self?.onOpenSession?(sessionKey)
+                default: break
                 }
             }
             completionHandler()
         }
     }
 
-    func syncAttentionAlerts(_ items: [AttentionItem], sessions: [String: SessionSnapshot] = [:]) {
-        guard canUseUserNotifications else { return }
-        let activeUnmuted = items.filter { !$0.muted }
-        let activeKeys = Set(activeUnmuted.map { "\($0.sessionKey)|\($0.status.rawValue)|\($0.sinceMs)" })
+    /// While a Herdall window is in front the system would swallow the banner.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .list, .sound])
+    }
 
-        if !seeded {
-            seeded = true
-            notifiedKeys = activeKeys
+    func post(_ alert: SessionAlert, session: SessionSnapshot?) {
+        guard canNotify else { return }
+        let content = UNMutableNotificationContent()
+        content.title = alert.title
+        content.subtitle = alert.subtitle
+        content.body = alert.body
+        content.sound = .default
+        content.threadIdentifier = alert.sessionKey
+        content.categoryIdentifier = session?.waiting?.gate == nil ? Self.categorySession : Self.categoryRequest
+        content.userInfo = ["session_key": alert.sessionKey]
+        if let gateId = session?.waiting?.gate?.gateId { content.userInfo["gate_id"] = gateId }
+        let badge = session.flatMap(badgeAttachment)
+        if let badge { content.attachments = [badge] }
+        add(UNNotificationRequest(identifier: alert.identifier, content: content, trigger: nil), badge: badge)
+    }
+
+    func post(_ alert: LimitAlert) {
+        guard canNotify else { return }
+        let content = UNMutableNotificationContent()
+        content.title = alert.title
+        content.body = alert.body
+        content.sound = .default
+        content.threadIdentifier = Self.limitThread
+        add(UNNotificationRequest(identifier: alert.identifier, content: content, trigger: nil), badge: nil)
+    }
+
+    private func add(_ request: UNNotificationRequest, badge: UNNotificationAttachment?) {
+        let file = badge?.url
+        UNUserNotificationCenter.current().add(request) { error in
+            if error != nil, let file { try? FileManager.default.removeItem(at: file) }
+        }
+    }
+
+    // MARK: - Trackpad tap and sounds
+
+    private enum Cue { case waiting, done, failed }
+
+    /// A light tap on the trackpad, and a quiet sound if switched on, when a running session stops.
+    func playCues(for sessions: [String: SessionSnapshot]) {
+        let before = previousStatuses
+        previousStatuses = sessions.mapValues(\.status)
+        guard let before else { return }
+        let stopped = sessions.values.filter { !$0.muted && before[$0.sessionKey] == .running }
+        let cue: Cue
+        if stopped.contains(where: { $0.status == .waitingInput }) {
+            cue = .waiting
+        } else if stopped.contains(where: { $0.status == .error }) {
+            cue = .failed
+        } else if stopped.contains(where: \.isCompletedState) {
+            cue = .done
+        } else {
             return
         }
+        guard Date().timeIntervalSince(lastCueAt) >= 2 else { return }
+        lastCueAt = Date()
 
-        guard enabled else {
-            notifiedKeys = activeKeys
-            return
+        let (pattern, soundName): (NSHapticFeedbackManager.FeedbackPattern, String)
+        switch cue {
+        case .waiting: (pattern, soundName) = (.levelChange, "Tink")
+        case .done: (pattern, soundName) = (.generic, "Glass")
+        case .failed: (pattern, soundName) = (.alignment, "Basso")
         }
-
-        for item in activeUnmuted {
-            let key = "\(item.sessionKey)|\(item.status.rawValue)|\(item.sinceMs)"
-            if !notifiedKeys.contains(key) {
-                postNotification(for: item, session: sessions[item.sessionKey], identifier: key)
-            }
-        }
-        notifiedKeys = activeKeys
-    }
-
-    /// Subtle foreground trackpad haptic + optional opt-in audio cue on live Running transitions.
-    func syncSessionTransitions(_ sessions: [String: SessionSnapshot]) {
-        let nextStatuses = sessions.mapValues(\.status)
-        if !transitionsSeeded {
-            transitionsSeeded = true
-            previousStatuses = nextStatuses
-            return
-        }
-
-        var cueKind: InstrumentCueKind?
-        for (key, sess) in sessions where !sess.muted {
-            guard previousStatuses[key] == .running else { continue }
-            if sess.status == .waitingInput {
-                cueKind = .waiting
-                break
-            } else if sess.status == .error {
-                cueKind = .error
-            } else if sess.isCompletedState && cueKind == nil {
-                cueKind = .done
-                if sess.watched && canUseUserNotifications && enabled {
-                    postWatchedCompletionNotification(for: sess)
-                }
-            }
-        }
-        previousStatuses = nextStatuses
-
-        guard let cueKind else { return }
-        let now = Date()
-        guard now.timeIntervalSince(lastCueAt) >= 2.0 else { return }
-        lastCueAt = now
-
-        let feedback: NSHapticFeedbackManager.FeedbackPattern = {
-            switch cueKind {
-            case .waiting: return .levelChange
-            case .done: return .generic
-            case .error: return .alignment
-            }
-        }()
-        NSHapticFeedbackManager.defaultPerformer.perform(feedback, performanceTime: .now)
-
-        if instrumentSoundsEnabled {
-            let soundName: NSSound.Name = {
-                switch cueKind {
-                case .waiting: return NSSound.Name("Tink")
-                case .done: return NSSound.Name("Glass")
-                case .error: return NSSound.Name("Basso")
-                }
-            }()
-            if let sound = NSSound(named: soundName) {
-                sound.volume = 0.25
-                sound.play()
-            }
+        NSHapticFeedbackManager.defaultPerformer.perform(pattern, performanceTime: .now)
+        if soundsEnabled, let sound = NSSound(named: soundName) {
+            sound.volume = 0.25
+            sound.play()
         }
     }
 
-    private enum InstrumentCueKind {
-        case waiting
-        case done
-        case error
-    }
+    // MARK: - Agent picture
 
-    private func cachedBadgePng(for glyph: AgentBrandGlyph) -> Data? {
-        if let cached = badgePngCache[glyph] {
-            return cached
-        }
-        guard let rendered = glyph.renderBadgePng(size: 128, roundedCorners: true) else {
-            return nil
-        }
-        badgePngCache[glyph] = rendered
-        return rendered
-    }
-
-    private func makeBadgeAttachment(
-        agentRaw: String,
-        surfaceRaw: String?,
-        harnessName: String?
-    ) -> (UNNotificationAttachment, URL)? {
+    private func badgeAttachment(for session: SessionSnapshot) -> UNNotificationAttachment? {
         guard let glyph = AgentBrandGlyph.resolve(
-            agentRaw: agentRaw,
-            surfaceRaw: surfaceRaw,
-            harnessName: harnessName
-        ),
-              let pngData = cachedBadgePng(for: glyph)
-        else {
-            return nil
-        }
-        let fileURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("herdall-badge-\(UUID().uuidString).png")
+            agentRaw: session.agent.rawValue,
+            surfaceRaw: session.surface.rawValue,
+            harnessName: session.stageSubtitleAgent
+        ), let png = badgeCache[glyph] ?? glyph.renderBadgePng(size: 128, roundedCorners: true)
+        else { return nil }
+        badgeCache[glyph] = png
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("herdall-badge-\(UUID().uuidString).png")
         do {
-            try pngData.write(to: fileURL, options: .atomic)
-            let attachment = try UNNotificationAttachment(
-                identifier: "agent-badge-\(glyph.rawValue)",
-                url: fileURL,
+            try png.write(to: file, options: .atomic)
+            return try UNNotificationAttachment(
+                identifier: "agent-\(glyph.rawValue)",
+                url: file,
                 options: [UNNotificationAttachmentOptionsTypeHintKey: UTType.png.identifier]
             )
-            return (attachment, fileURL)
         } catch {
-            try? FileManager.default.removeItem(at: fileURL)
+            try? FileManager.default.removeItem(at: file)
             return nil
-        }
-    }
-
-    private func postNotification(for item: AttentionItem, session: SessionSnapshot?, identifier: String) {
-        let content = UNMutableNotificationContent()
-        let verb: String = {
-            if item.status == .error {
-                return "Error"
-            }
-            switch session?.waiting?.reason {
-            case .question: return "Question"
-            case .permission: return "Approve"
-            case .unknown, .none: return "Input needed"
-            }
-        }()
-        content.title = "\(item.projectName) · \(verb)"
-        let resolvedAgent = session?.stageSubtitleAgent
-            ?? formatAgentDisplayName(rawAgent: item.agent)
-        content.subtitle = resolvedAgent
-        if let detail = item.detail?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !detail.isEmpty,
-           detail != item.headline {
-            content.body = "\(item.headline) — \(detail)"
-        } else {
-            content.body = item.headline
-        }
-        content.sound = .default
-        content.categoryIdentifier = Self.categoryAttention
-        content.userInfo = ["session_key": item.sessionKey]
-        let badgeAttachment = makeBadgeAttachment(
-            agentRaw: session?.agent.rawValue ?? item.agent,
-            surfaceRaw: session?.surface.rawValue,
-            harnessName: resolvedAgent
-        )
-        if let (attachment, _) = badgeAttachment {
-            content.attachments = [attachment]
-        }
-        let attachmentURL = badgeAttachment?.1
-
-        let req = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
-        UNUserNotificationCenter.current().add(req) { error in
-            if error != nil, let url = attachmentURL {
-                try? FileManager.default.removeItem(at: url)
-            }
-        }
-    }
-
-    private func postWatchedCompletionNotification(for sess: SessionSnapshot) {
-        let content = UNMutableNotificationContent()
-        content.title = "\(sess.displayTitle) finished turn"
-        content.subtitle = sess.stageSubtitleAgent
-        content.body = sess.lastOutcomePreview ?? "Watched turn completed."
-        content.sound = .default
-        content.userInfo = ["session_key": sess.sessionKey]
-        let badgeAttachment = makeBadgeAttachment(
-            agentRaw: sess.agent.rawValue,
-            surfaceRaw: sess.surface.rawValue,
-            harnessName: sess.stageSubtitleAgent
-        )
-        if let (attachment, _) = badgeAttachment {
-            content.attachments = [attachment]
-        }
-        let attachmentURL = badgeAttachment?.1
-        let req = UNNotificationRequest(
-            identifier: "watched-\(sess.sessionKey)-\(sess.lastEventAtMs)",
-            content: content,
-            trigger: nil
-        )
-        UNUserNotificationCenter.current().add(req) { error in
-            if error != nil, let url = attachmentURL {
-                try? FileManager.default.removeItem(at: url)
-            }
         }
     }
 }

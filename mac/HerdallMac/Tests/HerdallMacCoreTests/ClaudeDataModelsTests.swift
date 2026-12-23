@@ -171,55 +171,18 @@ final class ClaudeDataModelsTests: XCTestCase {
         XCTAssertNil(odd.period)
         XCTAssertEqual(odd.displayLabel, "Spend limit")
 
-        let a11y = quota.accessibilityDescription(nowMs: 2000)
-        XCTAssertTrue(a11y.hasPrefix("Claude quota: 60 percent remaining in 5 hour window; 80 percent remaining in 7 day window; 30 percent remaining in monthly spend"), a11y)
-    }
-
-    func testRepositoryGroupingKeepsWorktreesTogetherAndSplitsSameNamedRepos() throws {
-        let main = try session(#","repo_root":"/Users/dev/src/app","project_root":"/Users/dev/src/app","git_branch":"main""#, key: "a", project: "app")
-        let wt = try session(#","repo_root":"/Users/dev/src/app","project_root":"/Users/dev/src/app-wt/feature","git_branch":"feature/login""#, key: "b", project: "feature")
-        let other = try session(#","repo_root":"/Users/dev/forks/app/","project_root":"/Users/dev/forks/app","git_branch":"main""#, key: "c", project: "app")
-        let legacy = try session(#","project_root":"/tmp/scratch""#, key: "d", project: "scratch")
-        let bare = try session(key: "e", project: "notes")
-
-        let groups = groupSessionsByRepository([main, other, wt, legacy, bare])
-        XCTAssertEqual(groups.map(\.key), ["/Users/dev/src/app", "/Users/dev/forks/app", "/tmp/scratch", "notes"])
-        XCTAssertEqual(groups.map(\.title), ["app", "app", "scratch", "notes"])
-        // Ordered by branch within a group: feature/login before main.
-        XCTAssertEqual(groups[0].sessions.map(\.sessionKey), ["b", "a"])
-        XCTAssertEqual(groups[0].sessions.map(\.branchLabel), ["feature/login", "main"])
-
-        // Two repositories with one run each: headers would group nothing, so the board stays flat.
-        XCTAssertNil(repositorySectionsIfNeeded([main, other]))
-        XCTAssertNil(repositorySectionsIfNeeded([main, wt]))
-        XCTAssertEqual(repositorySectionsIfNeeded([main, other, wt])?.map(\.key), ["/Users/dev/src/app", "/Users/dev/forks/app"])
-        XCTAssertNil(repositorySectionsIfNeeded([]))
     }
 
     func testRepositoryGroupKeyStripsTrailingSeparatorsLikeKmp() throws {
-        // A pre-upgrade snapshot (project_root only) joins the repo_root session with a trailing slash.
+        // A pre-upgrade snapshot (project_root only) shares the key of a repo_root with a trailing slash.
         let withRoot = try session(#","repo_root":"/Users/dev/forks/app/","project_root":"/Users/dev/forks/app""#, key: "a", project: "app")
         let legacy = try session(#","project_root":"/Users/dev/forks/app""#, key: "b", project: "app")
-        let groups = groupSessionsByRepository([withRoot, legacy])
-        XCTAssertEqual(groups.map(\.key), ["/Users/dev/forks/app"])
-        XCTAssertEqual(groups.first?.sessions.map(\.sessionKey), ["a", "b"])
-        XCTAssertNil(repositorySectionsIfNeeded([withRoot, legacy]))
+        XCTAssertEqual(withRoot.repositoryGroupKey, "/Users/dev/forks/app")
+        XCTAssertEqual(legacy.repositoryGroupKey, withRoot.repositoryGroupKey)
 
         XCTAssertEqual(try session(#","project_root":" C:\\dev\\app\\ ""#).repositoryGroupKey, "C:\\dev\\app")
         // A root that is only separators falls through to the next source.
         XCTAssertEqual(try session(#","repo_root":"/","project_root":"/srv/app//""#).repositoryGroupKey, "/srv/app")
         XCTAssertEqual(try session(#","project_root":"//""#, project: "notes").repositoryGroupKey, "notes")
-    }
-
-    func testFlightBoardMetaLine() throws {
-        let s = try session(#","git_branch":"feat/login","pull_request":{"number":1234,"review_state":"approved"}"#)
-        XCTAssertEqual(s.flightBoardMetaLine, "feat/login · PR #1234 · Approved")
-        XCTAssertEqual(s.flightBoardMetaAccessibilityLabel, "Branch feat/login, pull request 1234, approved")
-
-        let prOnly = try session(#","pull_request":{"number":9,"kind":"mr"}"#)
-        XCTAssertEqual(prOnly.flightBoardMetaLine, "MR !9")
-        XCTAssertEqual(prOnly.flightBoardMetaAccessibilityLabel, "Merge request 9")
-
-        XCTAssertNil(try session().flightBoardMetaLine)
     }
 }

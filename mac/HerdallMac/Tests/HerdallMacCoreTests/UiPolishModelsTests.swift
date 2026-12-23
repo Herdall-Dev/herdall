@@ -143,8 +143,6 @@ final class UiPolishModelsTests: XCTestCase {
         XCTAssertEqual(cursor.harnessDisplayName, "Cursor")
         XCTAssertEqual(cursor.stageSubtitleAgent, "Cursor")
         XCTAssertEqual(cursor.stageSubtitleBranch, "main")
-        XCTAssertEqual(cursor.stageSubtitleModel, "Opus 4.6")
-        XCTAssertEqual(cursor.stageSubtitle, "Cursor · main · Opus 4.6")
         XCTAssertEqual(
             AgentBrandGlyph.resolve(
                 agentRaw: cursor.agent.rawValue,
@@ -155,9 +153,6 @@ final class UiPolishModelsTests: XCTestCase {
         )
         XCTAssertEqual(cursor.waiting?.escalatedFromSubagentId, "sub-9")
         XCTAssertEqual(AgentKind.grok.displayName, "Grok Build")
-        XCTAssertEqual(formatAgentDisplayName(rawAgent: "opencode"), "OpenCode")
-        XCTAssertEqual(formatAgentDisplayName(rawAgent: "grok", surface: .ide), "Cursor")
-        XCTAssertEqual(formatAgentDisplayName(rawAgent: "grok", surface: .cli), "Grok Build")
 
         let done = store.missionState.sessions["claude:done"]!
         XCTAssertEqual(done.repoFilesTouchedCount, 1)
@@ -165,13 +160,6 @@ final class UiPolishModelsTests: XCTestCase {
         XCTAssertEqual(done.instrumentFacts.map(\.label), ["Files", "Tools", "Time"])
         XCTAssertEqual(done.instrumentFacts.map(\.value), ["1 edited", "2 calls", "14m"])
 
-        let trailTags = done.instrumentTrail.map(\.tag)
-        XCTAssertFalse(trailTags.contains("OUT"))
-        XCTAssertFalse(trailTags.contains("LAST"))
-        XCTAssertEqual(trailTags, ["GOAL", "FILE"])
-        XCTAssertEqual(done.instrumentTrail[1].title, "engine.rs, spec.md")
-
-        // DONE with lastOutcomeDetail + empty goal/files + non-empty lastToolSummary must fall back to DONE, never LAST
         let bareStore = A2uiStore()
         XCTAssertTrue(bareStore.applyRawJson("""
         {
@@ -208,10 +196,6 @@ final class UiPolishModelsTests: XCTestCase {
           }
         }
         """))
-        let bareDone = bareStore.missionState.sessions["claude:done-bare"]!
-        XCTAssertEqual(bareDone.instrumentTrail.map(\.tag), ["DONE"])
-        XCTAssertEqual(bareDone.instrumentTrail.first?.title, "Finished in 1m 35s")
-
         let grokCli = bareStore.missionState.sessions["grok:cli"]!
         XCTAssertEqual(grokCli.harnessDisplayName, "Grok Build")
         XCTAssertEqual(
@@ -222,11 +206,9 @@ final class UiPolishModelsTests: XCTestCase {
             ),
             .grok
         )
-        XCTAssertEqual(grokCli.instrumentTrail.map(\.tag), ["DONE"])
-        XCTAssertEqual(grokCli.instrumentTrail.first?.title, "Turn finished")
     }
 
-    func testInstrumentFactsParityAndReadOnlyIdleOutSuppression() {
+    func testInstrumentFactsParity() {
         let store = A2uiStore()
         XCTAssertTrue(store.applyRawJson("""
         {
@@ -298,16 +280,8 @@ final class UiPolishModelsTests: XCTestCase {
         XCTAssertEqual(nodeSess.stageSubtitleBranch, "Verify")
         XCTAssertTrue(nodeSess.instrumentFacts.contains(where: { $0.label == "Branch" && $0.value == "main" }))
 
-        // DONE without lastOutcomeDetail leads with OUT, then GOAL, then FILE
-        let noDetail = store.missionState.sessions["done:no-detail"]!
-        XCTAssertEqual(noDetail.instrumentTrail.map(\.tag), ["OUT", "GOAL", "FILE"])
-
-        // Read-only IDLE with lastOutcomeDetail must suppress duplicate OUT
         let roIdle = store.missionState.sessions["idle:readonly"]!
         XCTAssertFalse(roIdle.isCompletedState)
-        let roTags = roIdle.instrumentTrail.map(\.tag)
-        XCTAssertFalse(roTags.contains("OUT"))
-        XCTAssertTrue(roTags.contains("TASK"))
     }
 
     func testPlanStepsDecodingMetricsHeadlineFactsAndCompactWindow() {
@@ -428,10 +402,7 @@ final class UiPolishModelsTests: XCTestCase {
         let sess = store.missionState.sessions["ag:steps"]!
         XCTAssertEqual(sess.planSteps.count, 8)
         XCTAssertEqual(sess.completedStepsCount, 2)
-        XCTAssertEqual(sess.activeStepsCount, 2)
         XCTAssertFalse(sess.hasFailedSteps)
-        XCTAssertTrue(sess.hasChecklistSteps)
-        XCTAssertEqual(sess.stepProgressFraction ?? -1, 0.375, accuracy: 0.0001)
         XCTAssertEqual(sess.activeStepHeadline, "Wire UI block (+1)")
         XCTAssertEqual(sess.instrumentFacts.map(\.label), ["Steps", "Files", "Tools"])
         XCTAssertEqual(sess.instrumentFacts.map(\.value), ["2/8", "1 edited", "7 calls"])
@@ -450,25 +421,20 @@ final class UiPolishModelsTests: XCTestCase {
             "123456789012345678901234567890123456789012345678901234567890123456789012345678"
         )
 
-        // Custom run with nodes disables checklist replacement and preserves 3 run.metrics
+        // A custom run keeps its 3 run.metrics
         let customNodes = store.missionState.sessions["custom:nodes"]!
-        XCTAssertFalse(customNodes.hasChecklistSteps)
         XCTAssertEqual(customNodes.instrumentFacts.count, 3)
         XCTAssertFalse(customNodes.instrumentFacts.contains(where: { $0.label == "Steps" }))
 
         // Legacy payload omitting plan_steps defaults cleanly
         let legacy = store.missionState.sessions["claude:legacy"]!
         XCTAssertTrue(legacy.planSteps.isEmpty)
-        XCTAssertFalse(legacy.hasChecklistSteps)
-        XCTAssertNil(legacy.stepProgressFraction)
         XCTAssertNil(legacy.activeStepHeadline)
 
-        // All-pending checklist enforces 0.06 minimum floor and nil activeStepHeadline
+        // An all-pending checklist has no active step headline
         let allPending = store.missionState.sessions["ag:all-pending"]!
         XCTAssertEqual(allPending.planSteps.count, 20)
         XCTAssertEqual(allPending.completedStepsCount, 0)
-        XCTAssertEqual(allPending.activeStepsCount, 0)
-        XCTAssertEqual(allPending.stepProgressFraction ?? -1, 0.06, accuracy: 0.0001)
         XCTAssertNil(allPending.activeStepHeadline)
     }
 
@@ -499,12 +465,16 @@ final class UiPolishModelsTests: XCTestCase {
           "inbox_enabled": true,
           "remote_handoff_enabled": false,
           "file_preview_mode": "all_touched",
-          "file_preview_remote_enabled": true
+          "file_preview_remote_enabled": true,
+          "long_turn_notify_secs": 0,
+          "alert_host_tag": "cd3e173db37abb78"
         }
         """.data(using: .utf8)!
         let decodedFull = try JSONDecoder().decode(HealthResponse.self, from: healthFull)
         XCTAssertEqual(decodedFull.filePreviewMode, "all_touched")
         XCTAssertEqual(decodedFull.filePreviewRemoteEnabled, true)
+        XCTAssertEqual(decodedFull.longTurnNotifySecs, 0)
+        XCTAssertEqual(decodedFull.alertHostTag, "cd3e173db37abb78")
 
         // Backwards compatibility with older daemon omitting file_preview_* fields
         let healthLegacy = """
@@ -521,6 +491,8 @@ final class UiPolishModelsTests: XCTestCase {
         XCTAssertTrue(decodedLegacy.ok)
         XCTAssertNil(decodedLegacy.filePreviewMode)
         XCTAssertNil(decodedLegacy.filePreviewRemoteEnabled)
+        XCTAssertNil(decodedLegacy.longTurnNotifySecs)
+        XCTAssertNil(decodedLegacy.alertHostTag)
     }
 
     func testInitialGoalActivePlanDistinctLatestAndRepoFirstShowcase() {
@@ -647,8 +619,6 @@ final class UiPolishModelsTests: XCTestCase {
         XCTAssertEqual(mission.activePlanDisplayName, "goal-context-plan.md")
         XCTAssertEqual(mission.sessionGoalText, "Polish cross-platform session goal context and file showcase")
         XCTAssertEqual(mission.distinctLatestRequest, "Bir görsel daha bunun hakkında ne düşünüyorsun?")
-        XCTAssertEqual(mission.instrumentTrail.first?.tag, "GOAL")
-        XCTAssertEqual(mission.instrumentTrail.first?.title, "Polish cross-platform session goal context and file showcase")
 
         XCTAssertEqual(
             mission.prioritizedShowcaseFiles,
@@ -659,20 +629,8 @@ final class UiPolishModelsTests: XCTestCase {
                 nonScratchArtifact,
             ]
         )
-        let fileRow = mission.instrumentTrail.first(where: { $0.tag == "FILE" })
-        XCTAssertEqual(fileRow?.title, "engine.rs, models.rs")
-        XCTAssertEqual(fileRow?.detail, "+2 more")
-
-        let doneMixed = store.missionState.sessions["ag:done-mixed"]!
-        let doneFileRow = doneMixed.instrumentTrail.first(where: { $0.tag == "FILE" })
-        XCTAssertEqual(doneFileRow?.title, "engine.rs")
-        XCTAssertNil(doneFileRow?.detail)
-
         let scratchOnly = store.missionState.sessions["ag:scratch-only"]!
         XCTAssertEqual(scratchOnly.prioritizedShowcaseFiles, [scratchPlist])
-        let scratchRow = scratchOnly.instrumentTrail.first(where: { $0.tag == "FILE" })
-        XCTAssertEqual(scratchRow?.title, "ExportOptions-TestFlight-Upload.plist")
-        XCTAssertNil(scratchRow?.detail)
 
         let shortLatest = store.missionState.sessions["ag:short-latest"]!
         XCTAssertNil(shortLatest.distinctLatestRequest)
@@ -761,7 +719,6 @@ final class UiPolishModelsTests: XCTestCase {
             withQuestion.outcomeClosingQuestion,
             "Bu commit'i origin/main'e push edeyim mi? İsterseniz docs/superpowers/ altındaki eski plan ve spec dosyalarını da temizleyebilirim."
         )
-        XCTAssertTrue(withQuestion.outcomeHasRichStructure)
         XCTAssertTrue(withQuestion.stageCaptionLine.contains("Finished in"))
 
         let legacyMd = store.missionState.sessions["claude:legacy-md"]!
@@ -933,7 +890,6 @@ final class UiPolishModelsTests: XCTestCase {
         XCTAssertEqual(deferActionLabel(hostPlatform: "linux"), "Decide on computer")
         XCTAssertEqual(deferActionAccessibilityLabel(hostName: "Alex's MacBook Pro"), "Decide on Alex's MacBook Pro")
         XCTAssertEqual(deferActionAccessibilityLabel(hostName: nil), "Decide on your computer")
-        XCTAssertEqual(gateWaitingForHostLabel(hostName: "Studio"), "Waiting for Studio\u{2026}")
     }
 
     private func phase2Session(_ extras: String, gate: String? = nil) throws -> SessionSnapshot {
@@ -1030,106 +986,7 @@ final class UiPolishModelsTests: XCTestCase {
         XCTAssertEqual(deferActionLabel(locale: .tr), "Bilgisayarda cevapla")
     }
 
-    func testPhase2InboxProjectionAndInlineLowRiskEligibility() throws {
-        func decodeSession(_ json: String) throws -> SessionSnapshot {
-            try JSONDecoder().decode(SessionSnapshot.self, from: Data(json.utf8))
-        }
-
-        let waitOldLow = try decodeSession("""
-        {
-          "session_key": "wait:old-low",
-          "agent": "claude",
-          "project_name": "herdall-mobile",
-          "status": "waiting_input",
-          "last_event_at_ms": 5000,
-          "waiting": {
-            "reason": "permission",
-            "since_ms": 1000,
-            "gate": {
-              "gate_id": "g-low",
-              "payload_digest": "d-low",
-              "tool_name": "Edit",
-              "command_preview": "Edit README.md (+4 lines)",
-              "remote_allowed": true,
-              "kind": "file_edit",
-              "risk_level": "low"
-            }
-          }
-        }
-        """)
-        let waitNewHigh = try decodeSession("""
-        {
-          "session_key": "wait:new-high",
-          "agent": "gemini",
-          "project_name": "infra",
-          "status": "waiting_input",
-          "last_event_at_ms": 6000,
-          "waiting": {
-            "reason": "permission",
-            "since_ms": 2000,
-            "gate": {
-              "gate_id": "g-high",
-              "payload_digest": "d-high",
-              "tool_name": "Bash",
-              "command_preview": "rm -rf build/cache",
-              "remote_allowed": true,
-              "kind": "command",
-              "risk_level": "high"
-            }
-          }
-        }
-        """)
-        let errSess = try decodeSession("""
-        {
-          "session_key": "err:429",
-          "agent": "grok",
-          "project_name": "search",
-          "status": "error",
-          "last_error": "HTTP 429 rate limit",
-          "last_event_at_ms": 4000
-        }
-        """)
-        let runSess = try decodeSession("""
-        {
-          "session_key": "run:live",
-          "agent": "codex",
-          "project_name": "payments",
-          "status": "running",
-          "last_event_at_ms": 7000
-        }
-        """)
-        let doneSess = try decodeSession("""
-        {
-          "session_key": "idle:done",
-          "agent": "antigravity",
-          "project_name": "herdall",
-          "status": "idle",
-          "last_outcome_preview": "All tests passed.",
-          "last_event_at_ms": 8000
-        }
-        """)
-
-        XCTAssertTrue(isLowRiskInlineEligible(waitOldLow))
-        XCTAssertFalse(isLowRiskInlineEligible(waitNewHigh))
-
-        var state = MissionControlState()
-        state.sessions = Dictionary(uniqueKeysWithValues: [waitNewHigh, waitOldLow, errSess, runSess, doneSess].map { ($0.sessionKey, $0) })
-        state.order = [runSess.sessionKey, doneSess.sessionKey, errSess.sessionKey, waitNewHigh.sessionKey, waitOldLow.sessionKey]
-
-        let inbox = state.inboxItems(seenOutcomes: [:], nowMs: 9000)
-        XCTAssertEqual(inbox.map(\.session.sessionKey), ["wait:old-low", "wait:new-high", "err:429", "idle:done"])
-        XCTAssertEqual(inbox[0].tier, .waitingDecision)
-        XCTAssertTrue(inbox[0].inlineLowRiskEligible)
-        XCTAssertFalse(inbox[1].inlineLowRiskEligible)
-        XCTAssertEqual(inbox[2].tier, .errorOrHandoff)
-        XCTAssertEqual(inbox[3].tier, .unseenOutcome)
-        XCTAssertEqual(state.runningSessions.map(\.sessionKey), ["run:live"])
-        XCTAssertTrue(state.recentCompletedSessions(seenOutcomes: [:]).isEmpty)
-
-        let seen: [String: Int64] = ["idle:done": 8000]
-        XCTAssertEqual(state.inboxItems(seenOutcomes: seen, nowMs: 9000).map(\.session.sessionKey), ["wait:old-low", "wait:new-high", "err:429"])
-        XCTAssertEqual(state.recentCompletedSessions(seenOutcomes: seen).map(\.sessionKey), ["idle:done"])
-
+    func testPruneSeenOutcomesKeepsTheNewest() {
         let bigMap = Dictionary(uniqueKeysWithValues: (1...250).map { ("s\($0)", Int64($0)) })
         let pruned = pruneSeenOutcomes(bigMap, maxEntries: 200)
         XCTAssertEqual(pruned.count, 200)

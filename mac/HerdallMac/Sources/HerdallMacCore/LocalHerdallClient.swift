@@ -1,21 +1,10 @@
 import Foundation
 
-public enum LocalClientError: LocalizedError {
+/// Raw, for the log. `plainSentence(for:)` has the words for the screen.
+public enum LocalClientError: Error {
     case missingToken
     case invalidResponse
     case httpError(Int, String)
-
-    public var errorDescription: String? {
-        switch self {
-        case .missingToken:
-            return "Herdall daemon auth token not found (~/.herdall/auth.token)."
-        case .invalidResponse:
-            return "Invalid response from local Herdall daemon."
-        case .httpError(let code, let body):
-            let clean = body.trimmingCharacters(in: .whitespacesAndNewlines)
-            return clean.isEmpty ? "Local daemon HTTP \(code)" : clean
-        }
-    }
 }
 
 public final class LocalHerdallClient {
@@ -123,27 +112,18 @@ public final class LocalHerdallClient {
         try await perform(try makeRequest(path: "/v1/admin/gate"))
     }
 
-    public func updateGateConfig(
-        enabled: Bool? = nil,
-        allowLocalMac: Bool? = nil,
-        allowRemoteLan: Bool? = nil,
-        allowRemoteRelay: Bool? = nil,
-        timeoutSec: Int? = nil,
-        addDeviceId: String? = nil,
-        removeDeviceId: String? = nil,
-        addAgent: AgentKind? = nil,
-        removeAgent: AgentKind? = nil
-    ) async throws -> GateConfig {
+    public func updateGateConfig(_ patch: GatePatch) async throws -> GateConfig {
         var dict: [String: Any] = [:]
-        if let enabled { dict["enabled"] = enabled }
-        if let allowLocalMac { dict["allow_local_mac"] = allowLocalMac }
-        if let allowRemoteLan { dict["allow_remote_lan"] = allowRemoteLan }
-        if let allowRemoteRelay { dict["allow_remote_relay"] = allowRemoteRelay }
-        if let timeoutSec { dict["timeout_sec"] = timeoutSec }
-        if let addDeviceId { dict["add_device_id"] = addDeviceId }
-        if let removeDeviceId { dict["remove_device_id"] = removeDeviceId }
-        if let addAgent { dict["add_agent"] = addAgent.rawValue }
-        if let removeAgent { dict["remove_agent"] = removeAgent.rawValue }
+        if let enabled = patch.enabled { dict["enabled"] = enabled }
+        if let allowLocalMac = patch.allowLocalMac { dict["allow_local_mac"] = allowLocalMac }
+        if let allowRemoteLan = patch.allowRemoteLan { dict["allow_remote_lan"] = allowRemoteLan }
+        if let allowRemoteRelay = patch.allowRemoteRelay { dict["allow_remote_relay"] = allowRemoteRelay }
+        if let timeoutSec = patch.timeoutSec { dict["timeout_sec"] = timeoutSec }
+        if let addDeviceId = patch.addDeviceId { dict["add_device_id"] = addDeviceId }
+        if let removeDeviceId = patch.removeDeviceId { dict["remove_device_id"] = removeDeviceId }
+        if let enabledAgents = patch.enabledAgents { dict["enabled_agents"] = enabledAgents.map(\.rawValue) }
+        if let addAgent = patch.addAgent { dict["add_agent"] = addAgent.rawValue }
+        if let removeAgent = patch.removeAgent { dict["remove_agent"] = removeAgent.rawValue }
         let body = try JSONSerialization.data(withJSONObject: dict)
         return try await perform(try makeRequest(path: "/v1/admin/gate", method: "POST", body: body))
     }
@@ -185,6 +165,22 @@ public final class LocalHerdallClient {
         return try await perform(try makeRequest(path: "/v1/gate/extend", method: "POST", body: body))
     }
 
+    /// Takes back one 30 minute rule of a session, or all of them when `pattern` is nil.
+    public func revokeAllowRule(sessionKey: String, pattern: String?) async throws {
+        struct Reply: Decodable { let ok: Bool }
+        var payload = ["session_key": sessionKey]
+        if let pattern { payload["pattern"] = pattern }
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        let _: Reply = try await perform(try makeRequest(path: "/v1/gate/rules/revoke", method: "POST", body: body))
+    }
+
+    /// Seconds a turn must last before the end of it is worth a notification (0 = never).
+    public func fetchLongTurnNotifySeconds() async throws -> Int {
+        struct Reply: Decodable { let long_turn_notify_secs: Int? }
+        let reply: Reply = try await perform(try makeRequest(path: "/v1/admin/apns/status"))
+        return reply.long_turn_notify_secs ?? AlertTracker.defaultLongTurnSeconds
+    }
+
     public func fetchTeleportHints(sessionKey: String) async throws -> LocalTeleportHints {
         var comps = URLComponents()
         comps.path = "/v1/admin/teleport"
@@ -202,21 +198,14 @@ public final class LocalHerdallClient {
         try await perform(try makeRequest(path: "/v1/admin/steering"))
     }
 
-    public func updateSteeringConfig(
-        enabled: Bool? = nil,
-        allowLocalMac: Bool? = nil,
-        allowRemoteLan: Bool? = nil,
-        allowRemoteRelay: Bool? = nil,
-        addDeviceId: String? = nil,
-        removeDeviceId: String? = nil
-    ) async throws -> SteeringConfig {
+    public func updateSteeringConfig(_ patch: SteeringPatch) async throws -> SteeringConfig {
         var dict: [String: Any] = [:]
-        if let enabled { dict["enabled"] = enabled }
-        if let allowLocalMac { dict["allow_local_mac"] = allowLocalMac }
-        if let allowRemoteLan { dict["allow_remote_lan"] = allowRemoteLan }
-        if let allowRemoteRelay { dict["allow_remote_relay"] = allowRemoteRelay }
-        if let addDeviceId { dict["add_device_id"] = addDeviceId }
-        if let removeDeviceId { dict["remove_device_id"] = removeDeviceId }
+        if let enabled = patch.enabled { dict["enabled"] = enabled }
+        if let allowLocalMac = patch.allowLocalMac { dict["allow_local_mac"] = allowLocalMac }
+        if let allowRemoteLan = patch.allowRemoteLan { dict["allow_remote_lan"] = allowRemoteLan }
+        if let allowRemoteRelay = patch.allowRemoteRelay { dict["allow_remote_relay"] = allowRemoteRelay }
+        if let addDeviceId = patch.addDeviceId { dict["add_device_id"] = addDeviceId }
+        if let removeDeviceId = patch.removeDeviceId { dict["remove_device_id"] = removeDeviceId }
         let body = try JSONSerialization.data(withJSONObject: dict)
         return try await perform(try makeRequest(path: "/v1/admin/steering", method: "POST", body: body))
     }
@@ -272,21 +261,14 @@ public final class LocalHerdallClient {
         return try await perform(try makeRequest(path: "/v1/admin/file-preview", method: "POST", body: body))
     }
 
-    public func updateHandoffConfig(
-        allowRemotePlanHandoff: Bool? = nil,
-        allowRemoteIdleReply: Bool? = nil,
-        addRepoRoot: String? = nil,
-        removeRepoRoot: String? = nil,
-        addDeviceId: String? = nil,
-        removeDeviceId: String? = nil
-    ) async throws -> HandoffConfig {
+    public func updateHandoffConfig(_ patch: HandoffPatch) async throws -> HandoffConfig {
         var dict: [String: Any] = [:]
-        if let allowRemotePlanHandoff { dict["allow_remote_plan_handoff"] = allowRemotePlanHandoff }
-        if let allowRemoteIdleReply { dict["allow_remote_idle_reply"] = allowRemoteIdleReply }
-        if let addRepoRoot { dict["add_repo_root"] = addRepoRoot }
-        if let removeRepoRoot { dict["remove_repo_root"] = removeRepoRoot }
-        if let addDeviceId { dict["add_device_id"] = addDeviceId }
-        if let removeDeviceId { dict["remove_device_id"] = removeDeviceId }
+        if let allowed = patch.allowRemotePlanHandoff { dict["allow_remote_plan_handoff"] = allowed }
+        if let allowed = patch.allowRemoteIdleReply { dict["allow_remote_idle_reply"] = allowed }
+        if let addRepoRoot = patch.addRepoRoot { dict["add_repo_root"] = addRepoRoot }
+        if let removeRepoRoot = patch.removeRepoRoot { dict["remove_repo_root"] = removeRepoRoot }
+        if let addDeviceId = patch.addDeviceId { dict["add_device_id"] = addDeviceId }
+        if let removeDeviceId = patch.removeDeviceId { dict["remove_device_id"] = removeDeviceId }
         let body = try JSONSerialization.data(withJSONObject: dict)
         return try await perform(try makeRequest(path: "/v1/admin/handoff-config", method: "POST", body: body))
     }
@@ -298,6 +280,13 @@ public final class LocalHerdallClient {
         ]
         let body = try JSONSerialization.data(withJSONObject: payload)
         return try await perform(try makeRequest(path: "/v1/handoff/launch", method: "POST", body: body))
+    }
+
+    /// Continues a finished Claude, Codex or Gemini session with `text`. The daemon refuses it while
+    /// the session runs or waits (HTTP 409); `SessionSnapshot.messageBox` says when to offer it.
+    public func replyIdleSession(sessionKey: String, text: String) async throws -> SessionReplyResponse {
+        let body = try JSONSerialization.data(withJSONObject: ["session_key": sessionKey, "text": text])
+        return try await perform(try makeRequest(path: "/v1/session/reply", method: "POST", body: body))
     }
 
     public func syncHooks(agents: [AgentKind], installBin: Bool = true) async throws -> AdminHooksSyncResponse {
@@ -481,5 +470,22 @@ public struct SseFrameParser: Sendable {
             dataLines.append(raw.hasPrefix(" ") ? String(raw.dropFirst()) : raw)
         }
         return nil
+    }
+}
+
+extension LocalHerdallClient: AccessAdmin {
+    public func readAccess() async throws -> AccessState {
+        async let gate = fetchGateConfig()
+        async let steering = fetchSteeringConfig()
+        async let handoff = fetchHandoffConfig()
+        return try await AccessState(gate: gate, steering: steering, handoff: handoff)
+    }
+
+    public func send(_ change: AccessChange) async throws {
+        switch change {
+        case .gate(let patch): _ = try await updateGateConfig(patch)
+        case .steering(let patch): _ = try await updateSteeringConfig(patch)
+        case .handoff(let patch): _ = try await updateHandoffConfig(patch)
+        }
     }
 }

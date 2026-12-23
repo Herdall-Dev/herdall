@@ -4,130 +4,105 @@ import SwiftUI
 
 final class HerdallAppDelegate: NSObject, NSApplicationDelegate {
     var onTerminate: (@MainActor () -> Void)?
+    var onReopen: (@MainActor () -> Void)?
 
     func applicationWillTerminate(_ notification: Notification) {
-        MainActor.assumeIsolated {
-            onTerminate?()
-        }
+        MainActor.assumeIsolated { onTerminate?() }
+    }
+
+    /// Opening the app again, from the Finder or the Dock, shows the window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if !hasVisibleWindows { MainActor.assumeIsolated { onReopen?() } }
+        return true
     }
 }
 
-@main
 struct HerdallMacApp: App {
     @NSApplicationDelegateAdaptor(HerdallAppDelegate.self) private var appDelegate
-    @State private var model = MacAppModel()
+    @State private var model = Self.makeModel()
+
+    private static func makeModel() -> MacAppModel {
+        #if DEBUG
+        if Harness.isLive { return Harness.liveModel() }
+        #endif
+        return MacAppModel()
+    }
 
     var body: some Scene {
         MenuBarExtra {
-            MenuBarPopoverView()
-                .environment(model)
-                .onAppear {
-                    wireLifecycleAndStart()
-                }
+            PanelView().environment(model)
         } label: {
-            HStack(spacing: 4) {
-                if model.missionState.hasUnmutedWaitingAlert {
-                    Image(systemName: "exclamationmark.circle.fill")
-                } else {
-                    Image(nsImage: HerdallMenuBarIcon.image(active: model.missionState.summary.running > 0))
-                        .renderingMode(.template)
-                }
-                if let badge = model.menuBarBadgeText {
-                    Text(badge)
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                }
-            }
-            .onAppear {
-                wireLifecycleAndStart()
-            }
+            MenuBarLabel(model: model, appDelegate: appDelegate)
         }
         .menuBarExtraStyle(.window)
 
-        Window("Herdall Setup", id: "onboarding") {
-            OnboardingWizardView()
-                .environment(model)
-                .onAppear {
-                    wireLifecycleAndStart()
-                }
+        Window("Herdall", id: AppWindow.main.rawValue) {
+            MainWindow().environment(model)
         }
-        .windowStyle(.hiddenTitleBar)
-        .windowResizability(.contentSize)
+        .defaultSize(width: 1040, height: 700)
+        .commands { SessionCommands(model: model) }
+        .opensOnlyWhenAsked()
 
-        Window("Herdall Settings", id: "settings") {
-            SettingsView()
-                .environment(model)
-                .onAppear {
-                    wireLifecycleAndStart()
-                }
+        Window("Set up Herdall", id: AppWindow.setup.rawValue) {
+            SetupView().environment(model)
         }
         .windowResizability(.contentSize)
-    }
+        .opensOnlyWhenAsked()
 
-    @MainActor
-    private func wireLifecycleAndStart() {
-        if appDelegate.onTerminate == nil {
-            let m = model
-            appDelegate.onTerminate = { [weak m] in
-                m?.shutdown()
-            }
+        Settings {
+            SettingsView().environment(model)
         }
-        model.startIfNeeded()
     }
 }
 
-/// Crisp vector template rendering of Herdall's B1 Vanguard Fleet mark for the macOS Menu Bar.
-enum HerdallMenuBarIcon {
-    private static let idleIcon: NSImage = render(active: false)
-    private static let activeIcon: NSImage = render(active: true)
+private extension Scene {
+    /// A menu bar app starts quietly: no window at launch.
+    func opensOnlyWhenAsked() -> some Scene {
+        if #available(macOS 15.0, *) {
+            return defaultLaunchBehavior(.suppressed)
+        } else {
+            return self
+        }
+    }
+}
 
-    static func image(active: Bool) -> NSImage {
-        active ? activeIcon : idleIcon
+/// The menu bar item: the mark, a number while something needs the user, another shape after a failure.
+/// It lives as long as the app, so it also starts the model and lends it the way to open windows.
+private struct MenuBarLabel: View {
+    let model: MacAppModel
+    let appDelegate: HerdallAppDelegate
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        let waiting = model.missionState.needsYouCount
+        let failed = model.missionState.unseenFailureCount(seenOutcomes: model.seenOutcomes)
+        HStack(spacing: 4) {
+            if waiting == 0, failed > 0 {
+                Image(systemName: "xmark.square.fill")
+            } else {
+                Image(nsImage: HerdallMenuBarIcon.image(active: model.missionState.summary.running > 0))
+                    .renderingMode(.template)
+            }
+            if waiting > 0 { Text("\(waiting)").monospacedDigit() }
+        }
+        .accessibilityLabel(spoken(waiting: waiting, failed: failed))
+        .onAppear(perform: start)
     }
 
-    private static func render(active: Bool) -> NSImage {
-        let size = NSSize(width: 18, height: 18)
-        let img = NSImage(size: size, flipped: true) { rect in
-            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
-            let s = rect.width
-            // Slight optical shift so up-right vanguard sits dead-center inside 18x18pt Menu Bar slot
-            func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-                CGPoint(x: (x - 10) / 1000.0 * s, y: (y + 10) / 1000.0 * s)
-            }
-            func addRoundedPoly(_ pts: [CGPoint], radius: CGFloat) {
-                let n = pts.count
-                for i in 0..<n {
-                    let prev = pts[(i - 1 + n) % n]
-                    let curr = pts[i]
-                    let next = pts[(i + 1) % n]
-                    let v1 = CGPoint(x: prev.x - curr.x, y: prev.y - curr.y)
-                    let v2 = CGPoint(x: next.x - curr.x, y: next.y - curr.y)
-                    let l1 = hypot(v1.x, v1.y)
-                    let l2 = hypot(v2.x, v2.y)
-                    let r = min(radius, min(l1, l2) * 0.34)
-                    let start = CGPoint(x: curr.x + v1.x / l1 * r, y: curr.y + v1.y / l1 * r)
-                    let end = CGPoint(x: curr.x + v2.x / l2 * r, y: curr.y + v2.y / l2 * r)
-                    if i == 0 { ctx.move(to: start) } else { ctx.addLine(to: start) }
-                    ctx.addQuadCurve(to: end, control: curr)
-                }
-                ctx.closePath()
-            }
+    private func spoken(waiting: Int, failed: Int) -> String {
+        if waiting > 0 { return waiting == 1 ? "Herdall, 1 needs you" : "Herdall, \(waiting) need you" }
+        if failed > 0 { return failed == 1 ? "Herdall, 1 failed" : "Herdall, \(failed) failed" }
+        return "Herdall"
+    }
 
-            let r = s * 0.030
-            // Flanking escort wings
-            ctx.setFillColor(NSColor.labelColor.withAlphaComponent(active ? 0.56 : 0.42).cgColor)
-            addRoundedPoly([p(150, 305), p(595, 130), p(435, 300), p(330, 390)], radius: r)
-            ctx.fillPath()
-            addRoundedPoly([p(695, 850), p(870, 405), p(700, 565), p(610, 670)], radius: r)
-            ctx.fillPath()
-
-            // Lead vanguard delta
-            ctx.setFillColor(NSColor.labelColor.withAlphaComponent(active ? 1.0 : 0.88).cgColor)
-            addRoundedPoly([p(205, 495), p(800, 200), p(505, 795), p(470, 530)], radius: r)
-            ctx.fillPath()
-            return true
+    private func start() {
+        model.openWindowById = { window in
+            NSApp.activate()
+            if window == .settings { openSettings() } else { openWindow(id: window.rawValue) }
         }
-        img.isTemplate = true
-        return img
+        appDelegate.onTerminate = { [weak model] in model?.shutdown() }
+        appDelegate.onReopen = { [weak model] in model?.openWindowById?(.main) }
+        model.startIfNeeded()
     }
 }

@@ -109,7 +109,6 @@ final class AgentBrandGlyphCoreTests: XCTestCase {
 
         // 3. Multi-layer Cline has 2 layers (head+eyes cutout + top antenna dot) and renders both cleanly.
         let clinePaths = AgentBrandGlyph.cline.cgPaths(in: CGRect(x: 0, y: 0, width: 64, height: 64))
-        XCTAssertEqual(AgentBrandGlyph.cline.layerCount, 2)
         XCTAssertEqual(clinePaths.count, 2)
         let clineData = try XCTUnwrap(AgentBrandGlyph.cline.renderBadgePng(size: 256, roundedCorners: false))
         let cl = try XCTUnwrap(decodeRgba(clineData))
@@ -121,7 +120,7 @@ final class AgentBrandGlyphCoreTests: XCTestCase {
         XCTAssertLessThan(cl.pixels[leftEyeIdx], 100, "Cline left eye cutout must stay dark under even-odd fill")
     }
 
-    func testResolveAndShortTagDistinguishCursorVsGrokBuildAndCustom() {
+    func testResolveDistinguishesCursorVsGrokBuildAndCustom() {
         XCTAssertEqual(
             AgentBrandGlyph.resolve(agentRaw: "grok", surfaceRaw: "ide", harnessName: "Cursor"),
             .cursor
@@ -146,10 +145,5 @@ final class AgentBrandGlyphCoreTests: XCTestCase {
         XCTAssertEqual(AgentBrandGlyph.resolve(agentRaw: "windsurf"), .windsurf)
         XCTAssertEqual(AgentBrandGlyph.resolve(agentRaw: "cline"), .cline)
         XCTAssertNil(AgentBrandGlyph.resolve(agentRaw: "custom"))
-
-        XCTAssertEqual(AgentBrandGlyph.fromShortTag("GK", harnessName: "Cursor"), .cursor)
-        XCTAssertEqual(AgentBrandGlyph.fromShortTag("GK", harnessName: "Grok Build"), .grok)
-        XCTAssertEqual(AgentBrandGlyph.fromShortTag("CL"), .claude)
-        XCTAssertNil(AgentBrandGlyph.fromShortTag("RN"))
     }
 }

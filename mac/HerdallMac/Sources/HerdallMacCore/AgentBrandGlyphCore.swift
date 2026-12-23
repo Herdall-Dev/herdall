@@ -42,23 +42,6 @@ public enum AgentBrandGlyph: String, CaseIterable, Hashable, Sendable {
         }
     }
 
-    /// Maps a 2-letter short tag (used in Live Activity ContentState) to its brand glyph.
-    public static func fromShortTag(_ tag: String, harnessName: String? = nil) -> AgentBrandGlyph? {
-        switch tag.uppercased() {
-        case "AG": return .antigravity
-        case "CL": return .claude
-        case "GK":
-            if let h = harnessName?.lowercased(), h.contains("cursor") { return .cursor }
-            return .grok
-        case "CX": return .codex
-        case "GM": return .gemini
-        case "OC": return .opencode
-        case "WS": return .windsurf
-        case "CN": return .cline
-        default: return nil
-        }
-    }
-
     /// Dark-palette WCAG AA (>= 7.6:1 on obsidian badge) brand accent hex color.
     public var accentHex: UInt32 {
         switch self {
@@ -72,23 +55,6 @@ public enum AgentBrandGlyph: String, CaseIterable, Hashable, Sendable {
             return 0x34D399
         case .cline:
             return 0xFBBF24
-        }
-    }
-
-    /// Normalized sRGB components in [0, 1] for `accentHex`.
-    public var accentRGB: (r: CGFloat, g: CGFloat, b: CGFloat) {
-        let hex = accentHex
-        return (
-            r: CGFloat((hex >> 16) & 0xFF) / 255.0,
-            g: CGFloat((hex >> 8) & 0xFF) / 255.0,
-            b: CGFloat(hex & 0xFF) / 255.0
-        )
-    }
-
-    public var layerCount: Int {
-        switch self {
-        case .cline: return 2
-        default: return 1
         }
     }
 

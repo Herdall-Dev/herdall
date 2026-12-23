@@ -65,16 +65,10 @@ final class A2uiStoreTests: XCTestCase {
         XCTAssertTrue(store.applyRawJson(createJson))
         let st = store.missionState
         XCTAssertTrue(st.isInitialLoaded)
-        XCTAssertEqual(st.stageSessions.map(\.sessionKey), ["wait:proj", "run:proj", "idle:proj"])
-        XCTAssertEqual(st.alertSessions.map(\.sessionKey), ["wait:proj", "err:old"])
-        XCTAssertEqual(st.dismissibleErrorSessions.map(\.sessionKey), ["err:old"])
-        XCTAssertTrue(st.hasUnmutedWaitingAlert)
 
         let runSess = st.sessions["run:proj"]!
-        XCTAssertEqual(runSess.stageStepIndex, 2)
         XCTAssertEqual(runSess.stagePhaseLabel, "BUILD")
         XCTAssertEqual(runSess.stageCaptionLine, "Running cargo test")
-        XCTAssertEqual(runSess.instrumentCompactStat, "BUILD")
         XCTAssertEqual(runSess.instrumentFacts.count, 3)
         XCTAssertEqual(runSess.instrumentFacts[0].label, "Files")
         XCTAssertEqual(runSess.instrumentFacts[0].value, "4 edited")
@@ -84,13 +78,6 @@ final class A2uiStoreTests: XCTestCase {
         XCTAssertFalse(runSess.instrumentFacts.contains(where: { $0.label == "Branch" }))
         XCTAssertEqual(runSess.instrumentFacts[2].label, "Harness")
         XCTAssertEqual(runSess.instrumentFacts[2].value, "Antigravity")
-        XCTAssertEqual(runSess.instrumentStages.map(\.state), ["done", "done", "active", "pending"])
-        XCTAssertFalse(runSess.instrumentTrail.isEmpty)
-
-        let waitSess = st.sessions["wait:proj"]!
-        XCTAssertEqual(waitSess.instrumentCompactStat, "WAIT")
-        XCTAssertTrue(waitSess.instrumentTrail.first?.isAlert ?? false)
-        XCTAssertEqual(waitSess.instrumentTrail.first?.tag, "WAIT")
 
         // Pointer update & explicit null deletion
         XCTAssertTrue(store.applyRawJson("""
@@ -102,7 +89,6 @@ final class A2uiStoreTests: XCTestCase {
         {"version":"1.0","updateDataModel":{"surfaceId":"mission_control","path":"/sessions/err:old","value":null}}
         """))
         XCTAssertNil(store.missionState.sessions["err:old"])
-        XCTAssertEqual(store.missionState.dismissibleErrorSessions.count, 0)
     }
 
     func testSseFrameParserEmitsFramesImmediatelyOnBlankLines() {
@@ -175,13 +161,11 @@ final class A2uiStoreTests: XCTestCase {
         let st = store.missionState
         XCTAssertEqual(st.quotas.count, 1)
         XCTAssertEqual(st.quotas[0].agent, .claude)
-        XCTAssertEqual(st.visibleQuotas(nowMs: nowMs).first?.windows.count, 2)
 
         let usage = st.sessions["claude:s1"]?.usage
         XCTAssertEqual(usage?.contextUsedPct, 64)
         XCTAssertEqual(usage?.formattedTokensSummary, "128k / 200k")
         XCTAssertEqual(usage?.formattedCost, "$1.45")
-        XCTAssertEqual(usage?.compactHeaderBadge, "CTX 64%")
         XCTAssertNil(formatUsdMicros(0))
 
         // Delta update replaces /quotas cleanly
@@ -264,9 +248,6 @@ final class A2uiStoreTests: XCTestCase {
         XCTAssertEqual(session.activeSubagents[2].stableId(index: 2), "idx-2-\(nowMs - 3_660_000)")
         XCTAssertEqual(session.runningSubagentsCount, 2)
         XCTAssertEqual(session.finishedSubagentsCount, 1)
-        XCTAssertEqual(session.subagentFlightPill, "1/3 SUB")
-        XCTAssertEqual(session.instrumentCompactStat, "SUB · 2")
-        XCTAssertFalse(session.instrumentTrail.contains(where: { $0.tag == "SUB" }))
 
         // Zero-started legacy guard
         let legacySub = ActiveSubagent(startedAtMs: 0)
@@ -372,7 +353,6 @@ final class A2uiStoreTests: XCTestCase {
         XCTAssertEqual(quota.bindingWindow(nowMs: nowMs)?.label, "7d")
         XCTAssertEqual(quota.bindingWindow(nowMs: nowMs)?.remainingPct, 18)
         XCTAssertTrue(quota.isStale(nowMs: nowMs))
-        XCTAssertEqual(quota.staleAgeLabel(nowMs: nowMs), "42m ago")
 
         let s1 = try XCTUnwrap(st.sessions["claude:s1"])
         XCTAssertTrue(s1.quotaObserved)

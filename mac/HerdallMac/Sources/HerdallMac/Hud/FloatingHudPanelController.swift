@@ -1,20 +1,20 @@
 import AppKit
 import SwiftUI
 
-/// Non-activating borderless floating panel that NEVER steals keyboard focus from the user's
-/// active IDE, terminal, or browser window (zero TCC permissions required).
+/// Floats over other apps and never takes the keyboard from the terminal or editor in front.
 @MainActor
 private final class NonActivatingHudPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 }
 
-/// Manages Herdall's always-on-top compact Mini Stage HUD as a true non-activating `NSPanel`.
+/// Shows and hides the floating panel and remembers where it was.
 @MainActor
 final class FloatingHudPanelController: NSObject, NSWindowDelegate {
     private static let originDefaultsKey = "herdall.mac.floatingHudOrigin.v1"
 
     private var panel: NonActivatingHudPanel?
+    private var defaults: UserDefaults = .standard
     private var hostingController: NSHostingController<AnyView>?
     var onVisibilityChanged: ((Bool) -> Void)?
 
@@ -23,6 +23,7 @@ final class FloatingHudPanelController: NSObject, NSWindowDelegate {
     }
 
     func show(model: MacAppModel) {
+        defaults = model.defaults
         if let existing = panel {
             existing.orderFrontRegardless()
             onVisibilityChanged?(true)
@@ -38,7 +39,7 @@ final class FloatingHudPanelController: NSObject, NSWindowDelegate {
         let host = NSHostingController(rootView: rootView)
         host.sizingOptions = [.preferredContentSize]
 
-        let initialRect = NSRect(x: 0, y: 0, width: 312, height: 232)
+        let initialRect = NSRect(x: 0, y: 0, width: FloatingHudView.width, height: 120)
         let hud = NonActivatingHudPanel(
             contentRect: initialRect,
             styleMask: [.nonactivatingPanel, .borderless, .fullSizeContentView],
@@ -60,15 +61,15 @@ final class FloatingHudPanelController: NSObject, NSWindowDelegate {
         hud.contentViewController = host
 
         let fittingSize = host.view.fittingSize
-        let width = max(312, fittingSize.width)
-        let height = max(232, fittingSize.height)
+        let width = max(FloatingHudView.width, fittingSize.width)
+        let height = max(120, fittingSize.height)
         let origin = resolvedInitialOrigin(for: NSSize(width: width, height: height))
         hud.setFrame(NSRect(origin: origin, size: NSSize(width: width, height: height)), display: true)
 
         self.hostingController = host
         self.panel = hud
 
-        // Show without activating Herdall or stealing focus from the foreground IDE/terminal.
+        // Without activating Herdall.
         hud.orderFrontRegardless()
         onVisibilityChanged?(true)
     }
@@ -97,7 +98,7 @@ final class FloatingHudPanelController: NSObject, NSWindowDelegate {
     }
 
     private func persistOrigin(_ origin: NSPoint) {
-        UserDefaults.standard.set(
+        defaults.set(
             ["x": Double(origin.x), "y": Double(origin.y)],
             forKey: Self.originDefaultsKey
         )
@@ -106,7 +107,7 @@ final class FloatingHudPanelController: NSObject, NSWindowDelegate {
     private func resolvedInitialOrigin(for size: NSSize) -> NSPoint {
         let screenFrame = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame
             ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        if let saved = UserDefaults.standard.dictionary(forKey: Self.originDefaultsKey),
+        if let saved = defaults.dictionary(forKey: Self.originDefaultsKey),
            let x = saved["x"] as? Double,
            let y = saved["y"] as? Double
         {
