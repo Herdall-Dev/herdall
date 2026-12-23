@@ -14,8 +14,8 @@ android {
         applicationId = "dev.herdall.android"
         minSdk = 29
         targetSdk = 36
-        versionCode = (System.getenv("HERDALL_ANDROID_VERSION_CODE")?.toIntOrNull()) ?: 17
-        versionName = System.getenv("HERDALL_VERSION")?.removePrefix("v")?.ifBlank { null } ?: "0.8.2"
+        versionCode = (System.getenv("HERDALL_ANDROID_VERSION_CODE")?.toIntOrNull()) ?: 18
+        versionName = System.getenv("HERDALL_VERSION")?.removePrefix("v")?.ifBlank { null } ?: "1.0.0"
     }
 
     val keystorePath = System.getenv("HERDALL_ANDROID_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }

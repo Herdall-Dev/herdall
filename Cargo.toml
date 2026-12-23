@@ -1,6 +1,6 @@
 [package]
 name = "herdall"
-version = "0.8.2"
+version = "1.0.0"
 edition = "2021"
 license = "MIT"
 description = "Passive local collector and canonical event engine for coding agents"

@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="${ROOT_DIR}/dist"
-VERSION="${HERDALL_VERSION:-0.8.2}"
+VERSION="${HERDALL_VERSION:-1.0.0}"
 VERSION="${VERSION#v}"
 APP_BUNDLE="${DIST_DIR}/Herdall.app"
 DMG_PATH="${DIST_DIR}/Herdall-${VERSION}.dmg"

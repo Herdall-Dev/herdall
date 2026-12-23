@@ -8,7 +8,7 @@ CONTENTS_DIR="${APP_BUNDLE}/Contents"
 MACOS_DIR="${CONTENTS_DIR}/MacOS"
 HELPERS_DIR="${CONTENTS_DIR}/Helpers"
 RESOURCES_DIR="${CONTENTS_DIR}/Resources"
-VERSION="${HERDALL_VERSION:-0.8.2}"
+VERSION="${HERDALL_VERSION:-1.0.0}"
 VERSION="${VERSION#v}"
 SIGN_IDENTITY="${APPLE_DEVELOPER_ID:--}"
 UNIVERSAL="${UNIVERSAL:-0}"
@@ -73,7 +73,7 @@ cat > "${CONTENTS_DIR}/Info.plist" <<PLIST
     <key>CFBundleShortVersionString</key>
     <string>${VERSION}</string>
     <key>CFBundleVersion</key>
-    <string>14</string>
+    <string>15</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSUIElement</key>
