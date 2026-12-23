@@ -1408,6 +1408,12 @@ pub struct HealthResponse {
     pub file_preview_mode: String,
     #[serde(default)]
     pub file_preview_remote_enabled: bool,
+    /// How long a turn has to take for a "finished" alert, `0` = never. Absent from older daemons.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub long_turn_notify_secs: Option<u64>,
+    /// Names this computer in the id of a low-limit alert (`ApnsDispatcher::alert_host_tag`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alert_host_tag: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1631,8 +1637,11 @@ mod tests {
             remote_idle_reply_enabled: false,
             file_preview_mode: "off".into(),
             file_preview_remote_enabled: false,
+            long_turn_notify_secs: None,
+            alert_host_tag: None,
         };
         let health_json = serde_json::to_string(&health).unwrap();
+        assert!(!health_json.contains("long_turn_notify_secs"));
         let health_back: HealthResponse = serde_json::from_str(&health_json).unwrap();
         assert_eq!(health_back, health);
 

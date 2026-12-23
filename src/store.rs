@@ -72,6 +72,14 @@ CREATE TABLE IF NOT EXISTS device_push_tokens (
     fcm_grant TEXT,
     updated_at_ms INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS quota_alerts (
+    agent TEXT NOT NULL,
+    window_label TEXT NOT NULL,
+    period_end_ms INTEGER NOT NULL,
+    alerted_at_ms INTEGER NOT NULL,
+    PRIMARY KEY (agent, window_label)
+);
 "#;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -852,6 +860,32 @@ impl SqliteStore {
         Ok(())
     }
 
+    /// Claims the one low-limit alert of an agent window's reset period. Returns `false` when that
+    /// period already had its alert: `period_marker_ms` (a moment inside the window's current
+    /// period) lies before the end of the period stored with the last alert. One row per
+    /// agent and window, so the table never grows.
+    pub fn claim_quota_alert(
+        &mut self,
+        agent: &str,
+        window_label: &str,
+        period_marker_ms: i64,
+        period_end_ms: i64,
+        now_ms: i64,
+    ) -> Result<bool> {
+        let changed = self.conn.execute(
+            r#"
+            INSERT INTO quota_alerts (agent, window_label, period_end_ms, alerted_at_ms)
+            VALUES (?1, ?2, ?4, ?5)
+            ON CONFLICT(agent, window_label) DO UPDATE SET
+                period_end_ms = excluded.period_end_ms,
+                alerted_at_ms = excluded.alerted_at_ms
+            WHERE ?3 >= quota_alerts.period_end_ms
+            "#,
+            params![agent, window_label, period_marker_ms, period_end_ms, now_ms],
+        )?;
+        Ok(changed > 0)
+    }
+
     /// Hydrates all valid sessions and computes `max_seq = MAX(sessions.seq, events.seq)`
     /// so daemon restarts never collide on `events.seq UNIQUE`. Corrupted rows are skipped with `warn!`.
     pub fn load_initial_state(&self) -> Result<(Vec<SessionSnapshot>, u64)> {
@@ -1500,5 +1534,39 @@ mod tests {
         let after_clear_grant = store.get_device_push_tokens("dev-legacy").unwrap().unwrap();
         assert_eq!(after_clear_grant.fcm_token.as_deref(), Some("fcm-tok-1"));
         assert!(after_clear_grant.fcm_grant.is_none());
+    }
+
+    #[test]
+    fn quota_alert_is_claimed_once_per_reset_period_and_survives_reopen() {
+        const H: i64 = 3_600_000;
+        let tmp = TempDir::new().unwrap();
+        let db_path = tmp.path().join("quota.db");
+        {
+            // A database written by a version without the table gains it on open.
+            let store = SqliteStore::open_writer(&db_path).unwrap();
+            store.conn.execute_batch("DROP TABLE quota_alerts").unwrap();
+        }
+        let mut store = SqliteStore::open_writer(&db_path).unwrap();
+        assert_eq!(store.schema_version().unwrap(), SCHEMA_VERSION);
+
+        // Period ends at 5h; its middle is 2.5h.
+        assert!(store.claim_quota_alert("claude", "5h", 5 * H / 2, 5 * H, 3 * H).unwrap());
+        assert!(!store.claim_quota_alert("claude", "5h", 5 * H / 2, 5 * H, 4 * H).unwrap());
+        // Other windows and agents are separate.
+        assert!(store.claim_quota_alert("claude", "7d", 84 * H, 168 * H, 3 * H).unwrap());
+        assert!(store.claim_quota_alert("codex", "5h", 5 * H / 2, 5 * H, 3 * H).unwrap());
+        drop(store);
+
+        let mut store = SqliteStore::open_rw(&db_path).unwrap();
+        // The same period reported with a reset that drifted by ten minutes, before and after it.
+        assert!(!store
+            .claim_quota_alert("claude", "5h", 5 * H / 2 + 600_000, 5 * H + 600_000, 4 * H)
+            .unwrap());
+        assert!(!store
+            .claim_quota_alert("claude", "5h", 5 * H / 2 - 600_000, 5 * H - 600_000, 4 * H)
+            .unwrap());
+        // The next period alerts again, once.
+        assert!(store.claim_quota_alert("claude", "5h", 15 * H / 2, 10 * H, 6 * H).unwrap());
+        assert!(!store.claim_quota_alert("claude", "5h", 15 * H / 2, 10 * H, 7 * H).unwrap());
     }
 }

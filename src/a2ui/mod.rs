@@ -161,6 +161,9 @@ pub struct AgentFunctionResponsePayload {
     pub result: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// One of `phone_error`; `error` stays for apps that do not know the codes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_code: Option<String>,
 }
 
 impl AgentFunctionResponseEnvelope {
@@ -172,11 +175,12 @@ impl AgentFunctionResponseEnvelope {
                 ok: true,
                 result: Some(result),
                 error: None,
+                error_code: None,
             },
         }
     }
 
-    pub fn err(call_id: impl Into<String>, error: impl Into<String>) -> Self {
+    pub fn err(call_id: impl Into<String>, code: &str, error: impl Into<String>) -> Self {
         Self {
             version: A2UI_VERSION.to_string(),
             agent_function_response: AgentFunctionResponsePayload {
@@ -184,6 +188,7 @@ impl AgentFunctionResponseEnvelope {
                 ok: false,
                 result: None,
                 error: Some(error.into()),
+                error_code: Some(code.to_string()),
             },
         }
     }

@@ -1,6 +1,7 @@
 use crate::file_preview::is_sensitive_path;
 use crate::hooks::AgentSetupStatus;
 use crate::paths::HerdallPaths;
+use crate::phone_error::{self, PhoneError};
 use crate::protocol::{
     AgentKind, AgentQuota, CanonicalEvent, EventKind, Milestone, QuotaWindow, SessionSnapshot,
     SessionStatus, SubagentStatus,
@@ -9,7 +10,7 @@ use crate::redact::{
     is_plan_file_path, is_scratch_artifact_path, redact_secrets, truncate_utf8, truncate_utf8_bytes,
 };
 use crate::summary::is_meta_or_pause_prompt;
-use crate::usage::filter_quota_windows;
+use crate::usage::{filter_quota_windows, LOW_QUOTA_REMAINING_PCT};
 use anyhow::{bail, Result};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -123,9 +124,14 @@ pub fn save_handoff_config(paths: &HerdallPaths, cfg: &HandoffConfig) -> Result<
 /// `allowed_repo_roots` directories (canonicalized to prevent symlink/.. traversal).
 pub fn validate_plan_handoff_repo(cfg: &HandoffConfig, repo_root: &str) -> Result<PathBuf> {
     let candidate = fs::canonicalize(Path::new(repo_root))
-        .map_err(|_| anyhow::anyhow!("target repository directory does not exist"))?;
+        .map_err(|_| {
+            PhoneError::new(
+                phone_error::FOLDER_MISSING,
+                "target repository directory does not exist",
+            )
+        })?;
     if !candidate.is_dir() {
-        bail!("target path is not a directory");
+        return phone_error::fail(phone_error::FOLDER_MISSING, "target path is not a directory");
     }
     for allowed in &cfg.allowed_repo_roots {
         if let Ok(canon_allowed) = fs::canonicalize(Path::new(allowed)) {
@@ -134,7 +140,10 @@ pub fn validate_plan_handoff_repo(cfg: &HandoffConfig, repo_root: &str) -> Resul
             }
         }
     }
-    bail!("repository is not in the Mac Baton Pass 2.0 allowed_repo_roots whitelist");
+    phone_error::fail(
+        phone_error::FOLDER_NOT_ALLOWED,
+        "repository is not in the Mac Baton Pass 2.0 allowed_repo_roots whitelist",
+    )
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -181,9 +190,12 @@ pub fn build_plan_mode_command_spec(
                 prompt,
             ],
         }),
-        other => bail!(
-            "remote Plan-Mode handoff only supports Tier-1 CLI agents (claude, codex, gemini); got {}",
-            other.as_str()
+        other => phone_error::fail(
+            phone_error::AGENT_UNSUPPORTED,
+            format!(
+                "remote Plan-Mode handoff only supports Tier-1 CLI agents (claude, codex, gemini); got {}",
+                other.as_str()
+            ),
         ),
     }
 }
@@ -219,7 +231,9 @@ pub fn extract_native_session_id(agent: AgentKind, session_key: &str) -> Result<
 /// Sanitizes an idle-session reply prompt using Herdall's steering sanitizer (BiDi/control strip + 500-char cap).
 pub fn sanitize_idle_reply_prompt(raw: &str) -> Result<String> {
     crate::steering::sanitize_steering_text(raw)
-        .ok_or_else(|| anyhow::anyhow!("reply prompt cannot be empty"))
+        .ok_or_else(|| {
+            PhoneError::new(phone_error::EMPTY_TEXT, "reply prompt cannot be empty").into()
+        })
 }
 
 /// Builds a strictly allowlisted Tier-1 CLI argv spec for resuming an idle session with a user reply.
@@ -268,9 +282,12 @@ pub fn build_idle_resume_command_spec(
                 clean_prompt,
             ],
         }),
-        other => bail!(
-            "idle session reply only supports Tier-1 CLI agents (claude, codex, gemini); got {}",
-            other.as_str()
+        other => phone_error::fail(
+            phone_error::AGENT_UNSUPPORTED,
+            format!(
+                "idle session reply only supports Tier-1 CLI agents (claude, codex, gemini); got {}",
+                other.as_str()
+            ),
         ),
     }
 }
@@ -294,10 +311,13 @@ pub fn spawn_idle_session_reply(
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
     let mut child = cmd.spawn().map_err(|e| {
-        anyhow::anyhow!(
-            "failed to resume {} session (is `{}` installed?): {e}",
-            agent.as_str(),
-            spec.program
+        PhoneError::new(
+            phone_error::START_FAILED,
+            format!(
+                "failed to resume {} session (is `{}` installed?): {e}",
+                agent.as_str(),
+                spec.program
+            ),
         )
     })?;
     let pid = child.id();
@@ -373,8 +393,11 @@ impl HandoffSlotGuard {
         let mut cur = ACTIVE_HANDOFF_LAUNCHES.load(Ordering::SeqCst);
         loop {
             if cur >= MAX_CONCURRENT_HANDOFF_LAUNCHES {
-                bail!(
-                    "{HANDOFF_CAPACITY_ERROR_PREFIX} (max {MAX_CONCURRENT_HANDOFF_LAUNCHES} active); wait for an existing handoff to finish"
+                return phone_error::fail(
+                    phone_error::TOO_BUSY,
+                    format!(
+                        "{HANDOFF_CAPACITY_ERROR_PREFIX} (max {MAX_CONCURRENT_HANDOFF_LAUNCHES} active); wait for an existing handoff to finish"
+                    ),
                 );
             }
             match ACTIVE_HANDOFF_LAUNCHES.compare_exchange(
@@ -432,10 +455,13 @@ pub fn spawn_plan_mode_handoff(
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
     let mut child = cmd.spawn().map_err(|e| {
-        anyhow::anyhow!(
-            "failed to launch {} in Plan Mode (is `{}` installed?): {e}",
-            target_agent.as_str(),
-            spec.program
+        PhoneError::new(
+            phone_error::START_FAILED,
+            format!(
+                "failed to launch {} in Plan Mode (is `{}` installed?): {e}",
+                target_agent.as_str(),
+                spec.program
+            ),
         )
     })?;
     let pid = child.id();
@@ -522,7 +548,7 @@ pub fn rank_handoff_candidates(
                 let rem = win.remaining_pct.min(100);
                 let tier = if rem == 0 {
                     3
-                } else if rem <= 25 {
+                } else if rem <= LOW_QUOTA_REMAINING_PCT {
                     2
                 } else {
                     0
@@ -586,7 +612,7 @@ pub fn select_auto_handoff_session<'a>(
                     .iter()
                     .find(|q| q.agent == s.agent)
                     .and_then(|q| binding_quota_window(q, now_ms))
-                    .is_some_and(|w| w.remaining_pct <= 25);
+                    .is_some_and(|w| w.remaining_pct <= LOW_QUOTA_REMAINING_PCT);
             if s.status.is_active() && (low_runway || primary_handoff_advisory(s).is_some()) {
                 return (1, -s.last_event_at_ms);
             }
@@ -1867,6 +1893,7 @@ mod tests {
         let g2 = HandoffSlotGuard::try_acquire().unwrap();
         let err = HandoffSlotGuard::try_acquire().unwrap_err();
         assert!(err.to_string().contains(HANDOFF_CAPACITY_ERROR_PREFIX));
+        assert_eq!(phone_error::code_of(&err), phone_error::TOO_BUSY);
         drop(g1);
         let g3 = HandoffSlotGuard::try_acquire().unwrap();
         drop(g2);

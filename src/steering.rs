@@ -1,7 +1,8 @@
 use crate::paths::HerdallPaths;
+use crate::phone_error;
 use crate::protocol::AgentKind;
 use crate::redact::{redact_secrets, truncate_utf8};
-use anyhow::{bail, Result};
+use anyhow::Result;
 use chrono::Utc;
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
@@ -308,7 +309,10 @@ impl SteeringBroker {
         now_ms: i64,
     ) -> Result<(SteeringNote, SteeringSessionState)> {
         let Some(text) = sanitize_steering_text(raw_text) else {
-            bail!("steering note is empty after sanitization");
+            return phone_error::fail(
+                phone_error::EMPTY_TEXT,
+                "steering note is empty after sanitization",
+            );
         };
         let note = SteeringNote {
             note_id: new_note_id(),
@@ -332,7 +336,10 @@ impl SteeringBroker {
             }
             let q = guard.notes.entry(session_key.to_string()).or_default();
             if q.len() >= MAX_NOTES_PER_SESSION {
-                bail!("session already has maximum {MAX_NOTES_PER_SESSION} queued steering notes");
+                return phone_error::fail(
+                    phone_error::TOO_MANY_NOTES,
+                    format!("session already has maximum {MAX_NOTES_PER_SESSION} queued steering notes"),
+                );
             }
             q.push_back(note.clone());
             session_state_locked(&guard, session_key)

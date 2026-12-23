@@ -2,6 +2,7 @@ use crate::a2ui::{
     AgentFunctionResponseEnvelope, CallAgentFunctionEnvelope, A2UI_VERSION,
 };
 use crate::engine::SessionEngine;
+use crate::phone_error;
 use chrono::Utc;
 use serde_json::json;
 
@@ -17,6 +18,7 @@ pub async fn dispatch_a2ui_action(
             false,
             AgentFunctionResponseEnvelope::err(
                 call.call_id,
+                phone_error::BAD_REQUEST,
                 format!("unsupported A2UI version '{}'; expected '{A2UI_VERSION}'", req.version),
             ),
         );
@@ -34,6 +36,7 @@ pub async fn dispatch_a2ui_action(
             false,
             AgentFunctionResponseEnvelope::err(
                 call.call_id,
+                phone_error::BAD_REQUEST,
                 "missing required argument 'session_key'",
             ),
         );
@@ -58,12 +61,17 @@ pub async fn dispatch_a2ui_action(
                 false,
                 AgentFunctionResponseEnvelope::err(
                     call.call_id,
+                    phone_error::SESSION_NOT_FOUND,
                     format!("session not found: {session_key}"),
                 ),
             ),
             Err(e) => (
                 false,
-                AgentFunctionResponseEnvelope::err(call.call_id, format!("action failed: {e}")),
+                AgentFunctionResponseEnvelope::err(
+                    call.call_id,
+                    phone_error::FAILED,
+                    format!("action failed: {e}"),
+                ),
             ),
         };
     }
@@ -79,6 +87,7 @@ pub async fn dispatch_a2ui_action(
                 false,
                 AgentFunctionResponseEnvelope::err(
                     call.call_id,
+                    phone_error::BAD_REQUEST,
                     format!("unsupported or disallowed action '{other}'"),
                 ),
             );
@@ -106,12 +115,17 @@ pub async fn dispatch_a2ui_action(
             false,
             AgentFunctionResponseEnvelope::err(
                 call.call_id,
+                phone_error::SESSION_NOT_FOUND,
                 format!("session not found: {session_key}"),
             ),
         ),
         Err(e) => (
             false,
-            AgentFunctionResponseEnvelope::err(call.call_id, format!("action failed: {e}")),
+            AgentFunctionResponseEnvelope::err(
+                call.call_id,
+                phone_error::FAILED,
+                format!("action failed: {e}"),
+            ),
         ),
     }
 }

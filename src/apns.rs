@@ -1,12 +1,14 @@
 use crate::engine::SessionEngine;
+use crate::gate::GateBroker;
 use crate::paths::HerdallPaths;
 use crate::protocol::{
     ActivityPhase, AgentKind, AgentSurface, RunKind, SessionSnapshot, SessionStatus, StreamEvent,
     WaitReason,
 };
+use crate::quota_alerts::{low_quota_alerts, QuotaAlert};
 use crate::relay::crypto::{decode_b64url_32, encrypt_fcm_envelope};
 use crate::relay::RelayConfig;
-use crate::store::{DevicePushTokens, PushTokenUpdate, SqliteStore};
+use crate::store::{ActivePushTarget, DevicePushTokens, PushTokenUpdate, SqliteStore};
 use anyhow::{anyhow, bail, Context, Result};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
@@ -263,6 +265,16 @@ struct AndroidFcmAlertPayload {
     host_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     room_id: Option<String>,
+    /// Absent for session alerts, `quota_low` for a low account limit. Apps that do not know it
+    /// show the title and body as a completion alert.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    quota_window: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    remaining_pct: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    resets_at_ms: Option<i64>,
 }
 
 pub struct ApnsJwtSigner {
@@ -407,6 +419,98 @@ struct DispatcherTelemetry {
     last_error: Option<String>,
 }
 
+/// One alert, rendered for every transport.
+#[derive(Clone)]
+struct OutgoingAlert {
+    collapse_id: String,
+    apns_priority: u8,
+    direct_payload: serde_json::Value,
+    relay_alert: serde_json::Value,
+    fcm_priority: &'static str,
+    fcm_payload: AndroidFcmAlertPayload,
+}
+
+/// Actions of an alert that only offers Mute. Every iOS app registers it; older ones without it show
+/// no button.
+const CATEGORY_MUTE_ONLY: &str = "HERDALL_SESSION";
+
+impl OutgoingAlert {
+    /// The same alert for a phone that may not answer: no request to hand back, only Mute.
+    fn without_request(&self) -> Self {
+        let mut alert = self.clone();
+        if let Some(root) = alert.direct_payload.as_object_mut() {
+            root.remove("gate_id");
+            root.remove("payload_digest");
+            if let Some(aps) = root.get_mut("aps").and_then(|a| a.as_object_mut()) {
+                if aps.contains_key("category") {
+                    aps.insert("category".into(), CATEGORY_MUTE_ONLY.into());
+                }
+            }
+        }
+        // The relay passes only the answer category on. The phone adds Mute itself.
+        if let Some(root) = alert.relay_alert.as_object_mut() {
+            root.remove("gate_id");
+            root.remove("payload_digest");
+            root.remove("category");
+        }
+        alert.fcm_payload.gate_id = None;
+        alert.fcm_payload.payload_digest = None;
+        alert
+    }
+}
+
+/// What the phones' Live Activities show, so nothing is sent twice.
+#[derive(Default)]
+struct LiveActivityMemory {
+    /// The state as an answering phone sees it.
+    state: Option<String>,
+    /// The last variant per device: with the request, or without it for a watch-only phone.
+    devices: HashMap<String, String>,
+}
+
+/// What a phone's Live Activity needs in this round.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LiveActivityPush {
+    None,
+    /// Only what this phone may do changed. That updates a running activity, it never starts one.
+    UpdateOnly,
+    Full,
+}
+
+impl LiveActivityMemory {
+    fn note_state(&mut self, state: &ApnsLiveActivityContentState) -> bool {
+        let fingerprint = live_state_fingerprint(state);
+        if self.state.as_deref() == Some(fingerprint.as_str()) {
+            return false;
+        }
+        self.state = Some(fingerprint);
+        true
+    }
+
+    fn note_device(
+        &mut self,
+        device_id: &str,
+        variant: &ApnsLiveActivityContentState,
+        state_changed: bool,
+    ) -> LiveActivityPush {
+        let fingerprint = live_state_fingerprint(variant);
+        let previous = self
+            .devices
+            .insert(device_id.to_string(), fingerprint.clone());
+        match previous {
+            Some(last) if last == fingerprint => LiveActivityPush::None,
+            _ if state_changed => LiveActivityPush::Full,
+            Some(_) => LiveActivityPush::UpdateOnly,
+            None => LiveActivityPush::None,
+        }
+    }
+
+    fn clear(&mut self) {
+        self.state = None;
+        self.devices.clear();
+    }
+}
+
 struct ActiveApnsClient {
     config: ApnsConfig,
     signer: ApnsJwtSigner,
@@ -421,6 +525,8 @@ pub struct ApnsDispatcher {
     relay_http: reqwest::Client,
     relay_rx: watch::Receiver<RelayConfig>,
     telemetry: Mutex<DispatcherTelemetry>,
+    /// Says which phone may answer. Without it no push offers an answer.
+    gate: Option<Arc<GateBroker>>,
 }
 
 impl ApnsDispatcher {
@@ -483,7 +589,28 @@ impl ApnsDispatcher {
                 last_push_at_ms: None,
                 last_error: init_error,
             }),
+            gate: None,
         }
+    }
+
+    pub fn with_gate(mut self, gate: Arc<GateBroker>) -> Self {
+        self.gate = Some(gate);
+        self
+    }
+
+    fn may_answer(&self, device_id: &str) -> bool {
+        self.gate
+            .as_ref()
+            .is_some_and(|gate| gate.may_device_answer(device_id))
+    }
+
+    /// The part of a low-limit alert's id that names this computer. A phone stores it with the
+    /// paired computer, so a tap opens the right one also without a room id.
+    pub fn alert_host_tag(&self) -> String {
+        short_sha256(alert_host_scope(
+            &self.relay_rx.borrow().room_id(),
+            &self.host_name,
+        ))
     }
 
     fn build_active_client(config: ApnsConfig) -> Result<ActiveApnsClient> {
@@ -508,7 +635,8 @@ impl ApnsDispatcher {
         self.client.is_some() || self.relay_rx.borrow().enabled
     }
 
-    fn current_long_turn_secs(&self) -> u64 {
+    /// How long a turn has to take for a "finished" alert; `0` switches those alerts off.
+    pub fn current_long_turn_secs(&self) -> u64 {
         self.client
             .as_ref()
             .map(|c| c.config.long_turn_notify_secs)
@@ -577,14 +705,7 @@ impl ApnsDispatcher {
             };
         }
 
-        let db_path = self.db_path.clone();
-        let targets = tokio::task::spawn_blocking(move || {
-            SqliteStore::open_reader(&db_path)
-                .and_then(|s| s.list_active_push_targets())
-                .unwrap_or_default()
-        })
-        .await
-        .unwrap_or_default();
+        let targets = self.load_push_targets().await;
 
         if targets.is_empty() {
             return ApnsTestResponse {
@@ -689,6 +810,10 @@ impl ApnsDispatcher {
                             subtitle: None,
                             host_name: Some(non_empty_utf16(&self.host_name, 64, "Herdall Host")),
                             room_id: Some(relay_cfg.room_id()),
+                            kind: None,
+                            quota_window: None,
+                            remaining_pct: None,
+                            resets_at_ms: None,
                         };
                         if let Ok(plain) = serde_json::to_vec(&payload) {
                             if let Ok(enc) = encrypt_fcm_envelope(&key_32, &dev.device_id, &plain) {
@@ -751,13 +876,15 @@ impl ApnsDispatcher {
         mut stop_rx: watch::Receiver<bool>,
     ) {
         let mut relay_rx = self.relay_rx.clone();
+        let mut gate_rx = self.gate.as_ref().map(|gate| gate.subscribe_config());
         let mut rx = engine.subscribe();
         let mut alerted_transitions: HashSet<(String, String, i64)> = HashSet::new();
         let mut last_active_session_key: Option<String> = None;
-        let mut last_live_fingerprint: Option<String> = None;
+        let mut live_memory = LiveActivityMemory::default();
         let mut last_live_push_at: Option<Instant> = None;
         let mut last_pts_attempt: HashMap<String, Instant> = HashMap::new();
         let mut retry_after: HashMap<String, Instant> = HashMap::new();
+        let mut quota_alerted_agents: HashSet<AgentKind> = HashSet::new();
         let mut pending_debounce = false;
         let mut was_active = self.client.is_some() || relay_rx.borrow().enabled;
 
@@ -775,6 +902,7 @@ impl ApnsDispatcher {
         loop {
             let mut urgent_trigger = false;
             let mut normal_trigger = false;
+            let mut quota_trigger = false;
 
             tokio::select! {
                 biased;
@@ -799,6 +927,15 @@ impl ApnsDispatcher {
                     was_active = now_active;
                     continue;
                 }
+                // A phone's permission changed: its Live Activity has to follow.
+                _ = async {
+                    match gate_rx.as_mut() {
+                        Some(changed) => changed.changed().await.is_ok(),
+                        None => std::future::pending().await,
+                    }
+                } => {
+                    urgent_trigger = true;
+                }
                 ev = rx.recv() => {
                     match ev {
                         Ok(StreamEvent::SessionUpdated { session, .. }) => {
@@ -820,12 +957,15 @@ impl ApnsDispatcher {
                         Ok(StreamEvent::InitialSnapshot { .. }) => {
                             normal_trigger = true;
                         }
+                        Ok(StreamEvent::QuotasUpdated { .. }) => {
+                            quota_trigger = true;
+                        }
                         Ok(StreamEvent::EventAppended { .. })
-                        | Ok(StreamEvent::QuotasUpdated { .. })
                         | Ok(StreamEvent::FlightLogUpdated { .. })
                         | Ok(StreamEvent::HostPowerUpdated { .. }) => {}
                         Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
                             urgent_trigger = true;
+                            quota_trigger = true;
                         }
                         Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
                     }
@@ -844,6 +984,16 @@ impl ApnsDispatcher {
             let relay_cfg = relay_rx.borrow().clone();
             if self.client.is_none() && !relay_cfg.enabled {
                 continue;
+            }
+
+            if quota_trigger {
+                self.dispatch_quota_alerts(
+                    &engine,
+                    &relay_cfg,
+                    &mut quota_alerted_agents,
+                    &mut retry_after,
+                )
+                .await;
             }
 
             if !urgent_trigger && !normal_trigger {
@@ -866,7 +1016,7 @@ impl ApnsDispatcher {
                 &relay_cfg,
                 &mut alerted_transitions,
                 &mut last_active_session_key,
-                &mut last_live_fingerprint,
+                &mut live_memory,
                 &mut last_live_push_at,
                 &mut last_pts_attempt,
                 &mut retry_after,
@@ -903,6 +1053,213 @@ impl ApnsDispatcher {
         }
     }
 
+    async fn load_push_targets(&self) -> Vec<ActivePushTarget> {
+        let db_path = self.db_path.clone();
+        tokio::task::spawn_blocking(move || {
+            SqliteStore::open_reader(&db_path)
+                .and_then(|s| s.list_active_push_targets())
+                .unwrap_or_default()
+        })
+        .await
+        .unwrap_or_default()
+    }
+
+    /// Whether `deliver_alert` has a way to reach this phone right now.
+    fn can_deliver_alert(&self, relay_cfg: &RelayConfig, target: &ActivePushTarget) -> bool {
+        let dev = &target.tokens;
+        let ios = dev.alert_token.is_some()
+            && (self.client.is_some() || (relay_cfg.enabled && dev.alert_grant.is_some()));
+        let android = relay_cfg.enabled
+            && dev.fcm_token.is_some()
+            && dev.fcm_grant.is_some()
+            && target.e2ee_key.is_some();
+        ios || android
+    }
+
+    /// Sends one alert to every phone: iOS over direct APNs when configured, else the relay;
+    /// Android always end-to-end encrypted over the relay.
+    async fn deliver_alert(
+        &self,
+        relay_cfg: &RelayConfig,
+        targets: &[ActivePushTarget],
+        alert: &OutgoingAlert,
+        retry_after: &mut HashMap<String, Instant>,
+    ) {
+        let watch_only = alert.without_request();
+        for target in targets {
+            let dev = &target.tokens;
+            let alert = if self.may_answer(&dev.device_id) {
+                alert
+            } else {
+                &watch_only
+            };
+            if let Some(ref alert_tok) = dev.alert_token {
+                if let Some(ref active) = self.client {
+                    let _ = self
+                        .send_apns_request(
+                            active,
+                            dev,
+                            "alert_token",
+                            alert_tok,
+                            "alert",
+                            &active.config.bundle_id,
+                            alert.apns_priority,
+                            Some(&alert.collapse_id),
+                            &alert.direct_payload,
+                        )
+                        .await;
+                } else if relay_cfg.enabled {
+                    if let Some(ref grant) = dev.alert_grant {
+                        let req_body = serde_json::json!({
+                            "platform": "ios",
+                            "kind": "alert",
+                            "token": alert_tok,
+                            "grant": grant,
+                            "alert": &alert.relay_alert
+                        });
+                        let _ = self
+                            .send_relay_push(
+                                relay_cfg,
+                                &dev.device_id,
+                                &dev.apns_env,
+                                "alert_token",
+                                "alert_grant",
+                                alert_tok,
+                                "alert",
+                                &req_body,
+                                retry_after,
+                            )
+                            .await;
+                    }
+                }
+            }
+
+            if !relay_cfg.enabled {
+                continue;
+            }
+            let (Some(fcm_tok), Some(fcm_grant), Some(key_b64)) = (
+                dev.fcm_token.as_ref(),
+                dev.fcm_grant.as_ref(),
+                target.e2ee_key.as_ref(),
+            ) else {
+                continue;
+            };
+            let Ok(key_32) = decode_b64url_32(key_b64) else {
+                continue;
+            };
+            let Ok(plain) = serde_json::to_vec(&alert.fcm_payload) else {
+                continue;
+            };
+            let Ok(enc) = encrypt_fcm_envelope(&key_32, &dev.device_id, &plain) else {
+                continue;
+            };
+            let req_body = serde_json::json!({
+                "platform": "android",
+                "kind": "fcm",
+                "token": fcm_tok,
+                "grant": fcm_grant,
+                "fcm": {
+                    "priority": alert.fcm_priority,
+                    "collapse_key": &alert.collapse_id,
+                    "e": enc
+                }
+            });
+            let _ = self
+                .send_relay_push(
+                    relay_cfg,
+                    &dev.device_id,
+                    "fcm",
+                    "fcm_token",
+                    "fcm_grant",
+                    fcm_tok,
+                    "fcm",
+                    &req_body,
+                    retry_after,
+                )
+                .await;
+        }
+    }
+
+    /// One low-priority alert per agent, window and reset period once an account limit runs low.
+    /// The period is claimed in SQLite before sending, so a restart or a failed send never
+    /// repeats it. An agent's first round after start sends only its lowest window
+    /// (`alerted_agents` holds the agents past that round).
+    async fn dispatch_quota_alerts(
+        &self,
+        engine: &SessionEngine,
+        relay_cfg: &RelayConfig,
+        alerted_agents: &mut HashSet<AgentKind>,
+        retry_after: &mut HashMap<String, Instant>,
+    ) {
+        // `0` switches informational alerts (finished turns) off; this is one of them.
+        if self.current_long_turn_secs() == 0 {
+            return;
+        }
+        let now_ms = Utc::now().timestamp_millis();
+        let Ok((_, _, quotas)) = engine.list_sessions_and_quotas(false, now_ms).await else {
+            return;
+        };
+        let low = low_quota_alerts(&quotas, now_ms);
+        if low.is_empty() {
+            return;
+        }
+        // Nobody to tell: leave the period unclaimed for a phone that pairs later.
+        let targets = self.load_push_targets().await;
+        if !targets.iter().any(|t| self.can_deliver_alert(relay_cfg, t)) {
+            return;
+        }
+
+        let db_path = self.db_path.clone();
+        let claimed = tokio::task::spawn_blocking(move || -> Result<Vec<QuotaAlert>> {
+            let mut store = SqliteStore::open_rw(&db_path)?;
+            let mut claimed = Vec::new();
+            for a in low {
+                if store.claim_quota_alert(
+                    a.agent.as_str(),
+                    a.window_label,
+                    a.period_marker_ms,
+                    a.period_end_ms,
+                    now_ms,
+                )? {
+                    claimed.push(a);
+                }
+            }
+            Ok(claimed)
+        })
+        .await
+        .map_err(anyhow::Error::from)
+        .and_then(|r| r);
+        let claimed = match claimed {
+            Ok(c) => c,
+            Err(e) => {
+                warn!("failed to record low-limit alert, not sending it: {e:#}");
+                return;
+            }
+        };
+
+        let room_id = relay_cfg.room_id();
+        let first_round: HashSet<AgentKind> = claimed
+            .iter()
+            .map(|a| a.agent)
+            .filter(|a| !alerted_agents.contains(a))
+            .collect();
+        for quota in &claimed {
+            if !alerted_agents.insert(quota.agent) && first_round.contains(&quota.agent) {
+                continue;
+            }
+            let alert = build_quota_alert(
+                quota,
+                &chrono::Local,
+                now_ms,
+                &self.host_name,
+                &room_id,
+                relay_cfg.push_privacy_mode,
+            );
+            self.deliver_alert(relay_cfg, &targets, &alert, retry_after)
+                .await;
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     async fn dispatch_cycle(
         &self,
@@ -910,7 +1267,7 @@ impl ApnsDispatcher {
         relay_cfg: &RelayConfig,
         alerted_transitions: &mut HashSet<(String, String, i64)>,
         last_active_session_key: &mut Option<String>,
-        last_live_fingerprint: &mut Option<String>,
+        live_memory: &mut LiveActivityMemory,
         last_live_push_at: &mut Option<Instant>,
         last_pts_attempt: &mut HashMap<String, Instant>,
         retry_after: &mut HashMap<String, Instant>,
@@ -929,14 +1286,7 @@ impl ApnsDispatcher {
             return;
         };
 
-        let db_path = self.db_path.clone();
-        let targets = tokio::task::spawn_blocking(move || {
-            SqliteStore::open_reader(&db_path)
-                .and_then(|s| s.list_active_push_targets())
-                .unwrap_or_default()
-        })
-        .await
-        .unwrap_or_default();
+        let targets = self.load_push_targets().await;
 
         if targets.is_empty() {
             return;
@@ -971,10 +1321,6 @@ impl ApnsDispatcher {
                 continue;
             }
 
-            let direct_alert_payload = self
-                .client
-                .as_ref()
-                .map(|_| build_alert_payload_with_privacy(s, relay_cfg.push_privacy_mode));
             let (title, subtitle, body, is_completion) = extract_alert_fields(s);
             let room_id = relay_cfg.room_id();
             let host_scope = if !room_id.trim().is_empty() {
@@ -984,114 +1330,35 @@ impl ApnsDispatcher {
             };
             let collapse_id = host_scoped_alert_collapse_id(host_scope, &s.session_key);
 
-            for target in &targets {
-                let dev = &target.tokens;
-                // iOS Alert: Direct .p8 if configured, else Relay
-                if let Some(ref alert_tok) = dev.alert_token {
-                    if let (Some(active), Some(payload)) =
-                        (self.client.as_ref(), direct_alert_payload.as_ref())
-                    {
-                        let _ = self
-                            .send_apns_request(
-                                active,
-                                dev,
-                                "alert_token",
-                                alert_tok,
-                                "alert",
-                                &active.config.bundle_id,
-                                alert_apns_priority(is_completion),
-                                Some(&collapse_id),
-                                payload,
-                            )
-                            .await;
-                    } else if relay_cfg.enabled {
-                        if let Some(ref grant) = dev.alert_grant {
-                            let alert_obj = if relay_cfg.push_privacy_mode {
-                                build_relay_privacy_alert_object(&collapse_id, is_completion)
-                            } else {
-                                build_relay_alert_object_with_host(
-                                    &title,
-                                    &subtitle,
-                                    &body,
-                                    s,
-                                    &collapse_id,
-                                    is_completion,
-                                    Some(&self.host_name),
-                                    Some(&room_id),
-                                )
-                            };
-                            let req_body = serde_json::json!({
-                                "platform": "ios",
-                                "kind": "alert",
-                                "token": alert_tok,
-                                "grant": grant,
-                                "alert": alert_obj
-                            });
-                            let _ = self
-                                .send_relay_push(
-                                    relay_cfg,
-                                    &dev.device_id,
-                                    &dev.apns_env,
-                                    "alert_token",
-                                    "alert_grant",
-                                    alert_tok,
-                                    "alert",
-                                    &req_body,
-                                    retry_after,
-                                )
-                                .await;
-                        }
-                    }
-                }
-
-                // Android E2EE FCM: always end-to-end encrypted!
-                if relay_cfg.enabled {
-                    if let (Some(fcm_tok), Some(fcm_grant), Some(key_b64)) = (
-                        dev.fcm_token.as_ref(),
-                        dev.fcm_grant.as_ref(),
-                        target.e2ee_key.as_ref(),
-                    ) {
-                        if let Ok(key_32) = decode_b64url_32(key_b64) {
-                            let fcm_inner = build_android_fcm_alert_payload_with_host(
-                                s,
-                                since_ms,
-                                Some(&self.host_name),
-                                Some(&room_id),
-                            );
-                            if let Ok(plain) = serde_json::to_vec(&fcm_inner) {
-                                if let Ok(enc) =
-                                    encrypt_fcm_envelope(&key_32, &dev.device_id, &plain)
-                                {
-                                    let req_body = serde_json::json!({
-                                        "platform": "android",
-                                        "kind": "fcm",
-                                        "token": fcm_tok,
-                                        "grant": fcm_grant,
-                                        "fcm": {
-                                            "priority": "high",
-                                            "collapse_key": collapse_id,
-                                            "e": enc
-                                        }
-                                    });
-                                    let _ = self
-                                        .send_relay_push(
-                                            relay_cfg,
-                                            &dev.device_id,
-                                            "fcm",
-                                            "fcm_token",
-                                            "fcm_grant",
-                                            fcm_tok,
-                                            "fcm",
-                                            &req_body,
-                                            retry_after,
-                                        )
-                                        .await;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            let relay_alert = if relay_cfg.push_privacy_mode {
+                build_relay_privacy_alert_object(&collapse_id, is_completion)
+            } else {
+                build_relay_alert_object_with_host(
+                    &title,
+                    &subtitle,
+                    &body,
+                    s,
+                    &collapse_id,
+                    is_completion,
+                    Some(&self.host_name),
+                    Some(&room_id),
+                )
+            };
+            let alert = OutgoingAlert {
+                collapse_id,
+                apns_priority: alert_apns_priority(is_completion),
+                direct_payload: build_alert_payload_with_privacy(s, relay_cfg.push_privacy_mode),
+                relay_alert,
+                fcm_priority: "high",
+                fcm_payload: build_android_fcm_alert_payload_with_host(
+                    s,
+                    since_ms,
+                    Some(&self.host_name),
+                    Some(&room_id),
+                ),
+            };
+            self.deliver_alert(relay_cfg, &targets, &alert, retry_after)
+                .await;
         }
 
         // 2. Live Activity pushes (update / start / rollover / end)
@@ -1115,21 +1382,35 @@ impl ApnsDispatcher {
 
         let Some(state) = projected else {
             *last_active_session_key = None;
-            *last_live_fingerprint = None;
+            live_memory.clear();
             return;
         };
 
-        let fingerprint = live_state_fingerprint(&state);
-        if last_live_fingerprint.as_deref() == Some(fingerprint.as_str()) {
-            return;
+        let state_changed = live_memory.note_state(&state);
+        let watch_only_state = state.without_request();
+        let pushes: Vec<(&ActivePushTarget, &ApnsLiveActivityContentState, LiveActivityPush)> = targets
+            .iter()
+            .map(|target| {
+                let device_id = target.tokens.device_id.as_str();
+                let variant = if self.may_answer(device_id) {
+                    &state
+                } else {
+                    &watch_only_state
+                };
+                let push = live_memory.note_device(device_id, variant, state_changed);
+                (target, variant, push)
+            })
+            .filter(|(_, _, push)| *push != LiveActivityPush::None)
+            .collect();
+        if state_changed || !pushes.is_empty() {
+            *last_live_push_at = Some(Instant::now());
         }
-        *last_live_fingerprint = Some(fingerprint);
-        *last_live_push_at = Some(Instant::now());
 
         if state.phase == "completed" {
             *last_active_session_key = None;
+            // A finished session has no request, so this is the same for every phone.
             let end_payload = build_live_activity_end_payload(&state, now_sec, now_sec + 15 * 60);
-            for target in &targets {
+            for (target, _, _) in &pushes {
                 let dev = &target.tokens;
                 if let Some(ref la_tok) = dev.live_activity_token {
                     if let Some(ref active) = self.client {
@@ -1185,8 +1466,6 @@ impl ApnsDispatcher {
         }
 
         *last_active_session_key = Some(state.session_key.clone());
-        let update_payload = build_live_activity_update_payload(&state, now_sec);
-        let start_payload = build_live_activity_start_payload(&self.host_name, &state, now_sec);
         let priority = if state.is_attention { 10 } else { 5 };
         let start_alert_title = non_empty_utf16(
             &format!("{} · {}", state.headline_project, state.harness_name),
@@ -1195,8 +1474,13 @@ impl ApnsDispatcher {
         );
         let start_alert_body = non_empty_utf16(&state.headline_detail, 256, "Agent active");
 
-        for target in &targets {
+        for (target, state, push) in pushes {
             let dev = &target.tokens;
+            if push == LiveActivityPush::UpdateOnly && dev.live_activity_token.is_none() {
+                continue;
+            }
+            let update_payload = build_live_activity_update_payload(state, now_sec);
+            let start_payload = build_live_activity_start_payload(&self.host_name, state, now_sec);
             let needs_rollover = dev
                 .live_activity_started_at_ms
                 .map(|started| now_ms.saturating_sub(started) >= LIVE_ACTIVITY_ROLLOVER_MS)
@@ -1229,7 +1513,7 @@ impl ApnsDispatcher {
                                 "live_activity": {
                                     "event": "update",
                                     "timestamp": now_sec,
-                                    "content_state": &state,
+                                    "content_state": state,
                                     "priority": priority
                                 }
                             });
@@ -1252,7 +1536,7 @@ impl ApnsDispatcher {
                 }
 
                 if dev.push_to_start_token.is_some() {
-                    let end_now = build_live_activity_end_payload(&state, now_sec, now_sec);
+                    let end_now = build_live_activity_end_payload(state, now_sec, now_sec);
                     if let Some(ref active) = self.client {
                         let la_topic = format!("{}.push-type.liveactivity", active.config.bundle_id);
                         let _ = self
@@ -1279,7 +1563,7 @@ impl ApnsDispatcher {
                                     "event": "end",
                                     "timestamp": now_sec,
                                     "dismissal_date": now_sec,
-                                    "content_state": &state,
+                                    "content_state": state,
                                     "priority": 10
                                 }
                             });
@@ -1336,7 +1620,7 @@ impl ApnsDispatcher {
                                     "event": "start",
                                     "timestamp": now_sec,
                                     "host_name": non_empty_utf16(&self.host_name, 64, "Herdall Host"),
-                                    "content_state": &state,
+                                    "content_state": state,
                                     "alert_title": &start_alert_title,
                                     "alert_body": &start_alert_body,
                                     "priority": 10
@@ -1971,14 +2255,6 @@ fn build_android_fcm_alert_payload_with_host(
     let (title, subtitle, body, is_completion) = extract_alert_fields(session);
     let pending_gate = session.waiting.as_ref().and_then(|w| w.gate.as_ref());
     let harness_name = non_empty_utf16(&subtitle, 64, session_agent_display_name(session));
-    let clean_host = host_name
-        .map(|h| truncate_utf16(h.trim(), 64))
-        .map(|h| h.trim().to_string())
-        .filter(|h| !h.is_empty());
-    let clean_room = room_id
-        .map(str::trim)
-        .filter(|r| !r.is_empty() && r.len() <= 96)
-        .map(ToString::to_string);
     AndroidFcmAlertPayload {
         title: truncate_chars(&title, 120),
         body: truncate_chars(&body, 256),
@@ -1992,8 +2268,142 @@ fn build_android_fcm_alert_payload_with_host(
         surface: Some(session.surface.as_str().to_string()),
         harness_name: Some(harness_name.clone()),
         subtitle: Some(harness_name),
-        host_name: clean_host,
-        room_id: clean_room,
+        host_name: host_name.and_then(clean_host_name),
+        room_id: room_id.and_then(clean_room_id),
+        kind: None,
+        quota_window: None,
+        remaining_pct: None,
+        resets_at_ms: None,
+    }
+}
+
+fn clean_host_name(host_name: &str) -> Option<String> {
+    let clean = truncate_utf16(host_name.trim(), 64).trim().to_string();
+    (!clean.is_empty()).then_some(clean)
+}
+
+fn clean_room_id(room_id: &str) -> Option<String> {
+    let clean = room_id.trim();
+    (!clean.is_empty() && clean.len() <= 96).then(|| clean.to_string())
+}
+
+const QUOTA_ALERT_KIND: &str = "quota_low";
+
+/// What names this computer in a collapse id: the room, or the name while there is no room.
+fn alert_host_scope<'a>(room_id: &'a str, host_name: &'a str) -> &'a str {
+    let room = room_id.trim();
+    if !room.is_empty() && room.len() <= 96 {
+        room
+    } else {
+        host_name
+    }
+}
+
+/// A low-limit alert goes out as a completion alert, which every app version and the relay
+/// accept. It has no session: iOS gets no `session_key` and Android an empty one, so a tap just
+/// opens the app. The collapse id is `herdall.quota.<computer>.<limit>[.<period>]` (iOS sees it as
+/// the notification identifier, the only marker that survives the relay's payload check). The limit
+/// part is the same on every computer. The period is the reset time in whole minutes since 1970;
+/// two computers on one account report it a few minutes apart, so phones compare it with a
+/// tolerance. It is left out when the reset is unknown and in private mode, where it would be a new
+/// readable fact.
+fn build_quota_alert<Tz: chrono::TimeZone>(
+    quota: &QuotaAlert,
+    tz: &Tz,
+    now_ms: i64,
+    host_name: &str,
+    room_id: &str,
+    privacy_mode: bool,
+) -> OutgoingAlert
+where
+    Tz::Offset: std::fmt::Display,
+{
+    let agent = quota.agent.as_str();
+    let title = quota.title(agent_display_name(quota.agent));
+    let body = quota.body(now_ms, tz);
+    let clean_room = clean_room_id(room_id);
+    let clean_host = clean_host_name(host_name);
+    let mut collapse_id = format!(
+        "herdall.quota.{}.{}",
+        short_sha256(alert_host_scope(room_id, host_name)),
+        short_sha256(&quota.id())
+    );
+    if let Some(reset) = quota.resets_at_ms.filter(|_| !privacy_mode) {
+        collapse_id.push_str(&format!(".{}", reset / 60_000));
+    }
+    let apns_priority = alert_apns_priority(true);
+
+    let (direct_payload, mut relay_alert) = if privacy_mode {
+        let body = "An agent limit is running low";
+        (
+            serde_json::json!({
+                "aps": {
+                    "alert": { "title": "Herdall", "body": body },
+                    "sound": "default",
+                    "interruption-level": "active",
+                    // The phone's extension has to see it to keep a second computer quiet.
+                    "mutable-content": 1,
+                }
+            }),
+            serde_json::json!({ "title": "Herdall", "body": body, "mutable_content": true }),
+        )
+    } else {
+        let mut relay = serde_json::json!({
+            "title": title,
+            "body": body,
+            "agent": agent,
+            "mutable_content": true,
+        });
+        if let Some(ref host) = clean_host {
+            relay["host_name"] = serde_json::json!(host);
+        }
+        let mut direct = serde_json::json!({
+            "aps": {
+                "alert": { "title": title, "body": body },
+                "sound": "default",
+                "interruption-level": "active",
+                "mutable-content": 1,
+            },
+            "kind": QUOTA_ALERT_KIND,
+            "agent": agent,
+            "quota_window": quota.window_label,
+            "remaining_pct": quota.remaining_pct,
+        });
+        if let Some(reset) = quota.resets_at_ms {
+            direct["resets_at_ms"] = serde_json::json!(reset);
+        }
+        (direct, relay)
+    };
+    relay_alert["collapse_id"] = serde_json::json!(collapse_id);
+    relay_alert["priority"] = serde_json::json!(apns_priority);
+
+    OutgoingAlert {
+        apns_priority,
+        direct_payload,
+        relay_alert,
+        fcm_priority: "normal",
+        fcm_payload: AndroidFcmAlertPayload {
+            title,
+            body,
+            session_key: String::new(),
+            // Part of the Android app's duplicate check, so it names the window.
+            status: format!("{QUOTA_ALERT_KIND}.{}", quota.id()),
+            since_ms: now_ms,
+            is_completion: true,
+            gate_id: None,
+            payload_digest: None,
+            agent: Some(agent.to_string()),
+            surface: None,
+            harness_name: None,
+            subtitle: None,
+            host_name: clean_host,
+            room_id: clean_room,
+            kind: Some(QUOTA_ALERT_KIND.to_string()),
+            quota_window: Some(quota.window_label.to_string()),
+            remaining_pct: Some(quota.remaining_pct),
+            resets_at_ms: quota.resets_at_ms,
+        },
+        collapse_id,
     }
 }
 
@@ -2630,6 +3040,17 @@ fn default_done_steps() -> Vec<ApnsStepItem> {
             state: "done".to_string(),
         })
         .collect()
+}
+
+impl ApnsLiveActivityContentState {
+    /// For a phone that may not answer.
+    fn without_request(&self) -> Self {
+        Self {
+            gate_id: None,
+            payload_digest: None,
+            ..self.clone()
+        }
+    }
 }
 
 fn live_state_fingerprint(state: &ApnsLiveActivityContentState) -> String {
@@ -4100,5 +4521,240 @@ mod tests {
         assert_ne!(cid_mac, cid_vps);
         assert!(cid_mac.len() <= 64);
         assert!(cid_vps.len() <= 64);
+    }
+
+    #[test]
+    fn a_phone_that_may_not_answer_gets_only_mute() {
+        let alert = OutgoingAlert {
+            collapse_id: "herdall.alert.a.b".into(),
+            apns_priority: 10,
+            direct_payload: serde_json::json!({
+                "aps": { "alert": { "title": "T" }, "category": "HERDALL_ATTENTION" },
+                "session_key": "claude:s1", "gate_id": "a", "payload_digest": "b",
+            }),
+            relay_alert: serde_json::json!({
+                "title": "T", "category": "HERDALL_ATTENTION", "session_key": "claude:s1",
+                "gate_id": "a", "payload_digest": "b",
+            }),
+            fcm_priority: "high",
+            fcm_payload: AndroidFcmAlertPayload {
+                title: "T".into(),
+                body: "B".into(),
+                session_key: "claude:s1".into(),
+                status: "waiting_input".into(),
+                since_ms: 1,
+                is_completion: false,
+                gate_id: Some("a".into()),
+                payload_digest: Some("b".into()),
+                agent: None,
+                surface: None,
+                harness_name: None,
+                subtitle: None,
+                host_name: None,
+                room_id: None,
+                kind: None,
+                quota_window: None,
+                remaining_pct: None,
+                resets_at_ms: None,
+            },
+        };
+        let watch_only = alert.without_request();
+        assert_eq!(watch_only.direct_payload["aps"]["category"], "HERDALL_SESSION");
+        for payload in [&watch_only.direct_payload, &watch_only.relay_alert] {
+            assert_eq!(payload["session_key"], "claude:s1");
+            assert!(payload.get("gate_id").is_none() && payload.get("payload_digest").is_none());
+        }
+        assert!(watch_only.relay_alert.get("category").is_none());
+        assert_eq!(watch_only.fcm_payload.gate_id, None);
+        assert_eq!(watch_only.fcm_payload.payload_digest, None);
+        assert_eq!(watch_only.collapse_id, alert.collapse_id);
+        // The original is untouched, and an alert without actions stays without them.
+        assert_eq!(alert.direct_payload["gate_id"], "a");
+        let mut done = alert.clone();
+        done.direct_payload = serde_json::json!({ "aps": { "alert": { "title": "T" } } });
+        assert!(done.without_request().direct_payload["aps"].get("category").is_none());
+    }
+
+    #[test]
+    fn live_activity_memory_is_kept_per_phone() {
+        use LiveActivityPush::{Full, None as Nothing, UpdateOnly};
+        let waiting = ApnsLiveActivityContentState {
+            phase: "waiting".into(),
+            session_key: "claude:s1".into(),
+            deep_link_uri: String::new(),
+            running_count: 0,
+            waiting_count: 1,
+            error_count: 0,
+            headline_agent: "CC".into(),
+            harness_name: "Claude".into(),
+            headline_project: "demo".into(),
+            headline_detail: "Run tests".into(),
+            hero_metric: None,
+            compact_chip_text: "WAIT".into(),
+            progress_fraction: None,
+            steps: vec![],
+            started_at_ms: 1,
+            is_attention: true,
+            updated_at_ms: 2,
+            gate_id: Some("a".repeat(32)),
+            payload_digest: Some("b".repeat(64)),
+        };
+        let watch_only = waiting.without_request();
+        let mut memory = LiveActivityMemory::default();
+        assert!(memory.note_state(&waiting));
+        assert_eq!(memory.note_device("answers", &waiting, true), Full);
+        assert_eq!(memory.note_device("watches", &watch_only, true), Full);
+
+        // Only the clock moved.
+        let later = ApnsLiveActivityContentState { updated_at_ms: 9, ..waiting.clone() };
+        assert!(!memory.note_state(&later));
+        assert_eq!(memory.note_device("answers", &later, false), Nothing);
+        assert_eq!(memory.note_device("watches", &later.without_request(), false), Nothing);
+
+        // A new request with the same words means nothing to a phone that only watches.
+        let next = ApnsLiveActivityContentState { gate_id: Some("c".repeat(32)), ..waiting.clone() };
+        assert!(memory.note_state(&next));
+        assert_eq!(memory.note_device("answers", &next, true), Full);
+        assert_eq!(memory.note_device("watches", &next.without_request(), true), Nothing);
+
+        // A changed permission updates that phone alone and starts nothing.
+        assert!(!memory.note_state(&next));
+        assert_eq!(memory.note_device("watches", &next, false), UpdateOnly);
+        assert_eq!(memory.note_device("answers", &next, false), Nothing);
+        assert_eq!(memory.note_device("paired-later", &next, false), Nothing);
+        assert_eq!(memory.note_device("paired-later", &next.without_request(), false), UpdateOnly);
+    }
+
+    #[test]
+    fn limit_alert_id_names_computer_limit_and_period() {
+        let now_ms = 1_798_020_000_000;
+        let alert = |reset: Option<i64>, host: &str, room: &str, privacy| {
+            let quota = crate::protocol::AgentQuota {
+                agent: AgentKind::Antigravity,
+                windows: vec![crate::protocol::QuotaWindow {
+                    label: "7d".into(),
+                    remaining_pct: 3,
+                    resets_at_ms: reset,
+                    period: None,
+                }],
+                updated_at_ms: now_ms,
+            };
+            let due = low_quota_alerts(&[quota], now_ms).remove(0);
+            build_quota_alert(&due, &Utc, now_ms, host, room, privacy).collapse_id
+        };
+        let reset = now_ms + 86_400_000;
+        let one = alert(Some(reset), "Studio", "room-1", false);
+        let parts: Vec<&str> = one.strip_prefix("herdall.quota.").unwrap().split('.').collect();
+        assert_eq!(parts[0], short_sha256("room-1"));
+        assert_eq!(parts[1], short_sha256("antigravity.7d"));
+        assert_eq!(parts[2], (reset / 60_000).to_string());
+        assert!(one.len() <= 64, "{} bytes", one.len());
+
+        // Another computer on the same account differs in the first part only.
+        let two = alert(Some(reset), "Laptop", "", false);
+        assert_eq!(two.split('.').nth(2), Some(short_sha256("Laptop").as_str()));
+        assert_eq!(
+            two.split('.').skip(3).collect::<Vec<_>>(),
+            one.split('.').skip(3).collect::<Vec<_>>()
+        );
+        // No period without a known reset, and none in private mode.
+        assert_eq!(alert(None, "Studio", "room-1", false).split('.').count(), 4);
+        assert_eq!(alert(Some(reset), "Studio", "room-1", true).split('.').count(), 4);
+    }
+
+    #[test]
+    fn the_host_tag_of_health_is_the_one_in_the_alert() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let paths = HerdallPaths::from_root(tmp.path().join(".herdall"));
+        let relay = RelayConfig::generate_new(false).unwrap();
+        let room = relay.room_id();
+        let (_tx, rx) = watch::channel(relay);
+        let dispatcher =
+            ApnsDispatcher::from_paths_with_relay(&paths, tmp.path().join("x.db"), "Studio".into(), rx);
+        assert_eq!(dispatcher.alert_host_tag(), short_sha256(&room));
+        assert_eq!(dispatcher.current_long_turn_secs(), DEFAULT_LONG_TURN_NOTIFY_SECS);
+        // Without a gate broker nobody is offered an answer.
+        assert!(!dispatcher.may_answer("dev"));
+        let gate = Arc::new(GateBroker::new(paths, "ep"));
+        let dispatcher = dispatcher.with_gate(gate.clone());
+        assert!(!dispatcher.may_answer("dev"));
+        gate.update_config(crate::gate::GateConfigPatch {
+            enabled: Some(true),
+            allow_remote_lan: Some(true),
+            add_device_id: Some("dev".into()),
+            ..Default::default()
+        })
+        .unwrap();
+        assert!(dispatcher.may_answer("dev"));
+        assert!(!dispatcher.may_answer("other"));
+        gate.update_config(crate::gate::GateConfigPatch {
+            enabled: Some(false),
+            ..Default::default()
+        })
+        .unwrap();
+        assert!(!dispatcher.may_answer("dev"));
+    }
+
+    #[test]
+    fn quota_alert_is_a_quiet_sessionless_completion_alert_on_every_transport() {
+        let now_ms = 1_798_020_000_000;
+        let quota = crate::protocol::AgentQuota {
+            agent: AgentKind::Claude,
+            windows: vec![crate::protocol::QuotaWindow {
+                label: "5h".into(),
+                remaining_pct: 24,
+                resets_at_ms: Some(now_ms + 3_600_000),
+                period: None,
+            }],
+            updated_at_ms: now_ms,
+        };
+        let due = low_quota_alerts(&[quota], now_ms).remove(0);
+        let build = |privacy| build_quota_alert(&due, &Utc, now_ms, "Studio", "room-1", privacy);
+
+        let open = build(false);
+        assert_eq!(open.apns_priority, 5);
+        assert_eq!(open.fcm_priority, "normal");
+        assert!(open.collapse_id.starts_with("herdall.quota."));
+        assert!(open.collapse_id.len() <= 64);
+        for alert in [&open.direct_payload["aps"]["alert"], &open.relay_alert] {
+            assert_eq!(alert["title"], "Claude: 24% left");
+            assert_eq!(alert["body"], "5-hour limit. Resets at 11:00.");
+        }
+        assert_eq!(open.direct_payload["aps"]["sound"], "default");
+        assert_eq!(open.direct_payload["aps"]["interruption-level"], "active");
+        assert_eq!(open.direct_payload["kind"], "quota_low");
+        assert_eq!(open.relay_alert["priority"], 5);
+        assert_eq!(open.relay_alert["collapse_id"], open.collapse_id.as_str());
+        for payload in [&open.direct_payload, &open.direct_payload["aps"], &open.relay_alert] {
+            assert!(payload.get("session_key").is_none());
+            assert!(payload.get("deep_link").is_none());
+            assert!(payload.get("category").is_none());
+        }
+
+        // Every field the oldest Android payload requires is there; the empty key opens the app.
+        let fcm = serde_json::to_value(&open.fcm_payload).unwrap();
+        assert_eq!(fcm["session_key"], "");
+        assert_eq!(fcm["status"], "quota_low.claude.5h");
+        assert_eq!(fcm["since_ms"], now_ms);
+        assert_eq!(fcm["is_completion"], true);
+        assert_eq!(fcm["kind"], "quota_low");
+        assert_eq!(fcm["quota_window"], "5h");
+        assert_eq!(fcm["remaining_pct"], 24);
+        assert_eq!(fcm["resets_at_ms"], now_ms + 3_600_000);
+
+        // Privacy mode names neither the agent nor the number in anything Apple can read.
+        let private = build(true);
+        for text in [private.direct_payload.to_string(), private.relay_alert.to_string()] {
+            assert!(text.contains("An agent limit is running low"));
+            assert!(!text.to_lowercase().contains("claude"));
+            assert!(!text.contains("24"), "{text}");
+            assert!(!text.contains("Studio"));
+        }
+        assert_eq!(private.fcm_payload.title, "Claude: 24% left");
+        // On every path the phone's extension runs, or a second computer would ring again.
+        for alert in [&open, &private] {
+            assert_eq!(alert.direct_payload["aps"]["mutable-content"], 1);
+            assert_eq!(alert.relay_alert["mutable_content"], true);
+        }
     }
 }

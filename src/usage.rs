@@ -25,6 +25,9 @@ pub const QUOTA_FRESHNESS_KEEPALIVE_MS: i64 = 10 * 60 * 1000;
 pub const QUOTA_SHORT_WINDOW_TTL_MS: i64 = 6 * 60 * 60 * 1000;
 pub const QUOTA_MAX_AGE_MS: i64 = 24 * 60 * 60 * 1000;
 
+/// An account window with this much left or less counts as low: handoff ranking and the push alert.
+pub const LOW_QUOTA_REMAINING_PCT: u8 = 25;
+
 /// Returns a well-known fallback context window size (in tokens) when the agent itself did not
 /// report an explicit `context_window_tokens`. Unknown models return `None` so Herdall renders raw
 /// token counts rather than guessing fake percentages.

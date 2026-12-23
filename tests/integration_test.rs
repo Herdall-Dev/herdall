@@ -1191,6 +1191,7 @@ async fn file_preview_admin_api_health_endpoint_and_remote_router_isolation() {
         .json(&FilePreviewRequest {
             path: "hello.rs".into(),
             mode: "content".into(),
+            ..FilePreviewRequest::default()
         })
         .send()
         .await
@@ -1204,6 +1205,7 @@ async fn file_preview_admin_api_health_endpoint_and_remote_router_isolation() {
         .json(&FilePreviewRequest {
             path: "hello.rs".into(),
             mode: "content".into(),
+            ..FilePreviewRequest::default()
         })
         .send()
         .await
@@ -1217,6 +1219,7 @@ async fn file_preview_admin_api_health_endpoint_and_remote_router_isolation() {
         .json(&FilePreviewRequest {
             path: "hello.rs".into(),
             mode: "content".into(),
+            ..FilePreviewRequest::default()
         })
         .send()
         .await
@@ -1258,6 +1261,8 @@ async fn file_preview_admin_api_health_endpoint_and_remote_router_isolation() {
         .unwrap();
     assert_eq!(health_on.file_preview_mode, "all_touched");
     assert!(health_on.file_preview_remote_enabled);
+    assert_eq!(health_on.long_turn_notify_secs, Some(60));
+    assert_eq!(health_on.alert_host_tag.as_deref().map(str::len), Some(16));
 
     // 7. Enabled preview returns 200 OK with file content
     let ok_resp = client
@@ -1266,6 +1271,7 @@ async fn file_preview_admin_api_health_endpoint_and_remote_router_isolation() {
         .json(&FilePreviewRequest {
             path: "hello.rs".into(),
             mode: "content".into(),
+            ..FilePreviewRequest::default()
         })
         .send()
         .await
@@ -1274,6 +1280,27 @@ async fn file_preview_admin_api_health_endpoint_and_remote_router_isolation() {
     let ok_body: FilePreviewResponse = ok_resp.json().await.unwrap();
     assert!(ok_body.ok, "expected ok preview, got: {ok_body:?}");
     assert!(ok_body.content.as_deref().unwrap_or("").contains("println!(\"hi\")"));
+
+    // An image comes in the same form as over the relay, but only for a client that asks for it.
+    std::fs::write(&sample_file, b"\x89PNG\r\n\x1a\n\x00\x00").unwrap();
+    for accept_images in [false, true] {
+        let body: FilePreviewResponse = client
+            .post(format!("{base}/v1/sessions/claude:fp-http-1/file-preview"))
+            .bearer_auth(&token)
+            .json(&FilePreviewRequest {
+                path: "hello.rs".into(),
+                accept_images,
+                ..FilePreviewRequest::default()
+            })
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(body.ok, accept_images);
+        assert_eq!(body.image.map(|i| i.total_bytes), accept_images.then_some(10));
+    }
 
     // 8. /v1/admin/file-preview MUST NOT be exposed on remote router (404)
     let r_db = tmp.path().join("r_fp.db");

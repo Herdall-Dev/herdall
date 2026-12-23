@@ -1,5 +1,6 @@
 use crate::emit::{collect_env_hints_for_payload, should_suppress_for_grok_compat};
 use crate::paths::HerdallPaths;
+use crate::phone_error;
 use crate::protocol::{
     AgentKind, GatePromptKind, GateQuestionItem, GateQuestionOption, GateRiskLevel,
     PendingGateInfo, UdsHookWire,
@@ -14,7 +15,7 @@ use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, value::RawValue, Value};
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::fs::OpenOptions;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
@@ -37,6 +38,7 @@ pub const GATE_EXTEND_STEP_SEC: u64 = 60;
 const GATE_CLIENT_READ_SLACK_SEC: u64 = 5;
 pub const MAX_PENDING_GATES: usize = 32;
 pub const MAX_GATES_PER_SESSION: usize = 8;
+const MAX_ENDED_GATES: usize = 64;
 pub const MAX_GATE_STDIN_BYTES: usize = 64 * 1024;
 pub const MAX_GATE_REASON_CHARS: usize = 500;
 pub const DEFAULT_SESSION_RULE_TTL_MS: i64 = 30 * 60 * 1000;
@@ -266,6 +268,19 @@ impl GateEndReason {
         }
     }
 
+    fn phone_code(&self) -> &'static str {
+        match self {
+            GateEndReason::Timeout => phone_error::REQUEST_EXPIRED,
+            GateEndReason::TerminalEof
+            | GateEndReason::UnexpectedPeerData
+            | GateEndReason::AnsweredOnHost => phone_error::REQUEST_ANSWERED,
+            GateEndReason::SessionEnded => phone_error::AGENT_MOVED_ON,
+            GateEndReason::DaemonShutdown | GateEndReason::GateDisabled => {
+                phone_error::REQUEST_CLOSED
+            }
+        }
+    }
+
     /// The `SessionSnapshot.last_gate_fallback.reason` this end reason is shown as.
     pub fn fallback_reason(&self) -> &'static str {
         match self {
@@ -415,6 +430,10 @@ pub struct GateBroker {
     pending: Mutex<HashMap<String, PendingGateEntry>>,
     /// RAM-only scoped session allow rules (never written to disk, cleared on restart/session end).
     session_allow_rules: Mutex<HashMap<String, Vec<ScopedAllowRule>>>,
+    /// How the last gates ended, newest last, so a late answer learns why it came too late.
+    ended: Mutex<VecDeque<(String, &'static str)>>,
+    /// Counts config changes, so pushes can follow a phone's changed permission.
+    config_version: watch::Sender<u64>,
     /// Test-only override of the initial gate window (ms), so deadline tests run in seconds.
     #[cfg(test)]
     initial_window_ms_override: std::sync::atomic::AtomicI64,
@@ -471,6 +490,8 @@ impl GateBroker {
             config: RwLock::new(cfg),
             pending: Mutex::new(HashMap::new()),
             session_allow_rules: Mutex::new(HashMap::new()),
+            ended: Mutex::new(VecDeque::new()),
+            config_version: watch::channel(0).0,
             #[cfg(test)]
             initial_window_ms_override: std::sync::atomic::AtomicI64::new(0),
         }
@@ -551,9 +572,7 @@ impl GateBroker {
         strip_passive_only_agents(&mut next.enabled_agents);
 
         save_gate_config(&self.paths, &next)?;
-        if let Ok(mut guard) = self.config.write() {
-            *guard = next.clone();
-        }
+        self.replace_config(next.clone());
         if !next.enabled {
             self.cancel_all(GateEndReason::GateDisabled);
             self.clear_all_session_rules();
@@ -632,10 +651,25 @@ impl GateBroker {
         let mut next = self.config();
         if next.approved_device_ids.remove(device_id) {
             let _ = save_gate_config(&self.paths, &next);
-            if let Ok(mut guard) = self.config.write() {
-                *guard = next;
-            }
+            self.replace_config(next);
         }
+    }
+
+    fn replace_config(&self, next: GateConfig) {
+        if let Ok(mut guard) = self.config.write() {
+            *guard = next;
+        }
+        self.config_version.send_modify(|v| *v += 1);
+    }
+
+    pub fn subscribe_config(&self) -> watch::Receiver<u64> {
+        self.config_version.subscribe()
+    }
+
+    /// Whether this phone may answer over at least one transport. Only for what a push offers;
+    /// every answer is still checked with `authorize_remote_lan` / `authorize_remote_relay`.
+    pub fn may_device_answer(&self, device_id: &str) -> bool {
+        self.authorize_remote_lan(device_id) || self.authorize_remote_relay(device_id)
     }
 
     pub fn authorize_loopback(&self) -> bool {
@@ -939,6 +973,14 @@ impl GateBroker {
             None
         };
         let audit_reason = sanitized_reason.as_deref().map(redact_secrets);
+        self.note_ended(
+            gate_id,
+            if decision == GateDecision::Defer {
+                phone_error::REQUEST_CLOSED
+            } else {
+                phone_error::REQUEST_ANSWERED
+            },
+        );
 
         let latency_ms = now_ms.saturating_sub(entry.created_at_ms).max(0);
         self.append_audit_record(
@@ -1188,6 +1230,29 @@ impl GateBroker {
         count
     }
 
+    fn note_ended(&self, gate_id: &str, code: &'static str) {
+        if let Ok(mut ended) = self.ended.lock() {
+            if ended.len() >= MAX_ENDED_GATES {
+                ended.pop_front();
+            }
+            ended.push_back((gate_id.to_string(), code));
+        }
+    }
+
+    /// The `phone_error` code of a refused `decide` or `extend`.
+    pub fn refusal_code(&self, gate_id: &str, error: &GateResolveError) -> &'static str {
+        match error {
+            GateResolveError::DigestMismatch => phone_error::REQUEST_CHANGED,
+            GateResolveError::NotExtendable => phone_error::REQUEST_NOT_EXTENDABLE,
+            GateResolveError::NotFound => self
+                .ended
+                .lock()
+                .ok()
+                .and_then(|ended| ended.iter().rev().find(|(id, _)| id == gate_id).map(|e| e.1))
+                .unwrap_or(phone_error::REQUEST_CLOSED),
+        }
+    }
+
     /// Audit a removed gate as a defer with `reason` as the actor and wake its waiting hook.
     fn finish_cancelled(
         &self,
@@ -1196,6 +1261,7 @@ impl GateBroker {
         reason: GateEndReason,
         now_ms: i64,
     ) {
+        self.note_ended(gate_id, reason.phone_code());
         let latency_ms = now_ms.saturating_sub(entry.created_at_ms).max(0);
         self.append_audit_record(
             now_ms,
@@ -4227,6 +4293,80 @@ mod tests {
 
         let audit = std::fs::read_to_string(paths.gate_audit_log_path()).unwrap();
         assert_eq!(audit.matches("\"actor\":\"answered_on_host\"").count(), 4);
+    }
+
+    #[test]
+    fn a_late_answer_learns_how_the_request_ended() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let broker = GateBroker::new(HerdallPaths::from_root(tmp.path().join(".herdall")), "ep");
+        broker
+            .update_config(GateConfigPatch {
+                enabled: Some(true),
+                ..Default::default()
+            })
+            .unwrap();
+        let open = |n: usize| {
+            let input = json!({ "command": format!("make {n}") });
+            match broker
+                .register_or_auto_allow_with(
+                    "claude:late".into(),
+                    AgentKind::Claude,
+                    "Bash".into(),
+                    Some(&input),
+                    None,
+                    1,
+                    GateRegisterContext::default(),
+                )
+                .unwrap()
+            {
+                GateRegisterOutcome::Pending(info, _rx, _deadline) => *info,
+                GateRegisterOutcome::AutoAllowed { .. } => panic!("expected a pending gate"),
+            }
+        };
+        let late = |info: &PendingGateInfo| {
+            let error = broker
+                .decide(&info.gate_id, &info.payload_digest, GateDecision::Allow, None, "t")
+                .unwrap_err();
+            broker.refusal_code(&info.gate_id, &error)
+        };
+        let mut n = 0;
+        for (reason, code) in [
+            (GateEndReason::Timeout, "request_expired"),
+            (GateEndReason::AnsweredOnHost, "request_answered"),
+            (GateEndReason::TerminalEof, "request_answered"),
+            (GateEndReason::SessionEnded, "agent_moved_on"),
+            (GateEndReason::GateDisabled, "request_closed"),
+        ] {
+            n += 1;
+            let info = open(n);
+            broker.cancel(&info.gate_id, reason).unwrap();
+            assert_eq!(late(&info), code);
+        }
+        for (decision, code) in [
+            (GateDecision::Deny, "request_answered"),
+            (GateDecision::Defer, "request_closed"),
+        ] {
+            n += 1;
+            let info = open(n);
+            broker
+                .decide(&info.gate_id, &info.payload_digest, decision, None, "other")
+                .unwrap();
+            assert_eq!(late(&info), code);
+        }
+        let changed = open(100);
+        let other = PendingGateInfo {
+            payload_digest: "0".repeat(64),
+            ..changed.clone()
+        };
+        assert_eq!(late(&other), "request_changed");
+
+        // The memory is small: an old gate is simply no longer open.
+        let first = open(101);
+        broker.cancel(&first.gate_id, GateEndReason::Timeout).unwrap();
+        for i in 0..MAX_ENDED_GATES {
+            broker.note_ended(&i.to_string(), "x");
+        }
+        assert_eq!(late(&first), "request_closed");
     }
 
     #[test]

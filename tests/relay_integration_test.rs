@@ -10,7 +10,9 @@ use herdall::bridge::tls::load_or_create_tls_identity;
 use herdall::bridge::DetectedEndpoints;
 use herdall::engine::SessionEngine;
 use herdall::paths::HerdallPaths;
-use herdall::protocol::{AgentKind, EnvHints, RawHookEnvelope};
+use herdall::protocol::{
+    AgentKind, AgentQuota, EnvHints, QuotaWindow, RawHookEnvelope, UsageHint,
+};
 use herdall::relay::client::{run_relay_client, RelayClientContext};
 use herdall::relay::crypto::{
     compute_c_mac, compute_h_mac, compute_revocation_proof, decode_b64url_12, decode_b64url_32,
@@ -26,6 +28,15 @@ use tempfile::TempDir;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
 use tokio_tungstenite::tungstenite::Message;
+
+fn test_dispatcher(paths: &HerdallPaths, relay: &RelayHandle) -> Arc<ApnsDispatcher> {
+    Arc::new(ApnsDispatcher::from_paths_with_relay(
+        paths,
+        paths.db_path(),
+        "Test Mac".into(),
+        relay.subscribe(),
+    ))
+}
 
 #[test]
 fn projector_set_detail_session_emits_delete_surface_and_resets() {
@@ -182,6 +193,7 @@ async fn relay_client_e2ee_pairing_streaming_actions_push_tokens_and_revocation_
             paths.clone(),
             engine.daemon_epoch().to_string(),
         )),
+        apns: test_dispatcher(&paths, &relay),
         steering: steering_broker.clone(),
         inbox: std::sync::Arc::new(herdall::inbox::InboxManager::new(paths.clone())),
         handoff_cfg: handoff_cfg.clone(),
@@ -1038,6 +1050,410 @@ async fn relay_push_engine_sends_ios_privacy_and_e2ee_android_fcm_and_handles_40
     engine.shutdown_and_drain().await;
 }
 
+/// Two iPhones and two Android phones, one of each allowed to answer, get the same request.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn only_a_phone_that_may_answer_is_sent_the_request() {
+    use herdall::gate::{GateBroker, GateConfigPatch, GateRegisterOutcome};
+
+    let tmp = TempDir::new().unwrap();
+    let paths = HerdallPaths::from_root(tmp.path().join(".herdall"));
+    paths.ensure_dirs().unwrap();
+    let db_path = paths.db_path();
+    let store = SqliteStore::open_writer(&db_path).unwrap();
+    let key = [0x51u8; 32];
+    let devices = [
+        ("ios-answers", "ios"),
+        ("ios-watches", "ios"),
+        ("and-answers", "android"),
+        ("and-watches", "android"),
+    ];
+    for (id, platform) in devices {
+        store
+            .insert_paired_device(
+                id,
+                id,
+                platform,
+                &format!("hash-{id}"),
+                Some(&URL_SAFE_NO_PAD.encode(key)),
+                1000,
+            )
+            .unwrap();
+    }
+    for (n, (id, platform)) in devices.into_iter().enumerate() {
+        let token = |kind: usize| format!("{:02x}", n * 16 + kind).repeat(32);
+        let grant = || Some("payload.signature".to_string());
+        let tokens = if platform == "ios" {
+            RegisterPushTokensPayload {
+                apns_env: Some("production".into()),
+                alert_token: Some(token(1)),
+                alert_grant: grant(),
+                live_activity_token: Some(token(2)),
+                live_activity_grant: grant(),
+                ..Default::default()
+            }
+        } else {
+            RegisterPushTokensPayload {
+                fcm_token: Some(format!("fcm-{id}-{}", "x".repeat(60))),
+                fcm_grant: grant(),
+                ..Default::default()
+            }
+        };
+        validate_and_store_push_tokens(db_path.clone(), id.into(), tokens)
+            .await
+            .unwrap();
+    }
+
+    let recorded: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
+    let rec = recorded.clone();
+    let app = Router::new().route(
+        "/v1/push/send",
+        post(move |Json(body): Json<Value>| {
+            rec.lock().unwrap().push(body);
+            async { Json(json!({ "ok": true })) }
+        }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server_task = tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+    let mut relay_cfg = RelayConfig::generate_new(true).unwrap();
+    relay_cfg.url = format!("http://127.0.0.1:{}", addr.port());
+    let (_relay_tx, relay_rx) = watch::channel(relay_cfg);
+    let (stop_tx, stop_rx) = watch::channel(false);
+
+    let engine = SessionEngine::start(store).unwrap();
+    let gate = Arc::new(GateBroker::new(paths.clone(), engine.daemon_epoch().to_string()));
+    for id in ["ios-answers", "and-answers"] {
+        gate.update_config(GateConfigPatch {
+            enabled: Some(true),
+            allow_remote_relay: Some(true),
+            add_device_id: Some(id.into()),
+            ..Default::default()
+        })
+        .unwrap();
+    }
+    let dispatcher = Arc::new(
+        ApnsDispatcher::from_paths_with_relay(&paths, db_path.clone(), "Studio".into(), relay_rx)
+            .with_gate(gate.clone()),
+    );
+    let task = tokio::spawn(dispatcher.run_loop(engine.clone(), stop_rx));
+    tokio::time::sleep(Duration::from_millis(100)).await;
+
+    // The gate is registered first, as the hook does, and attached to the waiting session.
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let input = json!({ "command": "cargo test" });
+    let info = match gate
+        .register_or_auto_allow_with(
+            "claude:both".into(),
+            AgentKind::Claude,
+            "Bash".into(),
+            Some(&input),
+            Some("/tmp/demo"),
+            now_ms,
+            Default::default(),
+        )
+        .unwrap()
+    {
+        GateRegisterOutcome::Pending(info, _rx, _deadline) => *info,
+        GateRegisterOutcome::AutoAllowed { .. } => panic!("expected a pending gate"),
+    };
+    engine
+        .ingest_and_wait(RawHookEnvelope {
+            agent: AgentKind::Claude,
+            event_hint: "UserPromptSubmit".into(),
+            received_at_ms: now_ms,
+            parent_pid: None,
+            env_hints: EnvHints::default(),
+            payload: json!({
+                "session_id": "both", "cwd": "/tmp/demo",
+                "hook_event_name": "UserPromptSubmit", "prompt": "run the tests"
+            }),
+            usage_hint: None,
+            outcome_detail: None,
+            turn_end_hint: None,
+            gate_lease: false,
+        })
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    recorded.lock().unwrap().clear();
+    engine
+        .set_waiting_gate("claude:both".into(), Some(info.clone()), None, false, now_ms + 1)
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    let posts: Vec<Value> = std::mem::take(&mut *recorded.lock().unwrap());
+
+    let by_token = |posts: &[Value], token: String| -> Vec<Value> {
+        posts.iter().filter(|p| p["token"] == token.as_str()).cloned().collect()
+    };
+    for (n, may_answer) in [(0usize, true), (1, false)] {
+        let alerts = by_token(&posts, format!("{:02x}", n * 16 + 1).repeat(32));
+        assert_eq!(alerts.len(), 1, "{posts:?}");
+        let alert = &alerts[0]["alert"];
+        assert_eq!(alert["session_key"], "claude:both");
+        assert_eq!(alert["priority"], 10);
+        assert_eq!(alert.get("gate_id").is_some(), may_answer, "{alert}");
+        assert_eq!(alert.get("payload_digest").is_some(), may_answer);
+        assert_eq!(alert.get("category").is_some(), may_answer);
+        let activity = by_token(&posts, format!("{:02x}", n * 16 + 2).repeat(32));
+        assert_eq!(activity.len(), 1, "{posts:?}");
+        let state = &activity[0]["live_activity"]["content_state"];
+        assert_eq!(state["phase"], "waiting");
+        assert_eq!(state.get("gateId").is_some(), may_answer, "{state}");
+        assert_eq!(state.get("payloadDigest").is_some(), may_answer);
+    }
+    for (id, may_answer) in [("and-answers", true), ("and-watches", false)] {
+        let sent = by_token(&posts, format!("fcm-{id}-{}", "x".repeat(60)));
+        assert_eq!(sent.len(), 1, "{posts:?}");
+        let plain = decrypt_fcm_envelope(&key, id, sent[0]["fcm"]["e"].as_str().unwrap()).unwrap();
+        let fcm: Value = serde_json::from_slice(&plain).unwrap();
+        assert_eq!(fcm["session_key"], "claude:both");
+        assert_eq!(fcm.get("gate_id").is_some_and(|v| !v.is_null()), may_answer, "{fcm}");
+        assert_eq!(fcm.get("payload_digest").is_some_and(|v| !v.is_null()), may_answer);
+    }
+
+    // Allowing the second iPhone updates its Live Activity only, and rings nobody again.
+    gate.update_config(GateConfigPatch {
+        add_device_id: Some("ios-watches".into()),
+        ..Default::default()
+    })
+    .unwrap();
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    let allowed: Vec<Value> = std::mem::take(&mut *recorded.lock().unwrap());
+    assert_eq!(allowed.len(), 1, "{allowed:?}");
+    assert_eq!(allowed[0]["token"], "12".repeat(32).as_str());
+    let state = &allowed[0]["live_activity"]["content_state"];
+    assert_eq!(state["gateId"], info.gate_id.as_str());
+
+    // Taking it away does the reverse, also for a device that is removed.
+    gate.remove_approved_device("ios-answers");
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    let removed: Vec<Value> = std::mem::take(&mut *recorded.lock().unwrap());
+    assert_eq!(removed.len(), 1, "{removed:?}");
+    assert_eq!(removed[0]["token"], "02".repeat(32).as_str());
+    assert!(removed[0]["live_activity"]["content_state"].get("gateId").is_none());
+
+    let _ = stop_tx.send(true);
+    let _ = tokio::time::timeout(Duration::from_secs(3), task).await;
+    server_task.abort();
+    engine.shutdown_and_drain().await;
+}
+
+/// Runs the daemon's engine and push loop on `paths`, feeds it one quota report after the other,
+/// and returns the pushes the relay received for them.
+async fn pushes_for_quotas(
+    paths: &HerdallPaths,
+    relay_cfg: &RelayConfig,
+    recorded: &Arc<Mutex<Vec<Value>>>,
+    reports: Vec<AgentQuota>,
+) -> Vec<Value> {
+    recorded.lock().unwrap().clear();
+    let store = SqliteStore::open_writer(&paths.db_path()).unwrap();
+    let engine = SessionEngine::start_with_quotas_path(store, Some(paths.quotas_path())).unwrap();
+    let (_relay_tx, relay_rx) = watch::channel(relay_cfg.clone());
+    let (stop_tx, stop_rx) = watch::channel(false);
+    let dispatcher = Arc::new(ApnsDispatcher::from_paths_with_relay(
+        paths,
+        paths.db_path(),
+        "Studio".into(),
+        relay_rx,
+    ));
+    let task = tokio::spawn(dispatcher.run_loop(engine.clone(), stop_rx));
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    for quota in reports {
+        engine
+            .ingest_and_wait(RawHookEnvelope {
+                agent: quota.agent,
+                event_hint: "UserPromptSubmit".into(),
+                received_at_ms: chrono::Utc::now().timestamp_millis(),
+                parent_pid: None,
+                env_hints: EnvHints::default(),
+                payload: json!({
+                    "session_id": format!("quota-{}", quota.agent.as_str()),
+                    "cwd": "/tmp/demo-repo",
+                    "hook_event_name": "UserPromptSubmit",
+                    "prompt": "go"
+                }),
+                usage_hint: Some(UsageHint {
+                    quota: Some(quota),
+                    ..UsageHint::default()
+                }),
+                outcome_detail: None,
+                turn_end_hint: None,
+                gate_lease: false,
+            })
+            .await
+            .unwrap();
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    }
+    let _ = stop_tx.send(true);
+    let _ = tokio::time::timeout(Duration::from_secs(3), task).await;
+    engine.shutdown_and_drain().await;
+    recorded.lock().unwrap().clone()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn low_limit_push_is_sent_once_per_reset_period_across_restarts() {
+    const HOUR: i64 = 3_600_000;
+    let tmp = TempDir::new().unwrap();
+    let paths = HerdallPaths::from_root(tmp.path().join(".herdall"));
+    paths.ensure_dirs().unwrap();
+    let db_path = paths.db_path();
+    let android_e2ee = [0x34u8; 32];
+
+    let recorded: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
+    let rec = recorded.clone();
+    let app = Router::new().route(
+        "/v1/push/send",
+        post(move |Json(body): Json<Value>| {
+            rec.lock().unwrap().push(body);
+            async { Json(json!({ "ok": true })) }
+        }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server_task = tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+    let mut relay_cfg = RelayConfig::generate_new(true).unwrap();
+    relay_cfg.url = format!("http://127.0.0.1:{}", addr.port());
+
+    let now = chrono::Utc::now().timestamp_millis();
+    let quota = |agent: AgentKind, windows: &[(&str, u8, i64)]| AgentQuota {
+        agent,
+        windows: windows
+            .iter()
+            .map(|(label, pct, reset)| QuotaWindow {
+                label: label.to_string(),
+                remaining_pct: *pct,
+                resets_at_ms: Some(*reset),
+                period: None,
+            })
+            .collect(),
+        updated_at_ms: chrono::Utc::now().timestamp_millis(),
+    };
+    let claude = |five: u8, week: u8| {
+        quota(
+            AgentKind::Claude,
+            &[("5h", five, now + 2 * HOUR), ("7d", week, now + 50 * HOUR)],
+        )
+    };
+
+    // No paired phone: nothing is sent and the period stays open for one that pairs later.
+    let none = pushes_for_quotas(&paths, &relay_cfg, &recorded, vec![claude(22, 80)]).await;
+    assert!(none.is_empty(), "{none:?}");
+
+    let store = SqliteStore::open_writer(&db_path).unwrap();
+    store
+        .insert_paired_device("dev-ios", "Phone A", "ios", "hash-ios", None, 1000)
+        .unwrap();
+    store
+        .insert_paired_device(
+            "dev-and",
+            "Phone B",
+            "android",
+            "hash-and",
+            Some(&URL_SAFE_NO_PAD.encode(android_e2ee)),
+            1000,
+        )
+        .unwrap();
+    drop(store);
+    for (device, tokens) in [
+        (
+            "dev-ios",
+            RegisterPushTokensPayload {
+                apns_env: Some("production".into()),
+                alert_token: Some("aa".repeat(32)),
+                alert_grant: Some("iosPayload.iosSig".into()),
+                ..Default::default()
+            },
+        ),
+        (
+            "dev-and",
+            RegisterPushTokensPayload {
+                fcm_token: Some("f".repeat(80)),
+                fcm_grant: Some("andPayload.andSig".into()),
+                ..Default::default()
+            },
+        ),
+    ] {
+        validate_and_store_push_tokens(db_path.clone(), device.into(), tokens)
+            .await
+            .unwrap();
+    }
+
+    // 30% is quiet, 24% alerts each phone once, lower values of the same period stay quiet.
+    let pushes = pushes_for_quotas(
+        &paths,
+        &relay_cfg,
+        &recorded,
+        vec![claude(30, 80), claude(24, 80), claude(12, 80), claude(0, 80)],
+    )
+    .await;
+    assert_eq!(pushes.len(), 2, "{pushes:?}");
+    let ios = pushes.iter().find(|p| p["platform"] == "ios").unwrap();
+    assert_eq!(ios["kind"], "alert");
+    assert_eq!(ios["alert"]["title"], "Claude: 24% left");
+    assert!(ios["alert"]["body"].as_str().unwrap().starts_with("5-hour limit. Resets at "));
+    assert_eq!(ios["alert"]["priority"], 5);
+    assert!(ios["alert"].get("session_key").is_none());
+    let android = pushes.iter().find(|p| p["platform"] == "android").unwrap();
+    assert_eq!(android["fcm"]["priority"], "normal");
+    assert!(android.to_string().find("Claude").is_none());
+    let plain =
+        decrypt_fcm_envelope(&android_e2ee, "dev-and", android["fcm"]["e"].as_str().unwrap()).unwrap();
+    let fcm: Value = serde_json::from_slice(&plain).unwrap();
+    assert_eq!(fcm["title"], "Claude: 24% left");
+    assert_eq!(fcm["kind"], "quota_low");
+    assert_eq!(fcm["is_completion"], true);
+
+    // After a restart the same period stays quiet, while the weekly window has its own alert.
+    let weekly = pushes_for_quotas(
+        &paths,
+        &relay_cfg,
+        &recorded,
+        vec![claude(3, 80), claude(2, 80), claude(2, 0)],
+    )
+    .await;
+    assert_eq!(weekly.len(), 2, "{weekly:?}");
+    let ios = weekly.iter().find(|p| p["platform"] == "ios").unwrap();
+    assert_eq!(ios["alert"]["title"], "Claude hit its limit");
+    assert!(ios["alert"]["body"].as_str().unwrap().starts_with("Weekly limit. Resets "));
+
+    // First round of an agent after start: both Codex windows are low, only the lower one is
+    // sent and the other is not made up for later. Stale reports and privacy mode follow.
+    relay_cfg.push_privacy_mode = true;
+    let codex = |five: u8, week: u8| {
+        quota(
+            AgentKind::Codex,
+            &[("5h", five, now + 2 * HOUR), ("7d", week, now + 50 * HOUR)],
+        )
+    };
+    let mut stale = quota(AgentKind::Antigravity, &[("5h", 5, now + 2 * HOUR)]);
+    stale.updated_at_ms = now - 30 * 60_000;
+    let first = pushes_for_quotas(
+        &paths,
+        &relay_cfg,
+        &recorded,
+        vec![stale, codex(20, 9), codex(19, 8)],
+    )
+    .await;
+    assert_eq!(first.len(), 2, "{first:?}");
+    let ios = first.iter().find(|p| p["platform"] == "ios").unwrap();
+    assert_eq!(ios["alert"]["title"], "Herdall");
+    assert_eq!(ios["alert"]["body"], "An agent limit is running low");
+    assert!(!ios["alert"].to_string().to_lowercase().contains("codex"));
+    let android = first.iter().find(|p| p["platform"] == "android").unwrap();
+    let plain =
+        decrypt_fcm_envelope(&android_e2ee, "dev-and", android["fcm"]["e"].as_str().unwrap()).unwrap();
+    let fcm: Value = serde_json::from_slice(&plain).unwrap();
+    assert_eq!(fcm["title"], "Codex: 9% left");
+
+    server_task.abort();
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn relay_file_preview_caps_rpc_revocation_and_nonblocking_ping_pong() {
     use herdall::file_preview::{FilePreviewConfig, FilePreviewMode, FilePreviewService};
@@ -1124,6 +1540,7 @@ async fn relay_file_preview_caps_rpc_revocation_and_nonblocking_ping_pong() {
             paths.clone(),
             engine.daemon_epoch().to_string(),
         )),
+        apns: test_dispatcher(&paths, &relay),
         steering: Arc::new(herdall::steering::SteeringBroker::from_paths(paths.clone())),
         inbox: Arc::new(herdall::inbox::InboxManager::new(paths.clone())),
         handoff_cfg: Arc::new(Mutex::new(herdall::handoff::HandoffConfig::default())),
@@ -1216,6 +1633,9 @@ async fn relay_file_preview_caps_rpc_revocation_and_nonblocking_ping_pong() {
     )
     .unwrap();
     assert_eq!(hello_inner["caps"]["file_preview_mode"], "all_touched");
+    assert_eq!(hello_inner["caps"]["long_turn_notify_secs"], 60);
+    let host_tag = hello_inner["caps"]["alert_host_tag"].as_str().unwrap();
+    assert_eq!(host_tag.len(), 16);
 
     // Send file_preview_req + immediate WS "ping" to confirm non-blocking WS loop
     let req_e = client_cipher
@@ -1280,6 +1700,100 @@ async fn relay_file_preview_caps_rpc_revocation_and_nonblocking_ping_pong() {
         .as_str()
         .unwrap()
         .contains("Relay content works!"));
+
+    // An image travels in parts, each in one frame below the relay's 512 KiB limit.
+    let mut picture = b"\x89PNG\r\n\x1a\n".to_vec();
+    picture.extend((0..600_000u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 24) as u8));
+    std::fs::write(&preview_file, &picture).unwrap();
+    let mut received: Vec<u8> = Vec::new();
+    let mut tag: Option<String> = None;
+    let mut parts = 0;
+    while received.len() < picture.len() {
+        send_c2h_inner(
+            &mut mock_tx,
+            &mut client_cipher,
+            conn_id,
+            &minted.device_id,
+            json!({
+                "t": "file_preview_req",
+                "call_id": format!("img-{parts}"),
+                "session_key": "claude:relay-fp-1",
+                "path": "notes.md",
+                "mode": "auto",
+                "accept_images": true,
+                "image_offset": received.len(),
+                "image_tag": tag,
+            }),
+        )
+        .await;
+        let msg = tokio::time::timeout(Duration::from_secs(3), mock_rx.next())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        let text = msg.to_text().unwrap();
+        assert!(text.len() < 512 * 1024, "frame of {} bytes", text.len());
+        let outer: Value = serde_json::from_str(text).unwrap();
+        let inner: Value = serde_json::from_slice(
+            &client_cipher
+                .decrypt_frame_b64(outer["e"].as_str().unwrap())
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(inner["call_id"], format!("img-{parts}"));
+        let image = &inner["preview"]["image"];
+        assert_eq!(image["media_type"], "image/png");
+        assert_eq!(image["total_bytes"], picture.len());
+        assert_eq!(image["offset"], received.len());
+        tag = Some(image["tag"].as_str().unwrap().to_string());
+        received.extend(
+            base64::engine::general_purpose::STANDARD
+                .decode(image["data"].as_str().unwrap())
+                .unwrap(),
+        );
+        parts += 1;
+    }
+    assert_eq!(parts, 3);
+    assert_eq!(received, picture);
+
+    // A phone that does not ask for images gets the reply it always got.
+    send_c2h_inner(
+        &mut mock_tx,
+        &mut client_cipher,
+        conn_id,
+        &minted.device_id,
+        json!({
+            "t": "file_preview_req",
+            "call_id": "old-app",
+            "session_key": "claude:relay-fp-1",
+            "path": "notes.md",
+            "mode": "auto",
+        }),
+    )
+    .await;
+    let old_app = read_h2c_inner(&mut mock_rx, &mut client_cipher, "file_preview_res").await;
+    assert_eq!(old_app["preview"]["error_code"], "binary_file");
+    assert!(old_app["preview"].get("image").is_none());
+
+    // Errors carry a stable code next to the old text.
+    for (request, reply, code) in [
+        (json!({ "t": "steering_enqueue", "session_key": "claude:relay-fp-1", "text": "x" }), "steering_res", "not_allowed"),
+        (json!({ "t": "handoff_launch", "session_key": "claude:relay-fp-1", "target_agent": "codex" }), "handoff_launch_res", "not_allowed"),
+        (json!({ "t": "session_reply", "session_key": "claude:relay-fp-1", "text": "x" }), "session_reply_res", "not_allowed"),
+        (json!({ "t": "gate_decide", "gate_id": "x", "payload_digest": "y", "decision": "allow" }), "gate_res", "not_allowed"),
+        (json!({ "t": "gate_rules_revoke", "session_key": "claude:relay-fp-1" }), "gate_rules_revoke_res", "not_allowed"),
+        (json!({ "t": "action", "function": "pin_session", "session_key": "claude:gone" }), "action_res", "session_not_found"),
+        (json!({ "t": "inbox_chunk", "transfer_id": "t1", "session_key": "claude:relay-fp-1", "chunk_index": 0, "total_chunks": 1, "data_b64": "aGVsbG8=" }), "inbox_res", "image_unsupported"),
+        (json!({ "t": "handoff_req", "session_key": "claude:gone" }), "handoff_res", "session_not_found"),
+        (json!({ "t": "file_preview_req", "session_key": "claude:gone", "path": "a" }), "file_preview_res", "session_not_found"),
+        (json!({ "t": "push_tokens" }), "push_tokens_res", "bad_request"),
+    ] {
+        send_c2h_inner(&mut mock_tx, &mut client_cipher, conn_id, &minted.device_id, request).await;
+        let answer = read_h2c_inner(&mut mock_rx, &mut client_cipher, reply).await;
+        assert_eq!(answer["ok"], false, "{answer}");
+        assert_eq!(answer["error_code"], code, "{answer}");
+        assert!(!answer["error"].as_str().unwrap().is_empty());
+    }
 
     // Revoke device directly in SQLite (without triggering broadcast) to test per-request revocation check!
     {
@@ -1457,6 +1971,7 @@ async fn relay_gate_extend_requires_relay_approval_and_kicks_a_revoked_device() 
         pairing: pairing.clone(),
         relay: relay.clone(),
         gate: gate.clone(),
+        apns: test_dispatcher(&paths, &relay),
         steering: Arc::new(herdall::steering::SteeringBroker::from_paths(paths.clone())),
         inbox: Arc::new(herdall::inbox::InboxManager::new(paths.clone())),
         handoff_cfg: Arc::new(Mutex::new(herdall::handoff::HandoffConfig::default())),
@@ -1540,6 +2055,7 @@ async fn relay_gate_extend_requires_relay_approval_and_kicks_a_revoked_device() 
         refused["error"],
         "remote relay approval is not enabled for this device"
     );
+    assert_eq!(refused["error_code"], "not_allowed");
     assert!(!deadline.has_changed().unwrap());
 
     // 2. Once approved, the extend goes through and the reply carries both expiries.
@@ -1559,6 +2075,30 @@ async fn relay_gate_extend_requires_relay_approval_and_kicks_a_revoked_device() 
     assert_eq!(*deadline.borrow_and_update(), extended_to);
     let audit = std::fs::read_to_string(paths.gate_audit_log_path()).unwrap();
     assert!(audit.contains(&format!("relay:{device_id}")));
+
+    // A changed and an unknown request are told apart.
+    for (gate_id, digest, code) in [
+        (info.gate_id.clone(), "0".repeat(64), "request_changed"),
+        ("f".repeat(32), info.payload_digest.clone(), "request_closed"),
+    ] {
+        for (op, reply) in [("gate_extend", "gate_extend_res"), ("gate_decide", "gate_res")] {
+            send_c2h_inner(
+                &mut mock_tx,
+                &mut cipher,
+                conn_id,
+                &device_id,
+                json!({
+                    "t": op, "call_id": "x", "gate_id": gate_id, "payload_digest": digest,
+                    "decision": "allow",
+                }),
+            )
+            .await;
+            let answer = read_h2c_inner(&mut mock_rx, &mut cipher, reply).await;
+            assert_eq!(answer["ok"], false);
+            assert_eq!(answer["error_code"], code);
+        }
+    }
+    assert_eq!(gate.pending_count(), 1);
 
     // 3. A device revoked in SQLite (no live broadcast) is kicked on its next extend, which
     //    leaves the gate untouched.

@@ -1,6 +1,6 @@
 use crate::a2ui::projector::{build_session_detail_create_surface, MissionControlProjector};
 use crate::a2ui::{CallAgentFunctionEnvelope, CallAgentFunctionPayload, A2UI_VERSION};
-use crate::apns::{validate_and_store_push_tokens, RegisterPushTokensPayload};
+use crate::apns::{validate_and_store_push_tokens, ApnsDispatcher, RegisterPushTokensPayload};
 use crate::bridge::actions::dispatch_a2ui_action;
 use crate::bridge::pairing::PairingManager;
 use crate::bridge::tls::ensure_rustls_provider;
@@ -14,6 +14,7 @@ use crate::inbox::{
     decode_b64_flexible, format_inbox_steering_whisper, InboxChunkInput, InboxManager,
 };
 use crate::paths::HerdallPaths;
+use crate::phone_error;
 use crate::steering::{SteeringBroker, SteeringMode};
 use crate::protocol::{
     AgentKind, AgentQuota, DailyFlightLog, HostPowerState, RunNode, SessionSnapshot, SessionStatus,
@@ -59,6 +60,7 @@ pub struct RelayClientContext {
     pub pairing: PairingManager,
     pub relay: RelayHandle,
     pub gate: Arc<GateBroker>,
+    pub apns: Arc<ApnsDispatcher>,
     pub steering: Arc<SteeringBroker>,
     pub inbox: Arc<InboxManager>,
     pub handoff_cfg: Arc<std::sync::Mutex<HandoffConfig>>,
@@ -314,6 +316,7 @@ fn trim_file_preview_reply_to_budget(conn_id: &str, reply: &mut Value) {
         let Some(preview) = reply.get_mut("preview").and_then(Value::as_object_mut) else {
             return;
         };
+        // Only text may be shortened. An image part has its own size limit and no `content`.
         let Some(content) = preview.get("content").and_then(Value::as_str) else {
             return;
         };
@@ -1417,6 +1420,7 @@ async fn handle_c2h(
                 "call_id": call_id,
                 "ok": ok,
                 "error": resp.agent_function_response.error,
+                "error_code": resp.agent_function_response.error_code,
             });
             if let Some(sess) = active_clients.get_mut(conn_id) {
                 return send_encrypted_inner(ws_tx, conn_id, sess, &reply).await;
@@ -1479,6 +1483,7 @@ async fn handle_c2h(
                     "call_id": call_id,
                     "ok": false,
                     "error": "remote relay approval is not enabled for this device",
+                    "error_code": phone_error::NOT_ALLOWED,
                 })
             } else if let Some(decision) = decision_opt {
                 let actor = format!("relay:{device_id}");
@@ -1523,6 +1528,7 @@ async fn handle_c2h(
                         "call_id": call_id,
                         "ok": false,
                         "error": e.message(),
+                        "error_code": ctx.gate.refusal_code(&gate_id, &e),
                     }),
                 }
             } else {
@@ -1531,6 +1537,7 @@ async fn handle_c2h(
                     "call_id": call_id,
                     "ok": false,
                     "error": "invalid gate decision",
+                    "error_code": phone_error::BAD_REQUEST,
                 })
             };
 
@@ -1579,6 +1586,7 @@ async fn handle_c2h(
                     "call_id": call_id,
                     "ok": false,
                     "error": "remote relay approval is not enabled for this device",
+                    "error_code": phone_error::NOT_ALLOWED,
                 })
             } else {
                 let actor = format!("relay:{device_id}");
@@ -1602,6 +1610,7 @@ async fn handle_c2h(
                         "call_id": call_id,
                         "ok": false,
                         "error": e.message(),
+                        "error_code": ctx.gate.refusal_code(&gate_id, &e),
                     }),
                 }
             };
@@ -1649,6 +1658,7 @@ async fn handle_c2h(
                     "call_id": call_id,
                     "ok": false,
                     "error": "remote relay approval is not enabled for this device",
+                    "error_code": phone_error::NOT_ALLOWED,
                 })
             } else if session_key.trim().is_empty() {
                 json!({
@@ -1656,6 +1666,7 @@ async fn handle_c2h(
                     "call_id": call_id,
                     "ok": false,
                     "error": "session_key is required",
+                    "error_code": phone_error::BAD_REQUEST,
                 })
             } else {
                 let now_ms = Utc::now().timestamp_millis();
@@ -1720,6 +1731,7 @@ async fn handle_c2h(
                     "call_id": call_id,
                     "ok": false,
                     "error": "remote relay steering is not enabled for this device",
+                    "error_code": phone_error::NOT_ALLOWED,
                 })
             } else if session_key.is_empty() {
                 json!({
@@ -1727,6 +1739,7 @@ async fn handle_c2h(
                     "call_id": call_id,
                     "ok": false,
                     "error": "missing session_key",
+                    "error_code": phone_error::BAD_REQUEST,
                 })
             } else {
                 let actor = format!("relay:{device_id}");
@@ -1746,6 +1759,7 @@ async fn handle_c2h(
                                 "call_id": call_id,
                                 "ok": false,
                                 "error": "session not found",
+                                "error_code": phone_error::SESSION_NOT_FOUND,
                             })
                         } else {
                             let mode = inner
@@ -1779,6 +1793,7 @@ async fn handle_c2h(
                                     "call_id": call_id,
                                     "ok": false,
                                     "error": e.to_string(),
+                                    "error_code": phone_error::code_of(&e),
                                 }),
                             }
                         }
@@ -1950,12 +1965,14 @@ async fn handle_c2h(
                             "call_id": call_id,
                             "ok": false,
                             "error": e.to_string(),
+                            "error_code": phone_error::code_of(&e),
                         }),
                         Err(e) => json!({
                             "t": "inbox_res",
                             "call_id": call_id,
                             "ok": false,
                             "error": e.to_string(),
+                            "error_code": phone_error::FAILED,
                         }),
                     }
                 }
@@ -1964,6 +1981,7 @@ async fn handle_c2h(
                     "call_id": call_id,
                     "ok": false,
                     "error": e.to_string(),
+                    "error_code": phone_error::code_of(&e),
                 }),
             };
 
@@ -2015,6 +2033,7 @@ async fn handle_c2h(
                     "call_id": call_id,
                     "ok": false,
                     "error": "remote Plan-Mode handoff is not enabled for this device",
+                    "error_code": phone_error::NOT_ALLOWED,
                 })
             } else if let Some(target) = target_opt {
                 let now_ms = Utc::now().timestamp_millis();
@@ -2057,12 +2076,14 @@ async fn handle_c2h(
                                         "call_id": call_id,
                                         "ok": false,
                                         "error": e.to_string(),
+                                        "error_code": phone_error::code_of(&e),
                                     }),
                                     Err(e) => json!({
                                         "t": "handoff_launch_res",
                                         "call_id": call_id,
                                         "ok": false,
                                         "error": e.to_string(),
+                                        "error_code": phone_error::FAILED,
                                     }),
                                 }
                             }
@@ -2071,6 +2092,7 @@ async fn handle_c2h(
                                 "call_id": call_id,
                                 "ok": false,
                                 "error": e.to_string(),
+                                "error_code": phone_error::code_of(&e),
                             }),
                         }
                     }
@@ -2079,6 +2101,7 @@ async fn handle_c2h(
                         "call_id": call_id,
                         "ok": false,
                         "error": "session not found",
+                        "error_code": phone_error::SESSION_NOT_FOUND,
                     }),
                 }
             } else {
@@ -2087,6 +2110,7 @@ async fn handle_c2h(
                     "call_id": call_id,
                     "ok": false,
                     "error": "missing target_agent",
+                    "error_code": phone_error::BAD_REQUEST,
                 })
             };
 
@@ -2139,6 +2163,7 @@ async fn handle_c2h(
                     "call_id": call_id,
                     "ok": false,
                     "error": "remote idle session reply is not enabled for this device",
+                    "error_code": phone_error::NOT_ALLOWED,
                 })
             } else {
                 match ctx.engine.get_session(session_key.clone()).await.ok().flatten() {
@@ -2153,6 +2178,7 @@ async fn handle_c2h(
                                 "call_id": call_id,
                                 "ok": false,
                                 "error": "session is currently active; use Steering instead",
+                                "error_code": phone_error::SESSION_ACTIVE,
                             })
                         } else if !crate::handoff::supports_idle_cli_resume(sess.agent) {
                             json!({
@@ -2163,6 +2189,7 @@ async fn handle_c2h(
                                     "idle session reply only supports Tier-1 CLI agents (claude, codex, gemini); got {}",
                                     sess.agent.as_str()
                                 ),
+                                "error_code": phone_error::AGENT_UNSUPPORTED,
                             })
                         } else {
                             let repo_raw = sess
@@ -2204,12 +2231,14 @@ async fn handle_c2h(
                                                     "call_id": call_id,
                                                     "ok": false,
                                                     "error": e.to_string(),
+                                                    "error_code": phone_error::code_of(&e),
                                                 }),
                                                 Err(e) => json!({
                                                     "t": "session_reply_res",
                                                     "call_id": call_id,
                                                     "ok": false,
                                                     "error": e.to_string(),
+                                                    "error_code": phone_error::FAILED,
                                                 }),
                                             }
                                         }
@@ -2218,6 +2247,7 @@ async fn handle_c2h(
                                             "call_id": call_id,
                                             "ok": false,
                                             "error": e.to_string(),
+                                            "error_code": phone_error::code_of(&e),
                                         }),
                                     }
                                 }
@@ -2226,6 +2256,7 @@ async fn handle_c2h(
                                     "call_id": call_id,
                                     "ok": false,
                                     "error": e.to_string(),
+                                    "error_code": phone_error::code_of(&e),
                                 }),
                             }
                         }
@@ -2235,6 +2266,7 @@ async fn handle_c2h(
                         "call_id": call_id,
                         "ok": false,
                         "error": "session not found",
+                        "error_code": phone_error::SESSION_NOT_FOUND,
                     }),
                 }
             };
@@ -2277,6 +2309,7 @@ async fn handle_c2h(
                 "t": "push_tokens_res",
                 "call_id": call_id,
                 "ok": ok,
+                "error_code": err_opt.as_ref().map(|_| phone_error::BAD_REQUEST),
                 "error": err_opt,
             });
             if let Some(sess) = active_clients.get_mut(conn_id) {
@@ -2322,6 +2355,11 @@ async fn handle_c2h(
                     "call_id": call_id,
                     "ok": false,
                     "error": format!("handoff unavailable (HTTP {})", code.as_u16()),
+                    "error_code": if code.as_u16() == 404 {
+                        phone_error::SESSION_NOT_FOUND
+                    } else {
+                        phone_error::FAILED
+                    },
                 }),
             };
             if let Some(sess) = active_clients.get_mut(conn_id) {
@@ -2350,6 +2388,18 @@ async fn handle_c2h(
                 .and_then(Value::as_str)
                 .unwrap_or("auto")
                 .to_string();
+            let accept_images = inner
+                .get("accept_images")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let image_offset = inner
+                .get("image_offset")
+                .and_then(Value::as_u64)
+                .unwrap_or(0);
+            let image_tag = inner
+                .get("image_tag")
+                .and_then(Value::as_str)
+                .map(str::to_string);
 
             let permit = match fp_res_tx.clone().try_reserve_owned() {
                 Ok(p) => p,
@@ -2359,6 +2409,7 @@ async fn handle_c2h(
                         "call_id": call_id,
                         "ok": false,
                         "error": "too_many_requests",
+                        "error_code": phone_error::TOO_BUSY,
                     });
                     if let Some(sess) = active_clients.get_mut(conn_id) {
                         return send_encrypted_inner(ws_tx, conn_id, sess, &reply).await;
@@ -2393,6 +2444,7 @@ async fn handle_c2h(
                         "call_id": call_id,
                         "ok": false,
                         "error": "device_revoked",
+                        "error_code": phone_error::DEVICE_REMOVED,
                     });
                     permit.send((conn_id_owned, device_id_owned, reply));
                     return;
@@ -2410,6 +2462,7 @@ async fn handle_c2h(
                         "call_id": call_id,
                         "ok": false,
                         "error": "session_not_found",
+                        "error_code": phone_error::SESSION_NOT_FOUND,
                     });
                     permit.send((conn_id_owned, device_id_owned, reply));
                     return;
@@ -2424,7 +2477,13 @@ async fn handle_c2h(
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())
                     .clone();
-                let req = FilePreviewRequest { path, mode };
+                let req = FilePreviewRequest {
+                    path,
+                    mode,
+                    accept_images,
+                    image_offset,
+                    image_tag,
+                };
                 let preview = fp_svc.preview(&cfg, true, resolved, &req).await;
                 let reply = json!({
                     "t": "file_preview_res",
@@ -2542,6 +2601,8 @@ async fn handle_inner_hello(
         "remote_handoff_enabled": remote_handoff_enabled,
         "remote_idle_reply_enabled": remote_idle_reply_enabled,
         "file_preview_mode": file_preview_mode,
+        "long_turn_notify_secs": ctx.apns.current_long_turn_secs(),
+        "alert_host_tag": ctx.apns.alert_host_tag(),
     });
     if let Some(sess) = active_clients.get_mut(conn_id) {
         sess.authenticated = true;
@@ -2595,6 +2656,33 @@ async fn handle_inner_hello(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::file_preview::IMAGE_PART_BYTES;
+
+    #[test]
+    fn image_part_fits_the_relay_frame_and_is_never_cut() {
+        // The longest path macOS allows, all of it escaped, and a long connection id.
+        let path = "\u{1}".repeat(1024);
+        let part = json!({
+            "t": "file_preview_res",
+            "call_id": "c".repeat(64),
+            "ok": true,
+            "preview": {
+                "ok": true, "path": path, "display_name": "\u{1}".repeat(255), "file_class": "repo",
+                "active_mode": "content", "available_modes": ["content"], "truncated": false,
+                "original_bytes": 5_242_880,
+                "image": {
+                    "media_type": "image/webp", "total_bytes": 5_242_880, "tag": "f".repeat(16),
+                    "offset": 5_000_000,
+                    "data": base64::engine::general_purpose::STANDARD.encode(vec![0xff; IMAGE_PART_BYTES]),
+                },
+            },
+        });
+        assert!(inner_fits_outer_h2c_budget(&"i".repeat(128), &part));
+        let mut sent = part.clone();
+        trim_file_preview_reply_to_budget(&"i".repeat(128), &mut sent);
+        assert_eq!(sent, part);
+    }
+
     use crate::protocol::{
         AgentSurface, DailyFlightLog, RunNode, SessionSnapshot, SessionStatus,
     };

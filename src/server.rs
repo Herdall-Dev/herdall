@@ -46,6 +46,7 @@ use crate::hooks::{
     HookActionOptions, HookActionReport,
 };
 use crate::paths::{DaemonLock, HerdallPaths, RuntimeMeta};
+use crate::phone_error;
 use crate::protocol::{
     AgentKind, EventsResponse, GlobalEventsResponse, HealthResponse, IngestDiagnostics,
     PairedDeviceInfo, RawHookEnvelope, RunEventRequest, SessionResponse, SessionSnapshot,
@@ -60,8 +61,9 @@ use crate::service::service_status;
 use crate::store::SqliteStore;
 use anyhow::{Context, Result};
 use axum::extract::{DefaultBodyLimit, Path as AxumPath, Query, State};
-use axum::http::{header, HeaderMap, StatusCode};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::Utc;
@@ -494,6 +496,8 @@ async fn health_handler(
         remote_idle_reply_enabled,
         file_preview_mode: fp_cfg.effective_mode_for(is_remote).as_str().to_string(),
         file_preview_remote_enabled: fp_cfg.allow_remote,
+        long_turn_notify_secs: Some(state.apns.current_long_turn_secs()),
+        alert_host_tag: Some(state.apns.alert_host_tag()),
     }))
 }
 
@@ -1736,38 +1740,71 @@ async fn admin_gate_update_handler(
     Ok(Json(updated))
 }
 
+/// Says why a decision was refused; the body stays the plain text it always was.
+const ERROR_CODE_HEADER: &str = "x-herdall-error-code";
+
+struct GateRefusal {
+    status: StatusCode,
+    code: Option<&'static str>,
+    message: String,
+}
+
+impl From<(StatusCode, String)> for GateRefusal {
+    fn from((status, message): (StatusCode, String)) -> Self {
+        Self {
+            status,
+            code: (status == StatusCode::FORBIDDEN).then_some(phone_error::NOT_ALLOWED),
+            message,
+        }
+    }
+}
+
+impl IntoResponse for GateRefusal {
+    fn into_response(self) -> Response {
+        let mut response = (self.status, self.message).into_response();
+        if let Some(code) = self.code {
+            response
+                .headers_mut()
+                .insert(ERROR_CODE_HEADER, HeaderValue::from_static(code));
+        }
+        response
+    }
+}
+
 async fn gate_decide_handler(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<GateDecideRequest>,
-) -> Result<Json<GateDecideResponse>, (StatusCode, String)> {
+) -> Result<Json<GateDecideResponse>, GateRefusal> {
     let authed_device_id = verify_request_async(&state, &headers)
         .await
-        .map_err(|s| (s, "unauthorized".into()))?;
+        .map_err(|s| (s, "unauthorized".to_string()))?;
 
     let actor = match state.mode {
         ListenerMode::Loopback => {
             if !state.gate.authorize_loopback() {
-                return Err((StatusCode::FORBIDDEN, "local Mac approvals are disabled".into()));
+                return Err((StatusCode::FORBIDDEN, "local Mac approvals are disabled".to_string()).into());
             }
             "local_mac".to_string()
         }
         ListenerMode::RemoteTls => {
             let dev_id = authed_device_id.ok_or_else(|| {
-                (StatusCode::UNAUTHORIZED, "device token required".into())
+                (StatusCode::UNAUTHORIZED, "device token required".to_string())
             })?;
             if !state.gate.authorize_remote_lan(&dev_id) {
                 return Err((
                     StatusCode::FORBIDDEN,
-                    "remote LAN approval is not enabled for this device".into(),
-                ));
+                    "remote LAN approval is not enabled for this device".to_string(),
+                )
+                .into());
             }
             format!("lan:{dev_id}")
         }
     };
 
+    let gate_id = req.gate_id;
     match state.gate.decide_with_options(
-        &req.gate_id,
+        &gate_id,
         &req.payload_digest,
         req.decision,
         req.reason.as_deref(),
@@ -1789,7 +1826,7 @@ async fn gate_decide_handler(
                 .set_waiting_gate(
                     resolved.session_key,
                     None,
-                    Some(req.gate_id),
+                    Some(gate_id),
                     resolved.decision != GateDecision::Defer,
                     now_ms,
                 )
@@ -1799,7 +1836,11 @@ async fn gate_decide_handler(
                 decision: resolved.decision,
             }))
         }
-        Err(e) => Err((gate_resolve_error_status(&e), e.message().into())),
+        Err(e) => Err(GateRefusal {
+            status: gate_resolve_error_status(&e),
+            code: Some(state.gate.refusal_code(&gate_id, &e)),
+            message: e.message().to_string(),
+        }),
     }
 }
 
@@ -1814,27 +1855,28 @@ async fn gate_extend_handler(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<GateExtendRequest>,
-) -> Result<Json<GateExtendResponse>, (StatusCode, String)> {
+) -> Result<Json<GateExtendResponse>, GateRefusal> {
     let authed_device_id = verify_request_async(&state, &headers)
         .await
-        .map_err(|s| (s, "unauthorized".into()))?;
+        .map_err(|s| (s, "unauthorized".to_string()))?;
 
     let actor = match state.mode {
         ListenerMode::Loopback => {
             if !state.gate.authorize_loopback() {
-                return Err((StatusCode::FORBIDDEN, "local Mac approvals are disabled".into()));
+                return Err((StatusCode::FORBIDDEN, "local Mac approvals are disabled".to_string()).into());
             }
             "local_mac".to_string()
         }
         ListenerMode::RemoteTls => {
             let dev_id = authed_device_id.ok_or_else(|| {
-                (StatusCode::UNAUTHORIZED, "device token required".into())
+                (StatusCode::UNAUTHORIZED, "device token required".to_string())
             })?;
             if !state.gate.authorize_remote_lan(&dev_id) {
                 return Err((
                     StatusCode::FORBIDDEN,
-                    "remote LAN approval is not enabled for this device".into(),
-                ));
+                    "remote LAN approval is not enabled for this device".to_string(),
+                )
+                .into());
             }
             format!("lan:{dev_id}")
         }
@@ -1853,7 +1895,11 @@ async fn gate_extend_handler(
             expires_at_ms: extended.expires_at_ms,
             max_expires_at_ms: extended.max_expires_at_ms,
         })),
-        Err(e) => Err((gate_resolve_error_status(&e), e.message().into())),
+        Err(e) => Err(GateRefusal {
+            status: gate_resolve_error_status(&e),
+            code: Some(state.gate.refusal_code(&req.gate_id, &e)),
+            message: e.message().to_string(),
+        }),
     }
 }
 
@@ -3009,9 +3055,9 @@ async fn handle_uds_connection(
                 ));
             }
             if let Some(scope) = host_answer {
-                let n = gate.cancel_for_session_event(&scope.event(), GateEndReason::AnsweredOnHost);
+                let n = gate.cancel_for_session_event(&scope.event(), scope.reason);
                 if n > 0 {
-                    debug!("cancelled {n} gate(s) answered on the host for {}", scope.session_key);
+                    debug!("cancelled {n} gate(s) as {:?} for {}", scope.reason, scope.session_key);
                 }
             }
         }
@@ -3431,6 +3477,8 @@ struct HostAnswerScope {
     /// An OpenCode reply event's prompt id: only the gate registered with it is cancelled.
     request_id: Option<String>,
     emitted_at_ms: i64,
+    /// `SessionEnded` when the session is over: nobody answered, and a late phone is told so.
+    reason: GateEndReason,
 }
 
 impl HostAnswerScope {
@@ -3565,6 +3613,11 @@ fn host_answer_scope(envelope: &RawHookEnvelope) -> Option<HostAnswerScope> {
         tool_input,
         request_id,
         emitted_at_ms: envelope.received_at_ms,
+        reason: if envelope.event_hint == "SessionEnd" {
+            GateEndReason::SessionEnded
+        } else {
+            GateEndReason::AnsweredOnHost
+        },
     })
 }
 
@@ -3703,13 +3756,16 @@ pub async fn start_daemon_server_with_home(
     let pairing = PairingManager::new();
     let sse_clients = Arc::new(AtomicUsize::new(0));
     let started_at = Instant::now();
-    let apns = Arc::new(ApnsDispatcher::from_paths_with_relay(
-        &paths,
-        db_path.clone(),
-        host_name.clone(),
-        relay_handle.subscribe(),
-    ));
     let gate_broker = Arc::new(GateBroker::new(paths.clone(), daemon_epoch.clone()));
+    let apns = Arc::new(
+        ApnsDispatcher::from_paths_with_relay(
+            &paths,
+            db_path.clone(),
+            host_name.clone(),
+            relay_handle.subscribe(),
+        )
+        .with_gate(gate_broker.clone()),
+    );
     #[cfg(test)]
     let gate_for_test = gate_broker.clone();
     let steering_broker = Arc::new(SteeringBroker::from_paths(paths.clone()));
@@ -3938,6 +3994,7 @@ pub async fn start_daemon_server_with_home(
             pairing: pairing.clone(),
             relay: relay_handle.clone(),
             gate: gate_broker.clone(),
+            apns: apns.clone(),
             steering: steering_broker.clone(),
             inbox: inbox_manager.clone(),
             handoff_cfg: handoff_cfg.clone(),
@@ -4883,10 +4940,9 @@ mod tests {
         );
         // A paired device not approved for remote LAN decisions is refused, and the gate keeps
         // its deadline.
-        assert_eq!(
-            extend(Some(device.device_token.clone())).await.status(),
-            StatusCode::FORBIDDEN
-        );
+        let refused = extend(Some(device.device_token.clone())).await;
+        assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+        assert_eq!(refused.headers()[ERROR_CODE_HEADER], "not_allowed");
         // Approved for the device but with remote LAN switched off: still refused.
         gate.update_config(crate::gate::GateConfigPatch {
             add_device_id: Some(device.device_id.clone()),
@@ -4917,6 +4973,14 @@ mod tests {
         let audit = std::fs::read_to_string(paths.gate_audit_log_path()).unwrap();
         assert!(audit.contains(&format!("lan:{}", device.device_id)));
         assert_eq!(gate.pending_count(), 1);
+
+        // A late request learns why: the text stays, the header tells the cases apart.
+        gate.cancel(&info.gate_id, GateEndReason::Timeout).unwrap();
+        let late = extend(Some(device.device_token.clone())).await;
+        assert_eq!(late.status(), StatusCode::CONFLICT);
+        assert_eq!(late.headers()[ERROR_CODE_HEADER], "request_expired");
+        let bytes = axum::body::to_bytes(late.into_body(), 64 * 1024).await.unwrap();
+        assert_eq!(bytes, "approval request already resolved or expired");
     }
 
     #[tokio::test]
@@ -5792,6 +5856,11 @@ mod tests {
         let scope = host_answer_scope(&envelope).unwrap();
         assert_eq!(scope.tool_name, None);
         assert!(!scope.thread_scoped);
+        assert_eq!(scope.reason, GateEndReason::AnsweredOnHost);
+
+        // The end of the session is no answer: a late phone hears that the agent moved on.
+        let end = RawHookEnvelope { event_hint: "SessionEnd".into(), ..envelope };
+        assert_eq!(host_answer_scope(&end).unwrap().reason, GateEndReason::SessionEnded);
     }
 
     /// A passive Codex hook line, built from a recorded Codex 0.179.0 payload fixture with its

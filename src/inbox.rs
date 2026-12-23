@@ -1,6 +1,7 @@
 use crate::paths::HerdallPaths;
+use crate::phone_error::{self, PhoneError};
 use crate::steering::sanitize_steering_text;
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result};
 use base64::engine::general_purpose::{STANDARD as BASE64_STD, URL_SAFE_NO_PAD};
 use base64::Engine;
 use rand::RngCore;
@@ -96,12 +97,14 @@ pub fn detect_image_format(bytes: &[u8]) -> Option<(&'static str, &'static str)>
 pub fn decode_b64_flexible(raw: &str) -> Result<Vec<u8>> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
-        bail!("empty base64 payload");
+        return phone_error::fail(phone_error::IMAGE_UNSUPPORTED, "empty base64 payload");
     }
     BASE64_STD
         .decode(trimmed)
         .or_else(|_| URL_SAFE_NO_PAD.decode(trimmed))
-        .context("invalid base64 image payload")
+        .map_err(|_| {
+            PhoneError::new(phone_error::TRANSFER_FAILED, "invalid base64 image payload").into()
+        })
 }
 
 fn session_hash_dir_name(session_key: &str) -> String {
@@ -145,16 +148,16 @@ impl InboxManager {
     ) -> Result<InboxItem> {
         let sk = session_key.trim();
         if sk.is_empty() {
-            bail!("missing session_key");
+            return phone_error::fail(phone_error::BAD_REQUEST, "missing session_key");
         }
         if bytes.is_empty() {
-            bail!("empty image payload");
+            return phone_error::fail(phone_error::IMAGE_UNSUPPORTED, "empty image payload");
         }
         if bytes.len() > MAX_INBOX_IMAGE_BYTES {
-            bail!("image exceeds maximum size of {MAX_INBOX_IMAGE_BYTES} bytes");
+            return phone_error::fail(phone_error::IMAGE_TOO_LARGE, format!("image exceeds maximum size of {MAX_INBOX_IMAGE_BYTES} bytes"));
         }
         let Some((mime, ext)) = detect_image_format(bytes) else {
-            bail!("unsupported image format (only PNG, JPEG, and WebP magic bytes are accepted)");
+            return phone_error::fail(phone_error::IMAGE_UNSUPPORTED, "unsupported image format (only PNG, JPEG, and WebP magic bytes are accepted)");
         };
         let caption = raw_caption.and_then(sanitize_steering_text);
 
@@ -207,20 +210,20 @@ impl InboxManager {
         } = input;
         let tid = transfer_id.trim();
         if tid.is_empty() || tid.len() > 64 {
-            bail!("invalid transfer_id");
+            return phone_error::fail(phone_error::BAD_REQUEST, "invalid transfer_id");
         }
         let sk = session_key.trim();
         if sk.is_empty() {
-            bail!("missing session_key");
+            return phone_error::fail(phone_error::BAD_REQUEST, "missing session_key");
         }
         if total_chunks == 0 || total_chunks > MAX_INBOX_CHUNKS_PER_TRANSFER {
-            bail!("invalid total_chunks (must be 1..={MAX_INBOX_CHUNKS_PER_TRANSFER})");
+            return phone_error::fail(phone_error::IMAGE_TOO_LARGE, format!("invalid total_chunks (must be 1..={MAX_INBOX_CHUNKS_PER_TRANSFER})"));
         }
         if chunk_index >= total_chunks {
-            bail!("chunk_index out of bounds");
+            return phone_error::fail(phone_error::TRANSFER_FAILED, "chunk_index out of bounds");
         }
         if chunk_bytes.len() > MAX_INBOX_CHUNK_BYTES {
-            bail!("chunk exceeds {MAX_INBOX_CHUNK_BYTES} byte limit");
+            return phone_error::fail(phone_error::IMAGE_TOO_LARGE, format!("chunk exceeds {MAX_INBOX_CHUNK_BYTES} byte limit"));
         }
 
         let assembled: Option<(String, Vec<u8>, Option<String>)> = {
@@ -228,7 +231,7 @@ impl InboxManager {
             guard.pending.retain(|_, tr| tr.is_alive(now_ms));
 
             if !guard.pending.contains_key(tid) && guard.pending.len() >= MAX_PENDING_TRANSFERS {
-                bail!("too many concurrent inbox transfers");
+                return phone_error::fail(phone_error::TOO_BUSY, "too many concurrent inbox transfers");
             }
             let entry = guard
                 .pending
@@ -244,7 +247,7 @@ impl InboxManager {
                 });
 
             if entry.session_key != sk || entry.total_chunks != total_chunks {
-                bail!("transfer metadata mismatch");
+                return phone_error::fail(phone_error::TRANSFER_FAILED, "transfer metadata mismatch");
             }
             entry.last_activity_at_ms = now_ms;
             if entry.caption.is_none() {
@@ -260,7 +263,7 @@ impl InboxManager {
                 .fold(0usize, usize::saturating_add);
             if entry.total_bytes > MAX_INBOX_IMAGE_BYTES {
                 guard.pending.remove(tid);
-                bail!("assembled image exceeds {MAX_INBOX_IMAGE_BYTES} byte limit");
+                return phone_error::fail(phone_error::IMAGE_TOO_LARGE, format!("assembled image exceeds {MAX_INBOX_IMAGE_BYTES} byte limit"));
             }
 
             if entry.chunks.len() as u32 == entry.total_chunks {

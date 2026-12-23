@@ -5,17 +5,24 @@ use crate::git::read_git_info;
 use crate::paths::HerdallPaths;
 use crate::redact::redact_file_preview_secrets;
 use anyhow::Result;
+use base64::Engine as _;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
 use std::io::Read;
 use std::os::fd::AsRawFd;
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::{FileExt, MetadataExt, OpenOptionsExt};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub const MAX_PREVIEW_BYTES: usize = 96 * 1024;
+/// Largest image a phone may read. Above it the reply is `image_too_large`.
+pub const MAX_PREVIEW_IMAGE_BYTES: u64 = 5 * 1024 * 1024;
+/// Raw bytes of one image part. Base64 inside the encrypted frame inside base64 has to stay below
+/// the relay's 512 KiB host frame, so one part is never cut (`image_part_fits_the_relay_frame`).
+pub const IMAGE_PART_BYTES: usize = 240 * 1024;
 pub const MAX_IN_FLIGHT: usize = 2;
 pub const TCC_CIRCUIT_BREAKER_TTL: Duration = Duration::from_secs(60);
 const SEMAPHORE_ACQUIRE_TIMEOUT: Duration = Duration::from_millis(1_500);
@@ -78,11 +85,35 @@ fn default_preview_mode() -> String {
     "auto".to_string()
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FilePreviewRequest {
     pub path: String,
     #[serde(default = "default_preview_mode")]
     pub mode: String,
+    /// Set by clients that can show images. Without it an image gets the same `binary_file` reply
+    /// as before images were supported.
+    #[serde(default)]
+    pub accept_images: bool,
+    /// First byte of the wanted image part.
+    #[serde(default)]
+    pub image_offset: u64,
+    /// `FilePreviewImage::tag` of the first part; later parts must come from the same file.
+    #[serde(default)]
+    pub image_tag: Option<String>,
+}
+
+/// One part of an image file. The phone asks for the next one at `offset` + decoded length of `data`
+/// until it holds `total_bytes`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FilePreviewImage {
+    /// `image/png`, `image/jpeg`, `image/gif` or `image/webp`, from the first bytes of the file.
+    pub media_type: String,
+    pub total_bytes: u64,
+    /// Changes when the file changes (size, modification time, inode).
+    pub tag: String,
+    pub offset: u64,
+    /// Standard base64 with padding.
+    pub data: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -105,6 +136,9 @@ pub struct FilePreviewResponse {
     pub error_code: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error_message: Option<String>,
+    /// Only for clients that sent `accept_images`; `content` is then absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image: Option<FilePreviewImage>,
 }
 
 impl FilePreviewResponse {
@@ -128,6 +162,7 @@ impl FilePreviewResponse {
             original_bytes: None,
             error_code: Some(code.to_string()),
             error_message: Some(message.into()),
+            image: None,
         }
     }
 }
@@ -151,12 +186,21 @@ enum OpenReadError {
     NotFound,
     PermissionDenied,
     BinaryFile,
+    ImageTooLarge(u64),
+    ImageChanged,
     Io(String),
+}
+
+/// What a client that can show images asked for.
+struct ImagePartRequest {
+    offset: u64,
+    tag: Option<String>,
 }
 
 struct OpenedFileData {
     canonical_path: PathBuf,
     raw_text: String,
+    image: Option<FilePreviewImage>,
     truncated: bool,
     original_bytes: Option<u64>,
     git_root: Option<PathBuf>,
@@ -335,6 +379,10 @@ impl FilePreviewService {
         let git_root_opt = resolved.git_root.clone().map(PathBuf::from);
         let home_dir_opt = self.home_dir.clone();
         let is_repo = pre_file_class == "repo";
+        let image_request = req.accept_images.then(|| ImagePartRequest {
+            offset: req.image_offset,
+            tag: req.image_tag.clone(),
+        });
 
         let read_outcome = tokio::time::timeout(
             IO_OP_TIMEOUT,
@@ -346,6 +394,7 @@ impl FilePreviewService {
                     home_dir_opt.as_deref(),
                     is_repo,
                     artifacts_only,
+                    image_request,
                 )
             }),
         )
@@ -436,6 +485,26 @@ impl FilePreviewService {
                         "Binary files cannot be previewed.",
                     );
                 }
+                OpenReadError::ImageTooLarge(size) => {
+                    let mut response = FilePreviewResponse::error(
+                        req.path.clone(),
+                        display_name,
+                        pre_file_class,
+                        "image_too_large",
+                        "This image is too large to preview.",
+                    );
+                    response.original_bytes = Some(size);
+                    return response;
+                }
+                OpenReadError::ImageChanged => {
+                    return FilePreviewResponse::error(
+                        req.path.clone(),
+                        display_name,
+                        pre_file_class,
+                        "file_changed",
+                        "The file changed while it was being read.",
+                    );
+                }
                 OpenReadError::Io(msg) => {
                     return FilePreviewResponse::error(
                         req.path.clone(),
@@ -460,6 +529,25 @@ impl FilePreviewService {
                 "disabled",
                 "Only artifacts and plans are enabled for preview in Herdall Host Settings.",
             );
+        }
+
+        // An image has no text and no diff.
+        if let Some(image) = opened.image {
+            return FilePreviewResponse {
+                ok: true,
+                path: req.path.clone(),
+                display_name,
+                file_class: file_class.to_string(),
+                active_mode: "content".to_string(),
+                available_modes: vec!["content".to_string()],
+                language: None,
+                content: None,
+                truncated: false,
+                original_bytes: Some(image.total_bytes),
+                error_code: None,
+                error_message: None,
+                image: Some(image),
+            };
         }
 
         // 7. Mode & available_modes resolution
@@ -562,6 +650,7 @@ impl FilePreviewService {
             original_bytes,
             error_code: None,
             error_message: None,
+            image: None,
         }
     }
 }
@@ -686,6 +775,7 @@ fn open_verify_and_read(
     home_dir: Option<&Path>,
     is_repo: bool,
     artifacts_only: bool,
+    image_request: Option<ImagePartRequest>,
 ) -> std::result::Result<OpenedFileData, OpenReadError> {
     let mut file = OpenOptions::new()
         .read(true)
@@ -751,6 +841,21 @@ fn open_verify_and_read(
         }
     }
 
+    // Only after every check above, and only for a client that can show it.
+    if let Some(request) = image_request {
+        if let Some(image) = read_image_part(&file, &meta, &request)? {
+            return Ok(OpenedFileData {
+                canonical_path,
+                raw_text: String::new(),
+                image: Some(image),
+                truncated: false,
+                original_bytes: None,
+                git_root: git_root_canon,
+                project_root_canon,
+            });
+        }
+    }
+
     // Read up to MAX_PREVIEW_BYTES + 1 bytes from the already-opened fd
     let mut buf = Vec::with_capacity(MAX_PREVIEW_BYTES.min(meta.len() as usize) + 1);
     let mut chunk = [0u8; 8192];
@@ -783,11 +888,105 @@ fn open_verify_and_read(
     Ok(OpenedFileData {
         canonical_path,
         raw_text,
+        image: None,
         truncated,
         original_bytes,
         git_root: git_root_canon,
         project_root_canon,
     })
+}
+
+/// The kinds a phone can show, told by the first bytes and never by the name. SVG is text.
+fn image_media_type(head: &[u8]) -> Option<&'static str> {
+    if head.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if head.starts_with(b"\xff\xd8\xff") {
+        Some("image/jpeg")
+    } else if head.starts_with(b"GIF87a") || head.starts_with(b"GIF89a") {
+        Some("image/gif")
+    } else if head.len() >= 12 && head.starts_with(b"RIFF") && &head[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else {
+        None
+    }
+}
+
+fn image_tag(meta: &fs::Metadata) -> String {
+    let mut hasher = Sha256::new();
+    for part in [
+        meta.dev() as i128,
+        meta.ino() as i128,
+        meta.size() as i128,
+        meta.mtime() as i128,
+        meta.mtime_nsec() as i128,
+    ] {
+        hasher.update(part.to_be_bytes());
+    }
+    hasher.finalize()[..8]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+fn read_full_at(file: &fs::File, len: usize, offset: u64) -> std::io::Result<Vec<u8>> {
+    let mut buf = vec![0u8; len];
+    let mut filled = 0;
+    while filled < len {
+        match file.read_at(&mut buf[filled..], offset + filled as u64) {
+            Ok(0) => break,
+            Ok(n) => filled += n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    buf.truncate(filled);
+    Ok(buf)
+}
+
+/// `Ok(None)` when the file is not an image. The already verified descriptor is used throughout, so
+/// nothing is opened by name again.
+fn read_image_part(
+    file: &fs::File,
+    meta: &fs::Metadata,
+    request: &ImagePartRequest,
+) -> std::result::Result<Option<FilePreviewImage>, OpenReadError> {
+    let io_error = |e: std::io::Error| OpenReadError::Io(format!("Failed to read file: {e}"));
+    let head = read_full_at(file, BINARY_SNIFF_BYTES, 0).map_err(io_error)?;
+    // Every real image has a zero byte near its start. A file without one is text, and text only
+    // leaves with its secrets redacted.
+    let Some(media_type) = image_media_type(&head).filter(|_| head.contains(&0)) else {
+        // The first part was an image, this file is not one any more.
+        return if request.offset > 0 || request.tag.is_some() {
+            Err(OpenReadError::ImageChanged)
+        } else {
+            Ok(None)
+        };
+    };
+    let total = meta.len();
+    if total > MAX_PREVIEW_IMAGE_BYTES {
+        return Err(OpenReadError::ImageTooLarge(total));
+    }
+    let tag = image_tag(meta);
+    let is_same_file = match request.tag.as_deref() {
+        Some(expected) => expected == tag,
+        None => request.offset == 0,
+    };
+    if !is_same_file || request.offset >= total {
+        return Err(OpenReadError::ImageChanged);
+    }
+    let wanted = (total - request.offset).min(IMAGE_PART_BYTES as u64) as usize;
+    let bytes = read_full_at(file, wanted, request.offset).map_err(io_error)?;
+    let after = file.metadata().map_err(io_error)?;
+    if bytes.len() != wanted || image_tag(&after) != tag {
+        return Err(OpenReadError::ImageChanged);
+    }
+    Ok(Some(FilePreviewImage {
+        media_type: media_type.to_string(),
+        total_bytes: total,
+        tag,
+        offset: request.offset,
+        data: base64::engine::general_purpose::STANDARD.encode(bytes),
+    }))
 }
 
 #[cfg(target_os = "macos")]
@@ -1184,6 +1383,7 @@ mod tests {
         FilePreviewRequest {
             path: path.to_string(),
             mode: mode.to_string(),
+            ..FilePreviewRequest::default()
         }
     }
 
@@ -1724,6 +1924,219 @@ mod tests {
             ud.contains("+pub const Y: i32 = 2;"),
             "missing +line 2: {ud}"
         );
+    }
+
+    const PNG_HEAD: &[u8] = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR";
+
+    fn image_req(path: &str, offset: u64, tag: Option<&str>) -> FilePreviewRequest {
+        FilePreviewRequest {
+            accept_images: true,
+            image_offset: offset,
+            image_tag: tag.map(str::to_string),
+            ..req(path, "auto")
+        }
+    }
+
+    fn all_touched() -> FilePreviewConfig {
+        FilePreviewConfig {
+            mode: FilePreviewMode::AllTouched,
+            allow_remote: true,
+        }
+    }
+
+    fn decoded(image: &FilePreviewImage) -> Vec<u8> {
+        base64::engine::general_purpose::STANDARD
+            .decode(&image.data)
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn images_are_told_by_their_first_bytes_and_only_for_clients_that_ask() {
+        let tmp = TempDir::new().unwrap();
+        let repo = tmp.path().join("repo");
+        fs::create_dir_all(&repo).unwrap();
+        let svc = FilePreviewService::with_home_dir(Some(tmp.path().join("home")));
+        let cfg = all_touched();
+        let webp = b"RIFF\x10\x00\x00\x00WEBPVP8 \x00\x00".to_vec();
+        for (name, bytes, media_type) in [
+            ("a.png", PNG_HEAD.to_vec(), "image/png"),
+            ("b.txt", b"\xff\xd8\xff\xe0\x00\x10JFIF\x00".to_vec(), "image/jpeg"),
+            ("c", b"GIF89a\x01\x00\x01\x00".to_vec(), "image/gif"),
+            ("d.webp", webp, "image/webp"),
+        ] {
+            fs::write(repo.join(name), &bytes).unwrap();
+            let file = || Some(resolved(name, Some(&repo), None));
+            let shown = svc.preview(&cfg, true, file(), &image_req(name, 0, None)).await;
+            assert!(shown.ok, "{name}: {shown:?}");
+            let image = shown.image.as_ref().unwrap();
+            assert_eq!(image.media_type, media_type);
+            assert_eq!(image.total_bytes, bytes.len() as u64);
+            assert_eq!(decoded(image), bytes);
+            assert_eq!(shown.available_modes, ["content"]);
+            assert_eq!(shown.active_mode, "content");
+            assert_eq!(shown.content, None);
+
+            // Asking for the change of an image gives the image.
+            let mut diff = image_req(name, 0, None);
+            diff.mode = "diff".into();
+            assert_eq!(svc.preview(&cfg, true, file(), &diff).await, shown);
+
+            // The reply an app without images has always got, to the byte.
+            let old: FilePreviewRequest =
+                serde_json::from_value(serde_json::json!({ "path": name, "mode": "auto" })).unwrap();
+            let reply = svc.preview(&cfg, true, file(), &old).await;
+            assert_eq!(
+                serde_json::to_string(&reply).unwrap(),
+                format!(
+                    "{{\"ok\":false,\"path\":\"{name}\",\"display_name\":\"{name}\",\"file_class\":\"repo\",\
+                     \"active_mode\":\"content\",\"available_modes\":[],\"truncated\":false,\
+                     \"error_code\":\"binary_file\",\"error_message\":\"Binary files cannot be previewed.\"}}"
+                )
+            );
+        }
+
+        // SVG stays text, a wrong name makes no image, and other binary files stay binary.
+        for (name, bytes, code) in [
+            ("logo.svg", b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>".to_vec(), None),
+            ("notes.png", b"just text".to_vec(), None),
+            ("tool.png", b"\x7fELF\x00\x00".to_vec(), Some("binary_file")),
+        ] {
+            fs::write(repo.join(name), &bytes).unwrap();
+            let shown = svc
+                .preview(&cfg, true, Some(resolved(name, Some(&repo), None)), &image_req(name, 0, None))
+                .await;
+            assert_eq!(shown.image, None);
+            assert_eq!(shown.error_code.as_deref(), code);
+            assert_eq!(shown.content.is_some(), code.is_none());
+        }
+    }
+
+    /// Text is redacted before it leaves, images are not. A text must not pass as an image.
+    #[tokio::test]
+    async fn a_text_that_begins_like_an_image_is_still_redacted() {
+        let tmp = TempDir::new().unwrap();
+        let repo = tmp.path().join("repo");
+        fs::create_dir_all(&repo).unwrap();
+        let svc = FilePreviewService::with_home_dir(None);
+        let secret = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789";
+        for head in ["GIF89a", "GIF87a", "RIFF0000WEBP"] {
+            fs::write(repo.join("notes.txt"), format!("{head} notes\nkey {secret}\n")).unwrap();
+            let file = Some(resolved("notes.txt", Some(&repo), None));
+            let mut request = image_req("notes.txt", 0, None);
+            request.mode = "content".into();
+            let shown = svc.preview(&all_touched(), true, file, &request).await;
+            assert_eq!(shown.image, None, "{head}");
+            let content = shown.content.unwrap();
+            assert!(content.starts_with(head) && !content.contains(secret), "{content}");
+        }
+    }
+
+    #[tokio::test]
+    async fn every_guard_also_holds_for_images() {
+        let tmp = TempDir::new().unwrap();
+        let repo = tmp.path().join("repo");
+        let outside = tmp.path().join("outside");
+        fs::create_dir_all(repo.join(".ssh")).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        for path in [repo.join("ok.png"), outside.join("x.png"), repo.join(".ssh/key.png")] {
+            fs::write(path, PNG_HEAD).unwrap();
+        }
+        symlink(outside.join("x.png"), repo.join("link.png")).unwrap();
+        symlink(&outside, repo.join("dir")).unwrap();
+        fs::create_dir(repo.join("folder.png")).unwrap();
+        let svc = FilePreviewService::with_home_dir(Some(tmp.path().join("home")));
+        let check = |path: &'static str, cfg: FilePreviewConfig, in_list: bool| {
+            let svc = svc.clone();
+            let file = in_list.then(|| resolved(path, Some(&repo), None));
+            async move {
+                let reply = svc.preview(&cfg, true, file, &image_req(path, 0, None)).await;
+                assert_eq!(reply.image, None);
+                reply.error_code.unwrap()
+            }
+        };
+        let on = all_touched();
+        assert_eq!(check("ok.png", on.clone(), false).await, "not_allowlisted");
+        assert_eq!(check("../outside/x.png", on.clone(), true).await, "not_allowlisted");
+        assert_eq!(check("link.png", on.clone(), true).await, "not_allowlisted");
+        assert_eq!(check("dir/x.png", on.clone(), true).await, "not_allowlisted");
+        assert_eq!(check("folder.png", on.clone(), true).await, "not_allowlisted");
+        assert_eq!(check(".ssh/key.png", on.clone(), true).await, "blocked_sensitive");
+        assert_eq!(check("gone.png", on.clone(), true).await, "not_found");
+        let local_only = FilePreviewConfig { allow_remote: false, ..on.clone() };
+        assert_eq!(check("ok.png", local_only, true).await, "disabled");
+        let artifacts = FilePreviewConfig { mode: FilePreviewMode::ArtifactsOnly, ..on.clone() };
+        assert_eq!(check("ok.png", artifacts, true).await, "disabled");
+        assert_eq!(check("ok.png", FilePreviewConfig::default(), true).await, "disabled");
+    }
+
+    #[tokio::test]
+    async fn an_image_comes_in_parts_of_one_and_the_same_file() {
+        let tmp = TempDir::new().unwrap();
+        let repo = tmp.path().join("repo");
+        fs::create_dir_all(&repo).unwrap();
+        let path = repo.join("shot.png");
+        let mut bytes = PNG_HEAD.to_vec();
+        bytes.extend((0..IMAGE_PART_BYTES * 2).map(|i| (i % 251) as u8));
+        fs::write(&path, &bytes).unwrap();
+        let svc = FilePreviewService::with_home_dir(None);
+        let cfg = all_touched();
+        let ask = |offset: u64, tag: Option<String>| {
+            let svc = svc.clone();
+            let cfg = cfg.clone();
+            let file = Some(resolved("shot.png", Some(&repo), None));
+            async move {
+                svc.preview(&cfg, true, file, &image_req("shot.png", offset, tag.as_deref()))
+                    .await
+            }
+        };
+
+        let first = ask(0, None).await.image.unwrap();
+        assert_eq!(decoded(&first).len(), IMAGE_PART_BYTES);
+        let tag = Some(first.tag.clone());
+        let second = ask(IMAGE_PART_BYTES as u64, tag.clone()).await.image.unwrap();
+        let third = ask(IMAGE_PART_BYTES as u64 * 2, tag.clone()).await.image.unwrap();
+        assert_eq!(third.tag, first.tag);
+        assert_eq!([decoded(&first), decoded(&second), decoded(&third)].concat(), bytes);
+
+        let code = |reply: FilePreviewResponse| {
+            assert_eq!(reply.image, None);
+            reply.error_code.unwrap()
+        };
+        // Past the end, and a later part without saying of which file.
+        assert_eq!(code(ask(bytes.len() as u64, tag.clone()).await), "file_changed");
+        assert_eq!(code(ask(10, None).await), "file_changed");
+
+        // Same size, new content: a new file under the old name and one written in place.
+        bytes[100] ^= 1;
+        fs::write(repo.join("new.png"), &bytes).unwrap();
+        fs::rename(repo.join("new.png"), &path).unwrap();
+        assert_eq!(code(ask(IMAGE_PART_BYTES as u64, tag.clone()).await), "file_changed");
+        let renamed = ask(0, None).await.image.unwrap();
+        assert_ne!(renamed.tag, first.tag);
+        std::thread::sleep(Duration::from_millis(20));
+        fs::write(&path, &bytes).unwrap();
+        assert_eq!(code(ask(0, Some(renamed.tag)).await), "file_changed");
+
+        // Not an image any more, then gone.
+        fs::write(&path, "text").unwrap();
+        assert_eq!(code(ask(IMAGE_PART_BYTES as u64, tag.clone()).await), "file_changed");
+        fs::remove_file(&path).unwrap();
+        assert_eq!(code(ask(IMAGE_PART_BYTES as u64, tag).await), "not_found");
+
+        // The limit itself is fine, one byte more is not.
+        for (size, too_large) in [
+            (MAX_PREVIEW_IMAGE_BYTES, false),
+            (MAX_PREVIEW_IMAGE_BYTES + 1, true),
+        ] {
+            fs::write(&path, PNG_HEAD).unwrap();
+            fs::OpenOptions::new().write(true).open(&path).unwrap().set_len(size).unwrap();
+            let reply = ask(0, None).await;
+            assert_eq!(reply.ok, !too_large);
+            assert_eq!(reply.original_bytes, Some(size));
+            if too_large {
+                assert_eq!(code(reply), "image_too_large");
+            }
+        }
     }
 
     #[cfg(target_os = "macos")]
