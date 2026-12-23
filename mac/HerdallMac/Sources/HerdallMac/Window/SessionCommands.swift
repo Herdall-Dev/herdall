@@ -41,7 +41,8 @@ struct SessionCommands: Commands {
                     model.muteSession(session.sessionKey, muted: !session.muted)
                 }
                 .keyboardShortcut("m", modifiers: [.command, .shift])
-                SessionMenu(session: session, skipsToolbarItems: true)
+                // The main menu is outside every window, so nothing hands it the model.
+                SessionMenu(session: session, skipsToolbarItems: true).environment(model)
             } else {
                 Text("No session selected")
             }
