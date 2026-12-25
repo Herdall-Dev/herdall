@@ -46,6 +46,18 @@ struct HandoffState: Equatable {
     /// "Copied. Paste it into Codex."
     var note: String?
 
+    /// Changes with every request the page makes, so a late answer to an older one is dropped.
+    private(set) var request = UUID()
+
+    /// Call before a request, and compare `request` with the result after every `await`.
+    mutating func begin() -> UUID {
+        request = UUID()
+        isBusy = true
+        problem = nil
+        note = nil
+        return request
+    }
+
     /// The session's own agent is picked: it starts over in a new session.
     var isSameAgent: Bool { target != nil && target == response?.sourceAgent }
 }

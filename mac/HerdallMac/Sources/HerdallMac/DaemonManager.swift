@@ -295,6 +295,57 @@ final class DaemonManager {
         focusAgentApp(agent: agent, extraBundleIds: extraBundleIds)
     }
 
+    /// The agents whose command is on this Mac and can start in a terminal with the brief.
+    func agentsToStartInTerminal() -> Set<AgentKind> {
+        Set(AgentKind.allCases.filter { HandoffStart.program(for: $0).flatMap(Self.resolveBinary) != nil })
+    }
+
+    /// Opens a terminal window in `folder` where `agent` starts in plan mode with the brief. A script
+    /// file does it, because opening a file needs no Automation permission.
+    func startInTerminal(agent: AgentKind, folder: String, briefMarkdown: String) async throws {
+        guard let program = HandoffStart.program(for: agent).flatMap(Self.resolveBinary) else {
+            throw TerminalStartError.agentMissing
+        }
+        let files = FileManager.default
+        guard files.fileExists(atPath: folder) else { throw TerminalStartError.folderMissing }
+        // The daemon removes what is left here after a day.
+        let inbox = files.homeDirectoryForCurrentUser.appendingPathComponent(".herdall/inbox/handoff", isDirectory: true)
+        try files.createDirectory(at: inbox, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let name = "start-\(UUID().uuidString)"
+        let brief = inbox.appendingPathComponent(name + ".md")
+        let script = inbox.appendingPathComponent(name + ".command")
+        guard let text = HandoffStart.script(agent: agent, programPath: program.path, folder: folder, briefPath: brief.path),
+              files.createFile(atPath: brief.path, contents: Data(briefMarkdown.utf8), attributes: [.posixPermissions: 0o600]),
+              files.createFile(atPath: script.path, contents: Data(text.utf8), attributes: [.posixPermissions: 0o700])
+        else { throw TerminalStartError.terminalFailed }
+
+        let workspace = NSWorkspace.shared
+        let handler = workspace.urlForApplication(toOpen: script).flatMap { Bundle(url: $0)?.bundleIdentifier }
+        let terminal = HandoffStart.terminalBundleId(defaultHandler: handler)
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = true
+        do {
+            guard let app = workspace.urlForApplication(withBundleIdentifier: terminal) else { throw TerminalStartError.terminalFailed }
+            _ = try await workspace.open([script], withApplicationAt: app, configuration: config)
+        } catch {
+            try? files.removeItem(at: script)
+            try? files.removeItem(at: brief)
+            throw TerminalStartError.terminalFailed
+        }
+    }
+
+    enum TerminalStartError: LocalizedError {
+        case agentMissing, folderMissing, terminalFailed
+
+        var errorDescription: String? {
+            switch self {
+            case .agentMissing: return "The agent's command was not found on this Mac."
+            case .folderMissing: return "The folder of this session is no longer there."
+            case .terminalFailed: return "The terminal could not be opened. You can still copy the brief."
+            }
+        }
+    }
+
     @discardableResult
     private func activateBundle(ids: [String]) -> Bool {
         let workspace = NSWorkspace.shared
@@ -365,6 +416,9 @@ final class DaemonManager {
             "/usr/local/bin/\(name)",
             "/usr/bin/\(name)",
             "\(home)/.local/bin/\(name)",
+            "\(home)/.npm-global/bin/\(name)",
+            "\(home)/.bun/bin/\(name)",
+            "\(home)/.volta/bin/\(name)",
             "\(home)/.cargo/bin/\(name)",
             "/Applications/kitty.app/Contents/MacOS/\(name)",
             "/Applications/WezTerm.app/Contents/MacOS/\(name)",

@@ -198,6 +198,11 @@ enum Harness {
                 model.panelPage = .handoff
                 model.handoff = HandoffState(sessionKey: failedKey, target: .codex, response: SampleData.handoff)
             },
+            panel("handoff-start", all, open: nil) { model in
+                model.agentsToStart = [.claude]
+                model.panelPage = .handoff
+                model.handoff = HandoffState(sessionKey: failedKey, target: .claude, response: SampleData.handoff)
+            },
             panel("limit-wait", [SampleData.failedClaude, SampleData.sync()], open: failedKey, waitsForLimit),
             panel("limit-far", [SampleData.failedClaude, SampleData.sync()], open: failedKey) { model in
                 waitsForLimit(model)
@@ -212,11 +217,12 @@ enum Harness {
             },
             panel("handoff-new-session", [SampleData.looping], open: nil) { model in
                 model.missionState = SampleData.state([SampleData.looping], claudeLeft: 61)
+                model.agentsToStart = [.claude]
                 model.handoffResponses = ["import": SampleData.handoffToNewSession]
                 model.panelPage = .handoff
                 model.handoff = HandoffState(
                     sessionKey: failedKey, target: .claude, response: SampleData.handoffToNewSession,
-                    note: "Copied. Press Command-V in a new Claude session."
+                    note: "Opened in the terminal. Claude starts there and waits for your OK."
                 )
             },
             window("limit-wait", failedKey, [SampleData.failedClaude, SampleData.sync()], waitsForLimit),

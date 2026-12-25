@@ -31,6 +31,7 @@ extension MacAppModel {
     }
 
     func openHandoff(for sessionKey: String, target: AgentKind? = nil) {
+        agentsToStart = daemon.agentsToStartInTerminal()
         handoff = HandoffState(
             sessionKey: sessionKey,
             target: target ?? handoffResponses[sessionKey]?.recommendedTarget,
@@ -43,22 +44,19 @@ extension MacAppModel {
     func selectHandoffTarget(_ target: AgentKind) {
         guard handoff?.target != target || handoff?.problem != nil else { return }
         handoff?.target = target
-        handoff?.note = nil
         loadHandoff(target: target)
     }
 
     private func loadHandoff(target: AgentKind?) {
-        guard let key = handoff?.sessionKey else { return }
-        handoff?.isBusy = true
-        handoff?.problem = nil
+        guard let key = handoff?.sessionKey, let request = handoff?.begin() else { return }
         Task {
             do {
                 let response = try await freshHandoff(for: key, target: target)
-                guard handoff?.sessionKey == key, target == nil || handoff?.target == target else { return }
+                guard handoff?.request == request else { return }
                 handoff?.response = response
                 handoff?.target = target ?? response.recommendedTarget ?? response.candidates.first?.agent
             } catch {
-                guard handoff?.sessionKey == key, target == nil || handoff?.target == target else { return }
+                guard handoff?.request == request else { return }
                 // What is left is an older brief, so there is nothing to copy.
                 handoff?.response = nil
                 handoff?.problem = explain(error)
@@ -100,18 +98,46 @@ extension MacAppModel {
         )
     }
 
-    /// Starts the picked agent in its read-only plan mode, so it cannot change a file yet.
+    /// Opens a terminal in the project folder where the picked agent reads the brief in plan mode.
+    func startHandoffInTerminal() {
+        guard let state = handoff, let target = state.target, let request = handoff?.begin() else { return }
+        let key = state.sessionKey
+        Task {
+            do {
+                // Always a new brief: the session may have gone on since the page opened.
+                let response = try await freshHandoff(for: key, target: target)
+                // Closing the page or picking another agent calls the start off.
+                guard handoff?.request == request else { return }
+                handoff?.response = response
+                if response.sourceStillRunning, state.response?.sourceStillRunning == false {
+                    handoff?.problem = "Nothing was started, because this session just went back to work."
+                } else {
+                    let session = missionState.sessions[key]
+                    guard let folder = session?.projectRoot ?? session?.cwd else { throw DaemonManager.TerminalStartError.folderMissing }
+                    try await daemon.startInTerminal(agent: target, folder: folder, briefMarkdown: response.briefMarkdown)
+                    guard handoff?.request == request else { return }
+                    handoff?.note = "Opened in the terminal. \(target.plainName) starts there and waits for your OK."
+                }
+            } catch {
+                guard handoff?.request == request else { return }
+                handoff?.problem = explain(error)
+            }
+            handoff?.isBusy = false
+        }
+    }
+
+    /// Starts the picked agent without a window in its read-only plan mode, so it cannot change a file.
     func startReadOnlyHandoff() {
-        guard let state = handoff, let target = state.target else { return }
-        handoff?.isBusy = true
-        handoff?.problem = nil
+        guard let state = handoff, let target = state.target, let request = handoff?.begin() else { return }
         Task {
             do {
                 let result = try await client.launchPlanModeHandoff(sessionKey: state.sessionKey, targetAgent: target)
+                guard handoff?.request == request else { return }
                 handoff?.note = state.isSameAgent
                     ? "A new \(result.targetAgent.plainName) session started in read-only plan mode."
                     : "\(result.targetAgent.plainName) started in read-only plan mode."
             } catch {
+                guard handoff?.request == request else { return }
                 handoff?.problem = explain(error)
             }
             handoff?.isBusy = false

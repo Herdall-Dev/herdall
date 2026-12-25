@@ -93,6 +93,8 @@ final class MacAppModel {
     var handoffResponses: [String: HandoffResponse] = [:]
     /// `sessionKey -> lastEventAtMs` each brief was fetched at.
     @ObservationIgnored var handoffFetchedAt: [String: Int64] = [:]
+    /// Agents the handoff page can start in a terminal. Looked up when the page opens.
+    var agentsToStart: Set<AgentKind> = []
 
     // MARK: Pairing
     var activePairing: PairStartResponse?

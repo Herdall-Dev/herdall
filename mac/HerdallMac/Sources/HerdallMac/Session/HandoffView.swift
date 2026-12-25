@@ -23,11 +23,12 @@ struct HandoffView: View {
                     Text(problem).foregroundStyle(Theme.failedText).fixedSize(horizontal: false, vertical: true)
                 }
                 if let note = state.note {
-                    Text(note)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .onAppear { postAccessibilityAnnouncement(note) }
+                    Text(note).fixedSize(horizontal: false, vertical: true)
                 }
                 buttons(state)
+            }
+            .onChange(of: state.problem ?? state.note, initial: true) { _, text in
+                if let text { postAccessibilityAnnouncement(text) }
             }
         } else {
             Text("This session is gone.").foregroundStyle(Theme.quiet)
@@ -107,18 +108,32 @@ struct HandoffView: View {
     private func buttons(_ state: HandoffState) -> some View {
         let name = state.target?.plainName
         let isSameAgent = state.isSameAgent
-        // Only these agents have a mode that cannot write files.
-        let canStartReadOnly = state.target.map { [.claude, .codex, .gemini].contains($0) } ?? false
+        let canStart = state.target.map(model.agentsToStart.contains) ?? false
+        // These run without a window, in a mode that cannot write files.
+        let canStartReadOnly = state.target == .codex || state.target == .gemini
         let canOpen = state.response?.candidates.first { $0.agent == state.target }?.supportsGuiFocus ?? false
         return VStack(alignment: .trailing, spacing: 9) {
             HStack(spacing: 8) {
                 Button("Copy brief") { model.copyHandoffBrief(openTarget: false) }
-                if canOpen, let name {
+                if canStart, let name {
+                    Button(isSameAgent ? "Start a new \(name) session" : "Start \(name)") { model.startHandoffInTerminal() }
+                        .primaryButtonStyle()
+                } else if canOpen, let name {
                     Button("Copy and open \(name)") { model.copyHandoffBrief(openTarget: true) }
                         .primaryButtonStyle()
                 }
             }
             .controlSize(.large)
+            if canStart, let name {
+                Text("Opens a terminal in the project folder. \(name) starts in plan mode: it reads the brief, says what it understood and waits for your OK.")
+                    .foregroundStyle(Theme.quiet)
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+                if canOpen {
+                    Button("Copy and open the \(name) app") { model.copyHandoffBrief(openTarget: true) }
+                        .buttonStyle(.link)
+                }
+            }
             if canStartReadOnly, let name {
                 Button(isSameAgent ? "Start a new \(name) session in read-only plan mode" : "Start \(name) in read-only plan mode") { model.startReadOnlyHandoff() }
                     .buttonStyle(.link)
