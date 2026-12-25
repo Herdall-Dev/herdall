@@ -26,8 +26,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/schibsted-grotesk.woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=7fb217ad27">
-  <script src="/app.js?v=216521a377" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=70f8b98a73">
+  <script src="/app.js?v=fd6acf9d13" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -63,7 +63,7 @@
         "description": "Claude Code hit its 5-hour limit mid-task? Continue in Codex CLI, either by hand with a HANDOFF.md and a commit, or with a brief that Herdall writes for you.",
         "url": "https://herdall.dev/guides/claude-code-5-hour-limit-handoff",
         "datePublished": "2026-12-22",
-        "dateModified": "2026-12-23",
+        "dateModified": "2026-12-26",
         "author": {
           "@id": "https://herdall.dev/#organization"
         },
@@ -126,7 +126,7 @@
             "name": "Can I hand off to Gemini CLI or OpenCode instead?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. The brief is plain Markdown, so you can paste it into any agent. Starting one read-only from Herdall works with Claude Code, Codex and Gemini CLI."
+              "text": "Yes. The brief is plain Markdown, so you can paste it into any agent. Starting one from Herdall in plan or read-only mode works with Claude Code, Codex, Gemini CLI and, on a Mac, Antigravity."
             }
           }
         ]
@@ -203,15 +203,16 @@ codex &quot;Read HANDOFF.md and git status. Verify current tests first, then con
       <p><code>git add -p</code> skips new files, so add those by name. If you switch agents often, keep your repo rules in <code>AGENTS.md</code> and point to it from <code>CLAUDE.md</code>, so both follow the same ones.</p>
 
       <h2>With Herdall, even after the limit hits</h2>
-      <p>Herdall follows the session as it runs, so it can still write a brief once Claude has stopped. The app calls this Baton Pass. It has to be running before you hit the limit, because it can’t reconstruct a session it never saw.</p>
+      <p>Herdall follows the session as it runs, so it can still write a brief once Claude has stopped. It has to be running before you hit the limit, because it can’t reconstruct a session it never saw.</p>
       <p>The brief has:</p>
       <ul>
-        <li>the goal, and up to four of your main prompts</li>
+        <li>your own messages: the first one and as many of the newest as fit</li>
+        <li>Claude’s last answers</li>
         <li>the plan and how far it got</li>
-        <li>the last result Claude reported</li>
-        <li>the branch, recent commits, uncommitted files and files touched</li>
+        <li>the last tests and builds it ran, and which ones failed</li>
+        <li>the branch, commits, uncommitted files and files it edited</li>
       </ul>
-      <p>Known kinds of keys and tokens are stripped, and files like <code>.env</code> are left out of the git list. Read it before you paste it anyway. It’s a summary, not a transcript, so a decision you only talked through may be missing.</p>
+      <p>Known kinds of keys and tokens are stripped, and files like <code>.env</code> are left out of the git list. Read it before you paste it anyway. It’s not a transcript, so a decision from the middle of a long session may be missing.</p>
       <figure class="code-figure">
         <div class="code-figure-head">
           <figcaption id="handoff-herdall-caption">Install once, then copy a brief when you need it</figcaption>
@@ -223,8 +224,8 @@ herdall setup           # adds hooks to the agents it finds, starts the service
 # Later, when Claude runs out
 herdall handoff --copy</code></pre>
       </figure>
-      <p>Restart any session that’s already open after setup. In the menu bar, <strong>Hand off</strong> does the same thing and opens the agent you pick, so you can paste the brief in. At 25% left, Herdall already suggests the agent with the most room.</p>
-      <p>You can also have Herdall start Claude Code, Codex or Gemini CLI in read-only mode with the brief. It runs in the background and proposes a plan without editing files. Starting one from your phone is off until you allow it.</p>
+      <p>Restart any session that’s already open after setup. In the menu bar, right-click the session and choose <strong>Hand off…</strong>. Herdall copies the brief and opens the Codex app, or starts Claude or Antigravity with it in a terminal. At 25% left, it already suggests the agent with the most room. If Claude’s limit resets within a day, it tells you when, because Claude usually goes on by itself.</p>
+      <p>You can also have Herdall start Codex or Gemini CLI in read-only mode with the brief. It runs in the background and proposes a plan without editing files. From your phone, that also works with Claude Code, but it’s off until you allow it.</p>
 
       <h2>Which one to use</h2>
       <div class="table-wrap">
@@ -249,7 +250,7 @@ herdall handoff --copy</code></pre>
               <td><strong>Why a decision was made</strong></td>
               <td><span class="badge-yes">Yes, if you ask for it</span></td>
               <td><span class="badge-no">No</span></td>
-              <td><span class="badge-partial">Only what’s in the prompts and last result</span></td>
+              <td><span class="badge-partial">Only what’s in your messages and its last answers</span></td>
             </tr>
             <tr>
               <td><strong>Extra install</strong></td>
@@ -278,7 +279,7 @@ herdall handoff --copy</code></pre>
         <details>
           <summary>Can I hand off to Gemini CLI or OpenCode instead?</summary>
           <div class="faq-body">
-            <p>Yes. The brief is plain Markdown, so you can paste it into any agent. Starting one read-only from Herdall works with Claude Code, Codex and Gemini CLI.</p>
+            <p>Yes. The brief is plain Markdown, so you can paste it into any agent. Starting one from Herdall in plan or read-only mode works with Claude Code, Codex, Gemini CLI and, on a Mac, Antigravity.</p>
           </div>
         </details>
       </section>
@@ -307,7 +308,7 @@ herdall handoff --copy</code></pre>
       <p class="closing-note">Apple Silicon, macOS 14 or later. <a class="tap" href="/docs/linux-vps">Install on Linux</a></p>
     </section>
     <footer class="site-footer wrap">
-      <span>Herdall 0.8.2, 22 December 2026. MIT licensed.</span>
+      <span>Herdall 1.0.0, 26 December 2026. MIT licensed.</span>
       <nav class="footer-nav" aria-label="Footer">
         <a href="/agents">Agents</a>
         <a href="/compare">Compare</a>

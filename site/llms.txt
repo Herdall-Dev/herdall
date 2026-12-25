@@ -2,11 +2,11 @@
 
 > See which coding agent is waiting on you: Claude Code, Codex CLI, Gemini CLI and six more, on a Mac or a Linux server, with an iPhone and Android app.
 
-Herdall watches coding agents in the terminals you already use, on a Mac or a Linux server. The Mac menu bar, `herdall watch` and a paired phone show which agent is waiting for you, which is done and which is close to a usage limit. It listens to the hooks the agents already have, so nothing is wrapped and you start agents as before. MIT licensed, no account, no analytics. Current release: 0.8.2 (December 22, 2026).
+Herdall watches coding agents in the terminals you already use, on a Mac or a Linux server. The Mac menu bar, `herdall watch` and a paired phone show which agent is waiting for you, which is done and which is close to a usage limit. It listens to the hooks the agents already have, so nothing is wrapped and you start agents as before. MIT licensed, no account, no analytics. Current release: 1.0.0 (December 26, 2026).
 
 By default it only watches. Answering permission prompts, sending notes to an agent and launching one from a phone are extras, and all start off.
 
-Live sessions, approvals and file previews are end-to-end encrypted between the computer and the phone. iPhone alerts and Live Activities are the exception: the session title, status, computer name and a short summary, such as the current command, pass through the relay and Apple as readable text. The relay does not store or log them. `herdall relay privacy on` hides the details.
+Live sessions, approvals and file previews are end-to-end encrypted between the computer and the phone. iPhone alerts and Live Activities are the exception: the session title, status, computer name and a short summary, such as the current command, pass through the relay and Apple as readable text. Low-limit alerts carry the agent name, how much is left and the reset time the same way. The relay does not store or log them. `herdall relay privacy on` hides the details.
 
 ## Agents
 - [What works with each agent](https://herdall.dev/agents): live limits, context use, handoff and answering, for all nine

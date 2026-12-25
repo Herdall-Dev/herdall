@@ -82,51 +82,26 @@
   // --- Hero: answer the waiting agent ---
   const hero = document.getElementById('hero');
   if (hero) {
-    const START_SECONDS = 396;
     const find = (name) => hero.querySelector(`[data-hero="${name}"]`);
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const themeColor = document.querySelector('meta[name="theme-color"]');
-    const WAITING = { pill: 'APPROVE', tab: 'WAIT', caption: 'Needs approval · src/session.ts' };
-    const VIEWS = {
-      waiting: { ...WAITING, note: 'Go on, answer it. In the app, answering is off until you turn it on.' },
-      steering: { ...WAITING, note: 'Say no and tell it what to do instead.' },
-      deferred: { ...WAITING, note: 'Back to the prompt in your terminal, as usual.' },
-      allowed: { pill: 'EDIT', tab: 'EDIT', caption: 'Editing session.ts', note: 'Claude carries on. Nobody’s waiting.' },
-      steered: { pill: 'BUILD', tab: 'BUILD', caption: 'Building & testing', note: '' },
+    const NOTES = {
+      waiting: 'Go on, answer it. In the app, answering is off until you turn it on.',
+      steering: 'Say no and tell it what to do instead.',
+      deferred: 'Back to the prompt in your terminal, as usual.',
+      allowed: 'Claude carries on. Nobody’s waiting.',
     };
-    let seconds = START_SECONDS;
-    let ticker = null;
-
-    function renderClock() {
-      const pad = (n) => String(n).padStart(2, '0');
-      find('clock').textContent = `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`;
-    }
 
     function setGate(gate, steer = '') {
-      const view = VIEWS[gate];
       const running = gate === 'allowed' || gate === 'steered';
       hero.dataset.gate = gate;
       hero.querySelectorAll('[data-when]').forEach((el) => {
         el.hidden = !el.dataset.when.split(' ').includes(gate);
       });
-      find('badge').textContent = running ? '3' : '! 1';
-      find('pill').textContent = view.pill;
-      find('tab').textContent = view.tab;
-      find('caption').textContent = view.caption;
-      find('note').textContent = steer ? `Denied. Claude got your note: “${steer}”` : view.note;
-      find('claude').textContent = running ? 'editing' : 'needs you';
+      find('badge').textContent = running ? '' : '1';
+      find('activity').textContent = steer ? 'Planning the next step' : 'Editing src/routes/login.ts';
+      find('note').textContent = steer ? `Denied. Claude got your note: “${steer}”` : NOTES[gate];
+      find('claude').textContent = running ? 'working' : 'needs you';
       if (themeColor) themeColor.content = running ? '#34d399' : '#fbbf24';
-
-      clearInterval(ticker);
-      if (gate === 'waiting') seconds = START_SECONDS;
-      renderClock();
-      if (running && !reducedMotion.matches) {
-        ticker = setInterval(() => {
-          if (document.hidden) return;
-          seconds += 1;
-          renderClock();
-        }, 1000);
-      }
     }
 
     // The pressed button disappears, so hand focus to the next useful control.
@@ -147,23 +122,25 @@
     const fill = limit.querySelector('.limit-fill');
     const row = limit.querySelector('[data-limit="row"]');
     const nudge = limit.querySelector('[data-limit="nudge"]');
+    const brief = document.querySelector('[data-limit="brief"]');
 
     function renderLimit() {
       const left = 100 - Number(slider.value);
-      const level = left <= 10 ? 'critical' : left <= 25 ? 'low' : 'ok';
-      const mark = { critical: '▲ ', low: '! ', ok: '' }[level];
+      const level = left <= 25 ? 'low' : 'ok';
+
       limit.dataset.level = level;
       fill.style.inlineSize = `${left}%`;
       slider.setAttribute('aria-valuetext', `${left}% left`);
       document.querySelectorAll('[data-limit="left"]').forEach((el) => {
         el.textContent = String(left);
       });
-      row.textContent = left === 0 ? '▲ Limit reached · HTTP 429' : `${mark}${left}% left · ↻ 48m`;
+      row.textContent = left === 0 ? 'Limit reached. Resets 16:40' : `${left}% left. Resets 16:40`;
+      if (brief) brief.textContent = left === 0 ? 'It stopped at its usage limit.' : `It has ${left}% left in its 5h limit.`;
       const text =
         left === 0
-          ? 'Hand off to Codex (82% left)'
+          ? 'Claude hit its usage limit. It usually continues by itself after the reset.'
           : left <= 25
-            ? 'Low runway · Hand off to Codex (82% left)'
+            ? 'Claude’s limit is running low. Hand off to Codex (82% left)'
             : 'Plenty left. Herdall stays quiet.';
       // Only the advice is announced, and only when it changes.
       if (nudge.textContent !== text) nudge.textContent = text;

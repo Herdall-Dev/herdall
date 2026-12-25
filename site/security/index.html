@@ -26,8 +26,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/schibsted-grotesk.woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=7fb217ad27">
-  <script src="/app.js?v=216521a377" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=70f8b98a73">
+  <script src="/app.js?v=fd6acf9d13" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -57,7 +57,7 @@
         "description": "What Herdall encrypts, what it can’t, and what leaves your machine. Covers the relay, pairing, lost phones, file previews and running your own relay.",
         "url": "https://herdall.dev/security",
         "datePublished": "2026-12-18",
-        "dateModified": "2026-12-23",
+        "dateModified": "2026-12-26",
         "author": {
           "@id": "https://herdall.dev/#organization"
         },
@@ -123,7 +123,7 @@
 
       <h1 id="main-content" tabindex="-1">What Herdall can see, and what it can’t</h1>
       <p class="page-lead">Herdall runs on your computer. Your phone talks to it directly on your own network, and through our relay everywhere else. Live sessions, approvals and file previews are end-to-end encrypted, so the relay can’t read them. iPhone alerts and Live Activities aren’t, but you can <a href="#push-privacy">hide the details</a>.</p>
-      <p class="meta-note">Updated December 23, 2026. The <a href="https://github.com/Herdall-Dev/herdall">source is on GitHub</a>, MIT licensed.</p>
+      <p class="meta-note">Updated December 26, 2026. The <a href="https://github.com/Herdall-Dev/herdall">source is on GitHub</a>, MIT licensed.</p>
 
       
       <h2>How data moves</h2>
@@ -135,21 +135,25 @@
       <p>The admin API, which changes settings and pairs phones, only listens on <code>127.0.0.1</code>.</p>
       <p>The relay stores a key to recognize your computer, connection counters and a record of phones you’ve revoked. It deletes them after 30 days without use.</p>
 
+      <h2>What stays on your computer</h2>
+      <p>For the handoff brief, Herdall keeps your messages to an agent and the agent’s last answers in <code>~/.herdall/</code> for up to 7 days. Known kinds of secrets are stripped first. The <a href="/privacy">privacy policy</a> has the details.</p>
+
       <h2>If you lose your phone</h2>
-      <p>Click <strong>Revoke</strong> next to it in Settings, under Devices. Or find its ID with <code>herdall devices list</code> and run <code>herdall devices revoke &lt;id&gt;</code>. Its access and push registration are removed right away. If the relay is on, your computer also sends it a signed notice, so the phone stays locked out while your computer is asleep.</p>
+      <p>On your Mac, open Settings, then Phones, pick the phone and click <strong>Remove this phone</strong>. Or find its ID with <code>herdall devices list</code> and run <code>herdall devices revoke &lt;id&gt;</code>. Its access and push registration are removed right away. If the relay is on, your computer also sends it a signed notice, so the phone stays locked out while your computer is asleep.</p>
 
       <h2>File previews</h2>
-      <p>Previews are off by default, and showing them on a phone is a second switch. Once they’re on:</p>
+      <p>Previews are off by default. You turn them on in the Mac app’s Settings, under Advanced, and letting phones open them is a second switch. Once they’re on:</p>
       <ul>
         <li>Herdall opens files read-only, and only files the session touched. It rejects symlinks and checks where the opened file really is before reading it.</li>
-        <li>It refuses files like <code>.env</code>, private keys and anything in <code>.ssh</code> or <code>.aws</code>. It strips known kinds of secrets from the rest, and stops at 96 KiB.</li>
+        <li>It refuses files like <code>.env</code>, private keys and anything in <code>.ssh</code> or <code>.aws</code>. It strips known kinds of secrets from text files, and stops at 96 KiB.</li>
+        <li>Images (PNG, JPEG, GIF and WebP, up to 5 MB) are sent as they are, because Herdall can’t find secrets inside a picture. Your phone needs version 1.0 of the app to show them.</li>
         <li>HTML opens with JavaScript off and network requests blocked. You can turn JavaScript on, but the network stays blocked.</li>
       </ul>
 
       <h2 id="push-privacy">Alerts, Live Activities and voice</h2>
       <ul>
-        <li><strong>iPhone alerts and Live Activities aren’t end-to-end encrypted.</strong> Apple needs readable text to draw them. The session title, status, computer name and a short summary, such as the current command or question, pass through the relay and Apple. The relay doesn’t store or log them.</li>
-        <li><strong>To hide the details,</strong> run <code>herdall relay privacy on</code>. Alerts then say only “An agent needs your attention” or “An agent session finished”, and your computer stops sending Live Activity updates.</li>
+        <li><strong>iPhone alerts and Live Activities aren’t end-to-end encrypted.</strong> Apple needs readable text to draw them. The session title, status, computer name and a short summary, such as the current command or question, pass through the relay and Apple. An alert about a low limit has the agent’s name, how much is left and when it resets. The relay doesn’t store or log them.</li>
+        <li><strong>To hide the details,</strong> turn on <strong>Hide details in iPhone alerts</strong> in the Mac app’s Settings, under Alerts, or run <code>herdall relay privacy on</code>. Alerts then say only “An agent needs your attention”, “An agent session finished” or “An agent limit is running low”, and your computer stops sending Live Activity updates.</li>
         <li><strong>Android alerts are encrypted</strong> on your computer and decrypted on your phone. Google and the relay can’t read them.</li>
         <li><strong>Voice dictation stays on your phone.</strong> If the phone can’t recognize speech offline, dictation doesn’t work. It never falls back to a cloud service.</li>
       </ul>
@@ -208,7 +212,7 @@ herdall relay url https://your-relay.example.com</code></pre>
       <p class="closing-note">Apple Silicon, macOS 14 or later. <a class="tap" href="/docs/linux-vps">Install on Linux</a></p>
     </section>
     <footer class="site-footer wrap">
-      <span>Herdall 0.8.2, 22 December 2026. MIT licensed.</span>
+      <span>Herdall 1.0.0, 26 December 2026. MIT licensed.</span>
       <nav class="footer-nav" aria-label="Footer">
         <a href="/agents">Agents</a>
         <a href="/compare">Compare</a>

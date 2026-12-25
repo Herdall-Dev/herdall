@@ -7,27 +7,27 @@
   <meta name="theme-color" content="#e4eae7">
   <meta name="apple-itunes-app" content="app-id=6845359298">
   <title>Claude Code 5-hour limit? Hand off to Codex or Gemini | Herdall</title>
-  <meta name="description" content="When Claude Code hits its 5-hour or weekly limit mid-task, Herdall writes a brief with the goal, plan and git state, so another agent can pick it up.">
+  <meta name="description" content="When Claude Code hits its 5-hour or weekly limit mid-task, Herdall writes a brief with your own messages, the plan and the git state, so another agent can pick it up.">
   <link rel="canonical" href="https://herdall.dev/features/baton-pass">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Herdall">
   <meta property="og:title" content="Claude Code 5-hour limit? Hand off to Codex or Gemini | Herdall">
-  <meta property="og:description" content="When Claude Code hits its 5-hour or weekly limit mid-task, Herdall writes a brief with the goal, plan and git state, so another agent can pick it up.">
+  <meta property="og:description" content="When Claude Code hits its 5-hour or weekly limit mid-task, Herdall writes a brief with your own messages, the plan and the git state, so another agent can pick it up.">
   <meta property="og:url" content="https://herdall.dev/features/baton-pass">
   <meta property="og:image" content="https://herdall.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Claude Code 5-hour limit? Hand off to Codex or Gemini | Herdall">
-  <meta name="twitter:description" content="When Claude Code hits its 5-hour or weekly limit mid-task, Herdall writes a brief with the goal, plan and git state, so another agent can pick it up.">
+  <meta name="twitter:description" content="When Claude Code hits its 5-hour or weekly limit mid-task, Herdall writes a brief with your own messages, the plan and the git state, so another agent can pick it up.">
   <meta name="twitter:image" content="https://herdall.dev/og-image.png">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/schibsted-grotesk.woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=7fb217ad27">
-  <script src="/app.js?v=216521a377" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=70f8b98a73">
+  <script src="/app.js?v=fd6acf9d13" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -54,10 +54,10 @@
         "@id": "https://herdall.dev/features/baton-pass#article",
         "headline": "Claude hit its limit. Hand it off.",
         "name": "Claude Code 5-hour limit? Hand off to Codex or Gemini | Herdall",
-        "description": "When Claude Code hits its 5-hour or weekly limit mid-task, Herdall writes a brief with the goal, plan and git state, so another agent can pick it up.",
+        "description": "When Claude Code hits its 5-hour or weekly limit mid-task, Herdall writes a brief with your own messages, the plan and the git state, so another agent can pick it up.",
         "url": "https://herdall.dev/features/baton-pass",
         "datePublished": "2026-12-18",
-        "dateModified": "2026-12-23",
+        "dateModified": "2026-12-26",
         "author": {
           "@id": "https://herdall.dev/#organization"
         },
@@ -95,7 +95,7 @@
             "name": "Which agents can take over?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Any agent you can paste text into. Herdall lists the ones on your machine and puts those with the most room left first."
+              "text": "Any agent you can paste text into. Herdall lists the ones on your machine and puts those with the most room left first. You can also continue with the same agent in a new session, which helps when it was stuck."
             }
           }
         ]
@@ -130,8 +130,8 @@
       </nav>
 
       <h1 id="main-content" tabindex="-1">Claude hit its limit. Hand it off.</h1>
-      <p class="page-lead">Herdall writes a handoff brief from what it saw: the goal, the plan and how far it got, and the state of the repo. The agent that ran out doesn’t have to write anything. You paste the brief into Codex, Gemini CLI or whatever you have left. The app calls this <strong>Baton Pass</strong>.</p>
-      <p class="meta-note">Updated December 23, 2026 · Herdall 0.8.2</p>
+      <p class="page-lead">Herdall writes a handoff brief from its records: your own messages, the agent’s last answers, the plan, the checks it ran and the state of the repo. The agent that ran out doesn’t have to write anything. You give the brief to Codex, Gemini CLI or whatever you have left. We call it Baton Pass. In the apps it’s <strong>Hand off</strong>.</p>
+      <p class="meta-note">Updated December 26, 2026 · Herdall 1.0.0</p>
 
       
       <h2>What’s in the brief</h2>
@@ -146,38 +146,38 @@
           </thead>
           <tbody>
             <tr>
-              <td><strong>Goal</strong></td>
-              <td>The session’s title, or your first real request.</td>
+              <td><strong>Your words</strong></td>
+              <td>Your first message and as many of the newest ones as fit. Herdall keeps the full messages on your computer for up to 7 days.</td>
             </tr>
             <tr>
-              <td><strong>Instructions</strong></td>
-              <td>Your most recent requests.</td>
+              <td><strong>Last answers</strong></td>
+              <td>What the agent said last, marked as claims, not proof.</td>
             </tr>
             <tr>
               <td><strong>Plan</strong></td>
-              <td>The plan file’s path, and which steps are done or still open.</td>
+              <td>The plan file’s path, and which steps are done, failed or still open.</td>
             </tr>
             <tr>
-              <td><strong>Git</strong></td>
-              <td>The branch, recent commits and uncommitted files, leaving out ones like <code>.env</code>.</td>
+              <td><strong>Checks</strong></td>
+              <td>The last tests and builds it ran, and which ones failed.</td>
             </tr>
             <tr>
-              <td><strong>Progress</strong></td>
-              <td>Files touched, and the start of the agent’s last finished answer.</td>
+              <td><strong>Files and Git</strong></td>
+              <td>Files it edited, commits before and after it stopped, and uncommitted files, leaving out ones like <code>.env</code>.</td>
             </tr>
             <tr>
-              <td><strong>Trouble</strong></td>
+              <td><strong>Where it stopped</strong></td>
               <td>The last error, and whether the agent was stuck.</td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p>It’s a brief, not a transcript. It won’t say why the first agent chose an approach, so add a line if that matters. The next agent is told to check <code>git status</code> and <code>git diff</code> before it edits anything. Herdall strips the keys and tokens it recognizes, but skim the brief before you share it.</p>
+      <p>It’s a brief, not a transcript. It won’t say why the first agent chose an approach, so add a line if that matters. The next agent is told to change nothing until it has compared the brief with the repo, told you what it understood and you’ve agreed. Herdall strips the keys and tokens it recognizes, but skim the brief before you share it.</p>
 
       <h2>How to hand off</h2>
       <ol>
-        <li><strong>On your Mac:</strong> click the two arrows on the run and pick the next agent. Herdall copies the brief and opens that agent’s app, or a Terminal in your project.</li>
-        <li><strong>On your phone:</strong> tap Hand off to read, copy or share the brief.</li>
+        <li><strong>On your Mac:</strong> right-click the session, choose <strong>Hand off…</strong> and pick who continues. <strong>Start Claude</strong> and <strong>Start Antigravity</strong> open a terminal in your project, where the agent reads the brief in plan mode and waits for your OK. For Codex, Herdall copies the brief and opens the app. For the others, copy the brief and paste it.</li>
+        <li><strong>On your phone:</strong> open the session and choose Hand off in its menu. You can read, copy or share the brief.</li>
         <li><strong>In a terminal:</strong> run the command below. It picks the run that most needs it.</li>
       </ol>
 
@@ -193,10 +193,10 @@ herdall handoff
 herdall handoff --to codex --copy</code></pre>
       </figure>
 
-      <p>On Linux, <code>--copy</code> needs <code>wl-copy</code>, <code>xclip</code> or <code>xsel</code>. If the first agent is still running, pause it before another one edits the same files.</p>
+      <p>On Linux, <code>--copy</code> needs <code>wl-copy</code>, <code>xclip</code> or <code>xsel</code>. If the first agent is still running, pause it before another one edits the same files. Claude usually goes on by itself after a limit resets, so press Esc in it or close it first.</p>
 
       <h2>Start the next agent read-only</h2>
-      <p>Herdall can also start Claude Code, Codex or Gemini CLI in its own read-only or plan mode and ask it for a plan. It runs in the background, with no terminal window, for up to 10 minutes. Doing this from your phone is off until you turn it on in the Mac app, for the phones and repositories you choose.</p>
+      <p>Herdall can also start Codex or Gemini CLI in its own read-only or plan mode and ask it for a plan. It runs in the background, with no terminal window, for up to 10 minutes. You can also do this from your phone, there with Claude Code too. For phones it’s off until you turn on <strong>Start a handoff</strong> in the Mac app’s Settings, under Advanced, set the phone to <strong>Watch, answer and send messages</strong> and add the folders under Phones.</p>
 
       <h2>When Herdall suggests it</h2>
       <p>Herdall suggests a handoff on your Mac or phone when:</p>
@@ -206,6 +206,7 @@ herdall handoff --to codex --copy</code></pre>
         <li>it keeps failing, or a tool has been silent for five minutes</li>
         <li>its context window is nearly full</li>
       </ul>
+      <p>If Claude hit its limit and it resets within a day, Herdall says when. Claude usually continues by itself then, so waiting may be the better choice.</p>
       <p>Only Claude Code, Codex and Antigravity give live limits, so those are the only ones it can warn you about early. <a href="/agents">See what each agent reports</a>.</p>
     
       <section class="accordion" aria-labelledby="page-faq-heading">
@@ -225,7 +226,7 @@ herdall handoff --to codex --copy</code></pre>
         <details>
           <summary>Which agents can take over?</summary>
           <div class="faq-body">
-            <p>Any agent you can paste text into. Herdall lists the ones on your machine and puts those with the most room left first.</p>
+            <p>Any agent you can paste text into. Herdall lists the ones on your machine and puts those with the most room left first. You can also continue with the same agent in a new session, which helps when it was stuck.</p>
           </div>
         </details>
       </section>
@@ -254,7 +255,7 @@ herdall handoff --to codex --copy</code></pre>
       <p class="closing-note">Apple Silicon, macOS 14 or later. <a class="tap" href="/docs/linux-vps">Install on Linux</a></p>
     </section>
     <footer class="site-footer wrap">
-      <span>Herdall 0.8.2, 22 December 2026. MIT licensed.</span>
+      <span>Herdall 1.0.0, 26 December 2026. MIT licensed.</span>
       <nav class="footer-nav" aria-label="Footer">
         <a href="/agents">Agents</a>
         <a href="/compare">Compare</a>

@@ -1,6 +1,6 @@
 # Herdall Privacy Policy
 
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-26
 **Published URL:** `https://herdall.dev/privacy`
 
 Herdall is a **local-first, zero-account, zero-telemetry** mission control and companion app for coding agents running on your Mac.
@@ -9,7 +9,7 @@ Herdall is a **local-first, zero-account, zero-telemetry** mission control and c
 
 - **No User Accounts:** Herdall requires no sign-up, email address, login, or cloud profile.
 - **Zero Analytics or Advertising:** Herdall contains zero analytics SDKs, crash trackers, session recorders, or advertising identifiers, and never sells or shares user data.
-- **Manual-Only Update Checks (macOS):** Herdall never checks for updates automatically in the background. Only when you explicitly click **Check for Updates** in Settings does the macOS app query public GitHub Releases metadata.
+- **Manual-Only Update Checks (macOS):** Herdall never checks for updates automatically in the background. Only when you explicitly click **Check for updates** in Settings does the macOS app query public GitHub Releases metadata.
 
 ## 2. Local-First Observation on Your Mac
 
@@ -19,7 +19,7 @@ All coding-agent observation happens locally inside the `herdall` daemon on your
 2. API keys, tokens and other recognizable secrets are redacted before anything is stored. File bodies, diffs and full conversation transcripts are not stored. Bounded short-lived history lives locally in `~/.herdall/` with owner-only file permissions (`0600` / `0700`).
 3. **Your messages and the agent's last answers:** To write a Baton Pass handoff brief, the daemon keeps the messages you send to an agent and the agent's last answers in `~/.herdall/` for up to 7 days, with recognizable secrets redacted and long texts shortened. These full texts are used only for a brief. Messages that arrive in another session with a pasted brief are kept there for another 7 days. Shortened copies of your first and last message and of the last answer belong to the session itself and are shown in your apps. They are deleted 30 days after the session ended. A session whose agent never reported an end stays until you delete the Herdall data on your computer. A brief you open on your phone travels to it over the same encrypted connection as everything else. When you give a brief to another agent, that agent's provider receives it like any other prompt. Nothing of this is stored in a cloud database.
 4. On local Wi-Fi (or your own Tailscale tailnet), updates stream **directly** from your Mac to your paired phone over certificate-pinned **TLS 1.3** authenticated with a revocable **256-bit device token**, without touching any external server.
-5. **File preview (off by default):** When you turn it on and open a file or diff from a session on your phone, the daemon reads that file on your host, blocks sensitive paths, redacts secrets, limits it to 96 KB, and sends it only to your paired phone. Images (PNG, JPEG, GIF, WebP, up to 5 MB) are sent as they are, because Herdall cannot find secrets inside a picture. Previews over the remote relay need a separate setting and are end-to-end encrypted.
+5. **File preview (off by default):** When you turn it on and open a file or diff from a session on your phone, the daemon reads that file on your host, blocks sensitive paths, redacts secrets, limits it to 96 KB, and sends it only to your paired phone. Images (PNG, JPEG, GIF, WebP, up to 5 MB) are sent as they are, because Herdall cannot find secrets inside a picture. Opening files on a phone needs a second setting, on your own network as well as through the relay. Through the relay they are end-to-end encrypted.
 6. **Remote approvals (off by default):** An approval request for an edit shows a short redacted excerpt of the proposed change on your paired phone. The excerpt is kept in `~/.herdall/` on your host until the request is resolved.
 
 ## 3. Optional Remote E2EE Relay (`relay.herdall.dev`)

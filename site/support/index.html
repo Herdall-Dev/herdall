@@ -26,8 +26,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/schibsted-grotesk.woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=7fb217ad27">
-  <script src="/app.js?v=216521a377" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=70f8b98a73">
+  <script src="/app.js?v=fd6acf9d13" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -63,7 +63,7 @@
             "name": "How do I answer permission prompts from my phone?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "It’s off by default. On your Mac, open Settings -> Features, turn on Enable interactive permission gate, pick your agents, and allow remote approvals over Wi-Fi, the relay or both. Then turn on Can approve for your phone in Settings -> Devices. You answer inside the app. The Lock Screen never shows an Allow button. If you don’t answer within a minute, you answer on your computer as usual. With Claude Code and Codex you can add more time, up to nine minutes. Antigravity, Cline and Windsurf are view only."
+              "text": "It’s off by default. On your Mac, open Settings -> Phones and set This phone can to Watch and answer. Then open Settings -> Agents and turn on your agents under Answer from Herdall. You answer inside the app. The Lock Screen never shows an Allow button. If you don’t answer within a minute, you answer on your computer as usual. With Claude Code and Codex you can add more time, up to nine minutes. Antigravity, Cline and Windsurf are view only."
             }
           },
           {
@@ -71,7 +71,7 @@
             "name": "My agent is about to hit its limit. How do I hand the task over?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Use the handoff in the menu bar, or run herdall handoff --copy. That copies a brief with the goal, the plan and your uncommitted files, with keys and tokens stripped out. Paste it into the next agent."
+              "text": "Right-click the session in the menu bar and choose Hand off…, or run herdall handoff --copy. You get a brief with your own messages, the agent’s last answers, the plan and your uncommitted files, with known kinds of keys and tokens stripped out. Paste it into the next agent."
             }
           },
           {
@@ -95,7 +95,7 @@
             "name": "Why am I not getting iPhone alerts or Live Activities?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Check that notifications and Live Activities are allowed for Herdall in iOS Settings. Then open the app once while it’s connected to your computer. On your Mac, Settings -> Network & Health should show the relay as connected. Two things are normal: turns shorter than a minute don’t send an alert when they finish, and Hide Details on Lock Screen turns Live Activities off."
+              "text": "Check that notifications and Live Activities are allowed for Herdall in iOS Settings. Then open the app once while it’s connected to your computer. On your Mac, the relay status in Settings -> Advanced should start with Connected. Two things are normal: turns shorter than a minute don’t send an alert when they finish, and Hide details in iPhone alerts turns Live Activities off."
             }
           },
           {
@@ -103,7 +103,7 @@
             "name": "How do I hide session details on the iPhone Lock Screen?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Turn on Hide Details on Lock Screen in Settings -> Network & Health, or run herdall relay privacy on. Alerts then only say something like “An agent needs your attention”, and Live Activities stop. Without it, the session title, status, computer name and a short summary go through the relay and Apple as readable text. The relay doesn’t store them. Android alerts are always encrypted."
+              "text": "Turn on Hide details in iPhone alerts in Settings -> Alerts on your Mac, or run herdall relay privacy on. Alerts then only say something like “An agent needs your attention”, and Live Activities stop. Without it, the session title, status, computer name and a short summary go through the relay and Apple as readable text. So do the agent’s name, the amount left and the reset time in a low-limit alert. The relay doesn’t store them. Android alerts are always encrypted."
             }
           },
           {
@@ -119,7 +119,7 @@
             "name": "I lost my phone. How do I cut it off?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Open Settings -> Devices on your Mac and click Revoke next to the phone. Or run herdall devices list, then herdall devices revoke <device_id>. The phone loses access and stops getting alerts, and stays locked out while your computer sleeps. To cut off every phone’s remote access at once, click Rotate Room… in Network & Health. You’ll need to pair the ones you keep again."
+              "text": "Open Settings -> Phones on your Mac, pick the phone and click Remove this phone. Or run herdall devices list, then herdall devices revoke <device_id>. The phone loses access and stops getting alerts, and stays locked out while your computer sleeps. To cut off every phone’s remote access at once, click Reset… next to New encryption key and room in Settings -> Advanced. You’ll need to pair the ones you keep again."
             }
           },
           {
@@ -215,7 +215,7 @@ herdall pair</code></pre>
         <li><a href="https://groups.google.com/g/herdall-android-testers">Join the tester group</a>. You get in right away, and other members can’t see your email.</li>
         <li><a href="https://play.google.com/apps/testing/dev.herdall.android">Opt in on Google Play</a> with the same Google account, then <a href="https://play.google.com/store/apps/details?id=dev.herdall.android">install Herdall</a>.</li>
       </ol>
-      <p>Don’t want to use Google Play? <a href="https://github.com/Herdall-Dev/herdall-releases/releases/download/v0.8.2/Herdall-0.8.2.apk">Download the signed APK</a> (Android 10 or later). It doesn’t update itself, and moving between it and the Google Play version may mean deleting the app and pairing again.</p>
+      <p>Don’t want to use Google Play? <a href="https://github.com/Herdall-Dev/herdall-releases/releases/download/v1.0.0/Herdall-1.0.0.apk">Download the signed APK</a> (Android 10 or later). It doesn’t update itself, and moving between it and the Google Play version may mean deleting the app and pairing again.</p>
 
       <section class="accordion" aria-labelledby="faq-heading">
         <h2 id="faq-heading">Common questions</h2>
@@ -252,10 +252,10 @@ herdall pair</code></pre>
           <summary>How do I answer permission prompts from my phone?</summary>
           <div class="faq-body">
             <p>
-              It’s off by default. On your Mac, open <strong>Settings &rarr; Features</strong>,
-              turn on <strong>Enable interactive permission gate</strong>, pick your agents, and
-              allow remote approvals over Wi-Fi, the relay or both. Then turn on <strong>Can
-              approve</strong> for your phone in <strong>Settings &rarr; Devices</strong>.
+              It’s off by default. On your Mac, open <strong>Settings &rarr; Phones</strong>
+              and set <strong>This phone can</strong> to <strong>Watch and answer</strong>. Then
+              open <strong>Settings &rarr; Agents</strong> and turn on your agents under
+              <strong>Answer from Herdall</strong>.
             </p>
             <p>
               You answer inside the app. The Lock Screen never shows an Allow button. If you
@@ -270,9 +270,10 @@ herdall pair</code></pre>
           <summary>My agent is about to hit its limit. How do I hand the task over?</summary>
           <div class="faq-body">
             <p>
-              Use the handoff in the menu bar, or run <code>herdall handoff --copy</code>. That
-              copies a brief with the goal, the plan and your uncommitted files, with keys and
-              tokens stripped out. Paste it into the next agent. <a
+              Right-click the session in the menu bar and choose <strong>Hand off…</strong>, or run
+              <code>herdall handoff --copy</code>. You get a brief with your own messages, the
+              agent’s last answers, the plan and your uncommitted files, with known kinds of keys
+              and tokens stripped out. Paste it into the next agent. <a
               href="/features/baton-pass">How the handoff works</a>
             </p>
           </div>
@@ -310,12 +311,12 @@ herdall pair</code></pre>
             <p>
               Check that notifications and Live Activities are allowed for Herdall in iOS
               Settings. Then open the app once while it’s connected to your computer. On your
-              Mac, <strong>Settings &rarr; Network &amp; Health</strong> should show the relay
-              as connected.
+              Mac, the relay status in <strong>Settings &rarr; Advanced</strong> should start with
+              <strong>Connected</strong>.
             </p>
             <p>
               Two things are normal: turns shorter than a minute don’t send an alert when they
-              finish, and <strong>Hide Details on Lock Screen</strong> turns Live Activities
+              finish, and <strong>Hide details in iPhone alerts</strong> turns Live Activities
               off.
             </p>
           </div>
@@ -325,14 +326,13 @@ herdall pair</code></pre>
           <summary>How do I hide session details on the iPhone Lock Screen?</summary>
           <div class="faq-body">
             <p>
-              Turn on <strong>Hide Details on Lock Screen</strong> in <strong>Settings &rarr;
-              Network &amp; Health</strong>, or run <code>herdall relay privacy on</code>.
+              Turn on <strong>Hide details in iPhone alerts</strong> in <strong>Settings &rarr;
+              Alerts</strong> on your Mac, or run <code>herdall relay privacy on</code>.
               Alerts then only say something like “An agent needs your attention”, and Live
               Activities stop.
             </p>
             <p>
-              Without it, the session title, status, computer name and a short summary go
-              through the relay and Apple as readable text. The relay doesn’t store them.
+              Without it, the session title, status, computer name and a short summary go through the relay and Apple as readable text. So do the agent’s name, the amount left and the reset time in a low-limit alert. The relay doesn’t store them.
               Android alerts are always encrypted.
             </p>
           </div>
@@ -361,15 +361,16 @@ herdall pair</code></pre>
           <summary>I lost my phone. How do I cut it off?</summary>
           <div class="faq-body">
             <p>
-              Open <strong>Settings &rarr; Devices</strong> on your Mac and click
-              <strong>Revoke</strong> next to the phone. Or run <code>herdall devices
+              Open <strong>Settings &rarr; Phones</strong> on your Mac, pick the phone and click
+              <strong>Remove this phone</strong>. Or run <code>herdall devices
               list</code>, then <code>herdall devices revoke &lt;device_id&gt;</code>. The phone
               loses access and stops getting alerts, and stays locked out while your computer
               sleeps.
             </p>
             <p>
-              To cut off every phone’s remote access at once, click <strong>Rotate
-              Room&hellip;</strong> in <strong>Network &amp; Health</strong>. You’ll need to
+              To cut off every phone’s remote access at once, click <strong>Reset&hellip;</strong>
+              next to <strong>New encryption key and room</strong> in <strong>Settings &rarr;
+              Advanced</strong>. You’ll need to
               pair the ones you keep again.
             </p>
           </div>
@@ -399,7 +400,7 @@ herdall pair</code></pre>
   <div class="closing">
     <!-- site-footer -->
     <footer class="site-footer wrap">
-      <span>Herdall 0.8.2, 22 December 2026. MIT licensed.</span>
+      <span>Herdall 1.0.0, 26 December 2026. MIT licensed.</span>
       <nav class="footer-nav" aria-label="Footer">
         <a href="/agents">Agents</a>
         <a href="/compare">Compare</a>

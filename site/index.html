@@ -27,8 +27,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/schibsted-grotesk.woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=7fb217ad27">
-  <script src="/app.js?v=216521a377" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=70f8b98a73">
+  <script src="/app.js?v=fd6acf9d13" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -67,8 +67,8 @@
         "name": "Herdall",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "macOS 14+, Linux (x86_64, aarch64), iOS 17+, Android 10+",
-        "softwareVersion": "0.8.2",
-        "dateModified": "2026-12-22",
+        "softwareVersion": "1.0.0",
+        "dateModified": "2026-12-26",
         "license": "https://opensource.org/licenses/MIT",
         "url": "https://herdall.dev/",
         "downloadUrl": "https://github.com/Herdall-Dev/herdall-releases/releases/latest",
@@ -112,7 +112,7 @@
             "@type": "HowToStep",
             "position": 3,
             "name": "Start an agent as usual",
-            "text": "It shows up in your menu bar. To follow it from your phone, click the QR button in the panel and scan the code with the Herdall app."
+            "text": "It shows up in your menu bar. To follow it from your phone, choose Pair a phone in Settings, under Phones, and scan the code with the Herdall app."
           }
         ]
       }
@@ -154,80 +154,74 @@
           </div>
           </div>
           <div class="hero-facts">
-            <p>Free and <a href="https://github.com/Herdall-Dev/herdall">open source</a>, no account. Apple Silicon, macOS 14 or later. 13.7 MB, notarized by Apple.</p>
+            <p>Free and <a href="https://github.com/Herdall-Dev/herdall">open source</a>, no account. Apple Silicon, macOS 14 or later. 13.3 MB, notarized by Apple.</p>
             <div class="link-row"><a href="#phone">iPhone and Android apps</a><a href="#install" data-os-link="linux">On Linux? One line installs it</a></div>
           </div>
         </div>
 
-        <div class="hero-demo" role="group" aria-label="Try it: a copy of the Herdall panel with one agent waiting">
+        <div class="hero-demo" role="group" aria-label="Try it: a copy of the Herdall menu bar panel with one agent waiting">
           <div class="panel">
             <div class="panel-menubar">
-              <span><svg aria-hidden="true" width="15" height="15" viewBox="14 14 36 36"><path d="M16 32 48 16 32 48 30 34Z" fill="currentColor"/></svg><span data-hero="badge">! 1</span></span>
+              <span><svg aria-hidden="true" width="15" height="15" viewBox="14 14 36 36"><path d="M16 32 48 16 32 48 30 34Z" fill="currentColor"/></svg><span data-hero="badge">1</span></span>
             </div>
             <div class="panel-body">
-              <div class="panel-head">
-                <span class="dot"></span>
-                <span>studio-mac</span>
-                <span class="panel-tag mono">LOCAL</span>
-                <svg aria-hidden="true" width="76" height="18" viewBox="0 0 76 18" fill="none" stroke="#a5aebc" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15V9M7 15V4M12 15v-4M30 3h5v5h-5zM39 3h5v5h-5zM30 12h5v4h-5zM40 12h4M40 16h4M60 5h14M60 13h14"/><circle cx="65" cy="5" r="2" fill="#0a0b0e"/><circle cx="70" cy="13" r="2" fill="#0a0b0e"/></svg>
-              </div>
-
-              <div class="panel-run">
-                <div class="panel-run-top"><span class="state-pill" data-hero="pill">APPROVE</span><span class="mono">3 active</span></div>
-                <div class="panel-clock" data-hero="clock">06:36</div>
-                <div class="panel-title">Rate-limit the login route</div>
-                <div class="panel-sub">Claude · feat/rate-limit</div>
-                <div class="panel-caption" data-hero="caption">Needs approval · src/session.ts</div>
-              </div>
-
-              <div class="gate" data-when="waiting steering">
-                <div class="gate-head">
-                  <span>Edit · session.ts</span>
-                  <span class="mono add">+3</span><span class="mono del">-1</span>
-                  <span class="mono risk">MED RISK</span>
-                  <span class="mono">0:47 left</span>
+              <div class="panel-list">
+                <div class="panel-section" data-when="waiting steering deferred">
+                  <div class="panel-heading">Needs you</div>
+                  <div class="panel-row">
+                    <svg class="row-mark" aria-hidden="true" width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#f3b547"/><path d="M8 3.8v5" stroke="#1d1d1f" stroke-width="1.9" stroke-linecap="round"/><circle cx="8" cy="11.8" r="1.1" fill="#1d1d1f"/></svg>
+                    <div class="row-top"><b>Rate-limit the login route</b><span>6m</span></div>
+                    <div class="row-line">Wants to edit src/routes/login.ts</div>
+                    <div class="row-quiet">api-gateway · Claude</div>
+                    <pre class="diff" role="region" aria-label="Proposed change to login.ts" tabindex="0"><code class="diff-del">- const user = await signIn(req.body)</code><code>+ const hit = await limiter.take(req.ip)</code><code>+ if (!hit.ok) return tooMany(res, hit)</code><code>+ const user = await signIn(req.body)</code></pre>
+                    <div data-when="waiting">
+                      <div class="gate-actions">
+                        <span class="row-quiet">Answer here for 0:46</span>
+                        <button type="button" data-gate-set="steering">Deny</button>
+                        <button type="button" class="allow" data-gate-set="allowed" data-hero="allow">Allow</button>
+                      </div>
+                      <button type="button" class="panel-link" data-gate-set="deferred">Answer in the terminal</button>
+                    </div>
+                    <div data-when="steering" hidden>
+                      <div class="row-line gate-ask">What should Claude do instead? Optional.</div>
+                      <div class="gate-reasons">
+                        <button type="button" data-gate-set="steered" data-steer="Add tests alongside" data-hero="steer">Add tests alongside</button>
+                        <button type="button" data-gate-set="steered" data-steer="Keep changes narrow">Keep changes narrow</button>
+                      </div>
+                    </div>
+                    <div class="row-quiet gate-ask" data-when="deferred" hidden>Claude asks in the terminal.</div>
+                  </div>
                 </div>
-                <div class="gate-why">Edits file inside workspace</div>
-                <pre class="diff" role="region" aria-label="Proposed change to session.ts" tabindex="0"><code class="diff-del">- const user = await signIn(req.body)</code><code>+ const hit = await limiter.take(req.ip)</code><code>+ if (!hit.ok) return tooMany(res, hit)</code><code>+ const user = await signIn(req.body)</code></pre>
-                <div class="gate-actions" data-when="waiting">
-                  <button type="button" class="allow" data-gate-set="allowed" data-hero="allow">Allow</button>
-                  <button type="button" class="deny" data-gate-set="steering">Deny &amp; steer</button>
-                  <button type="button" data-gate-set="deferred">Decide on Mac</button>
+                <div class="panel-title" data-when="allowed steered" hidden>Nothing needs you.</div>
+                <div class="panel-section">
+                  <div class="panel-heading">Done</div>
+                  <div class="panel-row">
+                    <svg class="row-mark" aria-hidden="true" width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" fill="#5f9bfa"/></svg>
+                    <div class="row-top"><b>Rewrite the install guide</b><span>12m</span></div>
+                    <div class="row-quiet">Finished in 18 min · docs · Gemini</div>
+                  </div>
                 </div>
-                <div class="gate-actions two" data-when="steering" hidden>
-                  <button type="button" data-gate-set="steered" data-steer="Run tests first" data-hero="steer">Run tests first</button>
-                  <button type="button" data-gate-set="steered" data-steer="Run read-only first">Run read-only first</button>
-                </div>
-              </div>
-
-              <div class="panel-block" data-when="deferred" hidden>
-                <div class="panel-label">APPROVAL · Edit (APPROVE IN IDE / TERMINAL)</div>
-                <div class="panel-file mono">src/session.ts</div>
-              </div>
-
-              <ul class="steps" data-when="allowed steered" hidden>
-                <li class="steps-head"><span>STEPS</span><span>2/4</span></li>
-                <li>Read the auth middleware</li>
-                <li>Add a limiter store</li>
-                <li class="now">Check the limit before sign-in</li>
-                <li class="next">Run the auth tests</li>
-              </ul>
-
-              <div class="meters">
-                <div>
-                  <div class="meter-head"><span>CONTEXT</span><span class="mono"><b>42% used</b> · 84k / 200k</span></div>
-                  <div class="meter meter-context"><span></span></div>
-                </div>
-                <div>
-                  <div class="meter-head"><span>CLAUDE 5H</span><span class="mono"><b>61% left</b> · ↻ 2h 10m</span></div>
-                  <div class="meter meter-window"><span></span></div>
+                <div class="panel-section">
+                  <div class="panel-heading">Working</div>
+                  <div class="panel-row" data-when="allowed steered" hidden>
+                    <svg class="row-mark" aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="#a9a9ad" stroke-width="2" stroke-linecap="round"><path d="M13.6 10.9A6.4 6.4 0 1 1 12.4 3.4"/></svg>
+                    <div class="row-top"><b>Rate-limit the login route</b><span>6m</span></div>
+                    <div class="row-quiet"><span data-hero="activity">Editing src/routes/login.ts</span> · api-gateway · Claude</div>
+                    <ul class="steps">
+                      <li>Read the auth middleware</li>
+                      <li>Add a limiter store</li>
+                      <li class="now">Check the limit before sign-in</li>
+                      <li class="next">Run the auth tests</li>
+                    </ul>
+                  </div>
+                  <div class="panel-row">
+                    <svg class="row-mark" aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="#a9a9ad" stroke-width="2" stroke-linecap="round"><path d="M13.6 10.9A6.4 6.4 0 1 1 12.4 3.4"/></svg>
+                    <div class="row-top"><b>Move sync to a queue</b><span>22m</span></div>
+                    <div class="row-quiet">Running the integration tests · mobile-core · Codex</div>
+                  </div>
                 </div>
               </div>
-              <div class="panel-tabs">
-                <span class="on"><b class="tab-state" data-hero="tab">WAIT</b> api-gateway</span>
-                <span><b>BUILD</b> mobile-core</span>
-                <span><b>DONE</b> docs</span>
-              </div>
+              <div class="panel-foot"><span>Claude <b class="low">24% left</b> <span class="row-quiet">until 2:54</span></span><span>Codex <b>82%</b></span></div>
             </div>
           </div>
           <div class="demo-note">
@@ -248,7 +242,7 @@
           <li>
             <span class="agent-icon"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"/></svg></span>
             <b>Codex CLI</b>
-            <span>building</span>
+            <span>working</span>
           </li>
           <li>
             <span class="agent-icon"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z"/></svg></span>
@@ -291,13 +285,13 @@
     <div class="scroll-x term-light" role="region" aria-label="Example output of herdall status" tabindex="0"><pre>$ herdall status
 STATE  AGENT        SURFACE  PROJECT            BRANCH           AGO    ACTIVITY
 ------------------------------------------------------------------------------------------------
-WAIT   claude       cli      api-gateway        feat/rate-limit  12s    Needs approval · Edit session.ts
+WAIT   claude       cli      api-gateway        feat/rate-limit  12s    Needs approval · Edit login.ts
 BUILD  codex        cli      mobile-core        kmp-sync         4s     Building &amp; testing [+2 sub]
 IDLE   gemini       cli      docs               main             3m     Rewrote the install guide</pre></div>
     <p class="small muted">The same view without the app: <code>herdall status</code> once, or <code>herdall watch</code> to keep it open. Example sessions.</p>
   </section>
 
-  <section class="paper section" id="limit" data-level="critical">
+  <section class="paper section" id="limit" data-level="low">
     <div class="wrap split split-end">
       <h2 class="display col-title">Will this finish before the limit does?</h2>
       <div class="limit-number"><span data-limit="left">8</span>%<small>left</small></div>
@@ -309,10 +303,10 @@ IDLE   gemini       cli      docs               main             3m     Rewrote 
       </label>
       <div class="split limit-detail">
         <div class="limit-card">
-          <div><span class="label">CLAUDE 5H</span><span class="value" data-limit="row">▲ 8% left · ↻ 48m</span></div>
-          <span data-limit="nudge" aria-live="polite">Low runway · Hand off to Codex (82% left)</span>
+          <div><span class="label">Claude, 5-hour limit</span><span class="value" data-limit="row">8% left. Resets 16:40</span></div>
+          <span data-limit="nudge" aria-live="polite">Claude’s limit is running low. Hand off to Codex (82% left)</span>
         </div>
-        <p class="muted col-narrow">At 25% Herdall points to the agent with the most room left. At 10% it turns red. You get live 5-hour and weekly numbers for Claude Code, Codex and Antigravity. Most others only tell Herdall once they’ve hit a limit.</p>
+        <p class="muted col-narrow">At 25% it turns amber and Herdall points to the agent with the most room left. If Claude has already stopped and the limit resets within a day, Herdall tells you when, because waiting may be the better choice. You get live 5-hour and weekly numbers for Claude Code, Codex and Antigravity. Most others only tell Herdall once they’ve hit a limit.</p>
       </div>
     </div>
   </section>
@@ -320,33 +314,31 @@ IDLE   gemini       cli      docs               main             3m     Rewrote 
   <section class="wrap section split">
     <div class="stack col-narrow">
       <h2 class="display">Claude ran out <span class="nowrap">mid-task.</span> <span class="nowrap">Now what?</span></h2>
-      <p class="muted">Hand it off. Herdall writes down what it saw: the goal, the plan and how far it got, the branch, recent commits and uncommitted files. Keys and tokens are stripped out. Then it copies the brief and opens the Codex app, or a Terminal in your project, so you can paste it in.</p>
-      <p class="muted">It’s a brief, not a transcript. The next agent is told to check <code>git status</code> before it touches anything.</p>
+      <p class="muted">Hand it off. Herdall writes a brief from its records: what you asked for, in your own words, the agent’s last answers, the plan, the checks it ran and the state of the repo. Known kinds of keys and tokens are stripped out. On a Mac it can copy the brief and open the Codex app, or start Claude or Antigravity with it in a terminal.</p>
+      <p class="muted">It’s a brief, not a transcript. The next agent is told to change nothing until it has compared the brief with the repo and you’ve agreed.</p>
       <div class="cmd cmd-line">
             <code id="handoff-cmd">herdall handoff --copy</code>
             <button type="button" class="copy-button" command="--copy" commandfor="handoff-cmd" aria-label="Copy the handoff command"><span data-copy-label>Copy</span></button><span class="visually-hidden" role="status"></span>
           </div>
       <a class="tap" href="/features/baton-pass">How the handoff works</a>
     </div>
-    <article class="brief col-wide" aria-label="Example handoff brief">
+    <article class="brief col-wide" aria-label="Example handoff brief, shortened">
       <p class="brief-title"># Task Handoff — api-gateway (feat/rate-limit)</p>
-      <p>Handing off an in-progress task from **Claude** to Codex (<span data-limit="left">8</span>% left in 5h window).</p>
-      <p><b>## Session Objective</b>
-Rate-limit the login route: 5 tries a minute per IP, then a 429 with Retry-After.</p>
-      <p><b>## Plan Progress</b>
+      <p>You take over a task from **Claude** as Codex. Its last activity was at 2026-12-23 14:52. <span data-limit="brief">It has 8% left in its 5h limit.</span></p>
+      <p><b>## What the user asked, in their own words</b>
+- [2026-12-23 14:31] Rate-limit the login route: 5 tries a minute per IP, then a 429 with Retry-After.
+- [2026-12-23 14:44] Keep the limiter in memory for now, no Redis.</p>
+      <p><b>## Plan Progress (as the agent reported it)</b>
 - [x] Read the auth middleware
 - [x] Add a limiter store
 - [-] Check the limit before sign-in (in progress)
 - [ ] Run the auth tests</p>
-      <p><b>## Repository &amp; Git State</b>
-### Recent Commits
-- a41c9e2 add in-memory limiter store
-### Uncommitted Changes
-- M src/session.ts</p>
-      <p><b>## Files Touched</b>
-- `src/limiter.ts`
-- `src/session.ts`</p>
-      <p>Please inspect `git status` and `git diff`, confirm what is already done, and continue cleanly from here.</p>
+      <p><b>## Checks it ran last (run them again, results are not recorded)</b>
+- [2026-12-23 14:49] `npm test` [failed]</p>
+      <p><b>## Uncommitted changes when this was written</b>
+- M src/routes/login.ts</p>
+      <p><b>## Your first reply</b>
+Change nothing yet. Compare the request with the repository and with the records above.</p>
     </article>
   </section>
 
@@ -359,13 +351,13 @@ Rate-limit the login route: 5 tries a minute per IP, then a 429 with Retry-After
         <div class="stores">
           <a class="store" href="https://apps.apple.com/us/app/herdall/id6845359298"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg><span><small>iPhone</small>App Store</span></a>
           <a class="store" href="/support#android-beta" data-dialog="android-beta-dialog" aria-haspopup="dialog"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M3.55 2.4c-.35.38-.55.9-.55 1.5v16.2c0 .6.2 1.12.55 1.5l9.6-9.6-9.6-9.6z"/><path fill="currentColor" fill-opacity="0.72" d="M4.2 1.75L16.3 8.65 13.7 11.25 4.2 1.75z"/><path fill="currentColor" fill-opacity="0.54" d="M4.2 22.25L13.7 12.75 16.3 15.35 4.2 22.25z"/><path fill="currentColor" fill-opacity="0.88" d="M17.13 9.12L14.25 12l2.88 2.88 3.47-1.98c.82-.47.82-1.33 0-1.8l-3.47-1.98z"/></svg><span><small>Android, closed beta</small>Google Play</span></a>
-          <a class="store store-line" href="https://github.com/Herdall-Dev/herdall-releases/releases/download/v0.8.2/Herdall-0.8.2.apk"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg><span><small>Android 10 or later</small>Signed APK</span></a>
+          <a class="store store-line" href="https://github.com/Herdall-Dev/herdall-releases/releases/download/v1.0.0/Herdall-1.0.0.apk"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg><span><small>Android 10 or later</small>Signed APK</span></a>
         </div>
-        <p class="small">The APK doesn’t update itself. Screenshots from the iPhone app, with demo data.</p>
+        <p class="small">The APK doesn’t update itself. Screenshots from version 1.0 of the iPhone app, with sample data. The App Store may still have 0.8.1, which looks different.</p>
       </div>
       <div class="phones">
-        <div class="phone phone-lock"><img src="/img/lock-screen.webp" width="804" height="1748" loading="lazy" alt="iPhone Lock Screen at 23:29. The Herdall Live Activity lists two Claude commands waiting for approval and one error, says Open Herdall to approve, and offers Decide on computer and Mute."></div>
-        <div class="phone phone-gate"><img src="/img/approval.webp" width="804" height="1748" loading="lazy" alt="Approval screen in the Herdall iPhone app for the command cargo test, marked medium risk, with Allow, Deny, Decide on computer and More time buttons."></div>
+        <div class="phone phone-lock"><img src="/img/lock-screen.webp" width="804" height="1748" loading="lazy" alt="iPhone Lock Screen. The Herdall Live Activity says 3 need you, 1 failed, 2 working, lists an edit and a question with the time left to answer, and has one button, Answer on studio-mac. Below it is an alert: Fix the import job, Hit its usage limit."></div>
+        <div class="phone phone-gate"><img src="/img/approval.webp" width="804" height="1748" loading="lazy" alt="A request in the Herdall iPhone app. Claude wants to edit src/routes/login.ts, the change is shown line by line, with Deny, Allow, More time and Answer on studio-mac below it."></div>
       </div>
     </div>
   </section>
@@ -446,7 +438,7 @@ Rate-limit the login route: 5 tries a minute per IP, then a 429 with Retry-After
             </div>
             <div class="row-body">
               <p>No account and no analytics. What you see in the app is encrypted before it reaches the relay, and the relay can’t open it.</p>
-              <p>iPhone alerts and Live Activities are the exception. Apple delivers those, so the session title, status, computer name and a short summary, such as the current command, go through the relay and Apple as readable text. We don’t store them, and <code>herdall relay privacy on</code> hides the details.</p>
+              <p>iPhone alerts and Live Activities are the exception. Apple delivers those, so the session title, status, computer name and a short summary, such as the current command, go through the relay and Apple as readable text. A low-limit alert has the agent’s name, how much is left and when it resets. We don’t store them, and <code>herdall relay privacy on</code> hides the details.</p>
               <p>You can run your own relay on Cloudflare, or turn it off with <code>herdall relay disable</code>. Either way, iPhone alerts stop when the app is closed.</p>
             </div>
           </div>
@@ -504,12 +496,11 @@ brew uninstall --cask --zap herdall</code></pre>
             </div></li>
             <li class="step"><div>
               <h3>Start an agent as usual</h3>
-              <p>It shows up in your menu bar. To answer from there too, turn on approvals in Settings. For your phone, <a class="strong-link" href="#phone">get the iPhone or Android app</a>, then click the QR button in the panel and scan the code.</p>
+              <p>It shows up in your menu bar. To answer from there too, open Settings, then Agents, and turn on your agent under <strong>Answer from Herdall</strong>. For your phone, <a class="strong-link" href="#phone">get the iPhone or Android app</a>, then choose <strong>Pair a phone</strong> in Settings, under Phones, and scan the code.</p>
             </div></li>
           </ol>
-          <div class="aside hud" role="img" aria-label="Herdall Mini HUD when no agent is running. It says All quiet, listening for agents and loops on this Mac.">
-            <div class="hud-head"><span class="dot"></span>Herdall</div>
-            <div class="hud-body"><b>All quiet</b><span>Listening for agents and loops on this Mac.</span></div>
+          <div class="aside hud" role="img" aria-label="Herdall’s floating panel when no agent needs you. It says Nothing needs you.">
+            <div class="hud-body"><b>Nothing needs you</b></div>
           </div>
         </div>
 
@@ -552,7 +543,7 @@ loginctl enable-linger "$USER"</code>
   <div class="closing">
     <!-- site-footer -->
     <footer class="site-footer wrap">
-      <span>Herdall 0.8.2, 22 December 2026. MIT licensed.</span>
+      <span>Herdall 1.0.0, 26 December 2026. MIT licensed.</span>
       <nav class="footer-nav" aria-label="Footer">
         <a href="/agents">Agents</a>
         <a href="/compare">Compare</a>
@@ -584,7 +575,7 @@ loginctl enable-linger "$USER"</code>
         <div class="sheet-actions"><a class="btn-ink" href="https://play.google.com/apps/testing/dev.herdall.android" target="_blank" rel="noopener">Opt in on Google Play</a><a class="strong-link tap" href="https://play.google.com/store/apps/details?id=dev.herdall.android" target="_blank" rel="noopener">Open the app page</a></div>
       </div></li>
     </ol>
-    <p class="small">Don’t want to use Google Play? <a class="strong-link" href="https://github.com/Herdall-Dev/herdall-releases/releases/download/v0.8.2/Herdall-0.8.2.apk">Download the signed APK</a>.</p>
+    <p class="small">Don’t want to use Google Play? <a class="strong-link" href="https://github.com/Herdall-Dev/herdall-releases/releases/download/v1.0.0/Herdall-1.0.0.apk">Download the signed APK</a>.</p>
   </dialog>
 </body>
 </html>

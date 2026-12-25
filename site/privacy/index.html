@@ -26,7 +26,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/schibsted-grotesk.woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=7fb217ad27">
+  <link rel="stylesheet" href="/styles.css?v=70f8b98a73">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -36,7 +36,7 @@
         "@id": "https://herdall.dev/privacy#webpage",
         "name": "Herdall Privacy Policy",
         "url": "https://herdall.dev/privacy",
-        "dateModified": "2026-12-18",
+        "dateModified": "2026-12-26",
         "isPartOf": { "@id": "https://herdall.dev/#website" }
       },
       {
@@ -78,14 +78,14 @@
       </nav>
 
       <h1 id="main-content" tabindex="-1">Herdall Privacy Policy</h1>
-      <p class="meta-note">Last updated: December 24, 2026 &middot; Applies to Herdall for macOS, Linux, iOS, Android, and relay.herdall.dev</p>
+      <p class="meta-note">Last updated: December 26, 2026 &middot; Applies to Herdall for macOS, Linux, iOS, Android, and relay.herdall.dev</p>
 
       <div class="callout">
         <p>
           <strong>Plain-language summary:</strong> Herdall requires no user account, collects zero
           analytics or advertising identifiers, and never collects your source code. If you turn on
-          file preview or remote approvals (both off by default), the file or change shown is
-          redacted and sent only to your paired phone. All live remote streams are end-to-end
+          file preview or remote approvals (both off by default), the file or change you open is
+          sent only to your paired phone, with recognizable secrets redacted. Images are sent as they are. All live remote streams are end-to-end
           encrypted with AES-256-GCM keys that never leave your host machine (Mac or Linux VPS) and
           paired phone.
         </p>
@@ -96,7 +96,7 @@
         <li>Herdall does not require sign-up, login, email address, or profile creation.</li>
         <li>Herdall does not integrate advertising SDKs, analytics SDKs, session recorders, or crash-reporting trackers.</li>
         <li>Herdall never sells, rents, or shares user data with data brokers or third parties.</li>
-        <li>On macOS, Herdall never checks for updates automatically in the background; update checks occur only when you explicitly click <strong>Check for Updates</strong> in Settings.</li>
+        <li>On macOS, Herdall never checks for updates automatically in the background; update checks occur only when you explicitly click <strong>Check for updates</strong> in Settings.</li>
       </ul>
 
       <h2>2. Local-First Telemetry on Your Mac or Linux Host</h2>
@@ -109,7 +109,7 @@
         <li>Short-lived bounded session history is stored locally on your host in <code>~/.herdall/</code> with owner-only permissions (<code>0600</code> / <code>0700</code>).</li>
         <li><strong>Your messages and the agent's last answers:</strong> To write a Baton Pass handoff brief, the daemon keeps the messages you send to an agent and the agent's last answers in <code>~/.herdall/</code> for up to 7 days, with recognizable secrets redacted and long texts shortened. These full texts are used only for a brief. Messages that arrive in another session with a pasted brief are kept there for another 7 days. Shortened copies of your first and last message and of the last answer belong to the session itself and are shown in your apps. They are deleted 30 days after the session ended. A session whose agent never reported an end stays until you delete the Herdall data on your computer. A brief you open on your phone travels to it over the same encrypted connection as everything else. When you give a brief to another agent, that agent's provider receives it like any other prompt. Nothing of this is stored in a cloud database.</li>
         <li>When your phone is on the same Wi-Fi network (or your own Tailscale tailnet), updates stream directly from your host over certificate-pinned <strong>TLS 1.3</strong> without touching any external server.</li>
-        <li><strong>File preview (off by default):</strong> When you turn it on and open a file or diff from a session on your phone, the daemon reads that file on your host, blocks sensitive paths, redacts secrets, limits it to 96 KB, and sends it only to your paired phone. Previews over the remote relay need a separate setting.</li>
+        <li><strong>File preview (off by default):</strong> When you turn it on and open a file or diff from a session on your phone, the daemon reads that file on your host, blocks sensitive paths, redacts secrets, limits it to 96 KB, and sends it only to your paired phone. Images (PNG, JPEG, GIF, WebP, up to 5 MB) are sent as they are, because Herdall cannot find secrets inside a picture. Opening files on a phone needs a second setting, on your own network as well as through the relay. Through the relay they are end-to-end encrypted.</li>
         <li><strong>Remote approvals (off by default):</strong> An approval request for an edit shows a short redacted excerpt of the proposed change on your paired phone. The excerpt is kept in <code>~/.herdall/</code> on your host until the request is resolved.</li>
         <li>Pull request URLs remain on the local network and are stripped at the relay egress boundary before any remote relay frame is emitted.</li>
       </ul>
@@ -133,8 +133,8 @@
       </p>
       <ul>
         <li><strong>Android (End-to-End Encrypted FCM):</strong> Your host encrypts notification title and body with your device's AES-256-GCM key before sending to <code>relay.herdall.dev</code> and Firebase Cloud Messaging (FCM). Neither Herdall's relay nor Google/FCM can read the notification text; your Android app decrypts it locally on-device.</li>
-        <li><strong>iOS (APNs &amp; Live Activities):</strong> Apple Push Notification service (APNs) requires structured alert and Live Activity payloads to render on the iOS Lock Screen and Dynamic Island. When using the Push Relay, <code>relay.herdall.dev</code> validates and forwards these fields directly to Apple APNs in memory without persisting or logging them.</li>
-        <li><strong>Hide Details on Lock Screen (iOS Privacy Mode):</strong> You can enable <strong>Hide Details on Lock Screen</strong> in macOS Settings (or via <code>herdall relay privacy on</code>) so that remote iOS push alerts contain only generic text (<em>"An agent needs your attention"</em> / <em>"An agent session finished"</em>) and Relay Live Activities are paused, keeping project names and summaries off APNs entirely.</li>
+        <li><strong>iOS (APNs &amp; Live Activities):</strong> Apple Push Notification service (APNs) requires structured alert and Live Activity payloads to render on the iOS Lock Screen and Dynamic Island. When using the Push Relay, <code>relay.herdall.dev</code> validates and forwards these fields directly to Apple APNs in memory without persisting or logging them. Both can read them: the session title, status, host name, and a short summary, and for a low-limit alert the agent name, how much is left, and the reset time.</li>
+        <li><strong>Hide Details in iPhone Alerts:</strong> Turn on <strong>Hide details in iPhone alerts</strong> under <strong>Settings &rarr; Alerts</strong> on the Mac (or run <code>herdall relay privacy on</code>) to replace remote iOS alert titles and bodies with generic text (<em>"An agent needs your attention"</em> / <em>"An agent session finished"</em> / <em>"An agent limit is running low"</em>) and pause Relay Live Activities, keeping project names and summaries off APNs entirely.</li>
         <li><strong>Direct Self-Hosted APNs:</strong> Power users can also configure their own Apple Developer <code>.p8</code> key locally so the host communicates directly with Apple APNs without using the Push Relay.</li>
       </ul>
 
@@ -171,7 +171,7 @@
             </tr>
             <tr>
               <td>Voice Dictation Audio (Optional)</td>
-              <td>Strictly on-device speech recognition for Deny &amp; Steer / Post-It captions</td>
+              <td>Strictly on-device speech recognition for a reason for denying, a note, a reply, or a screenshot caption</td>
               <td>N/A &mdash; fails closed if offline recognition unavailable</td>
               <td>No &mdash; zero audio uploaded to cloud</td>
             </tr>
@@ -188,23 +188,24 @@
       <h2>6. Device Permissions</h2>
       <ul>
         <li><strong>Camera (iOS &amp; Android):</strong> Used solely on-device to scan the pairing QR code displayed on your host. Camera frames are never saved or uploaded.</li>
+        <li><strong>Microphone &amp; On-Device Speech Recognition (iOS &amp; Android, optional):</strong> Requested only if you tap the microphone button to dictate a reason for denying, a note, a reply, or a screenshot caption. Recognition runs only on the device. If offline speech recognition is unavailable, dictation does not work, and audio is never recorded, stored, or sent to a cloud server.</li>
         <li><strong>Local Network / Bonjour (<code>_herdall._tcp</code>):</strong> Used solely to discover and upgrade to direct local Wi-Fi streaming with your paired Mac.</li>
-        <li><strong>Notifications:</strong> Requested only after pairing (or when you opt in) to show attention, approval, error, and completion alerts.</li>
+        <li><strong>Notifications:</strong> Requested only after pairing (or when you opt in) to show attention, approval, error, completion, and low-limit alerts.</li>
         <li><strong>Host Agent Config Files:</strong> Modified only when you explicitly enable an agent integration; automatic backups are written to <code>~/.herdall/backups</code>.</li>
       </ul>
 
-      <h2>7. Interactive Demo Mode</h2>
+      <h2>7. Sample Data</h2>
       <p>
-        The iOS and Android apps include an offline <strong>Preview Demo</strong> backed entirely by
-        static sample sessions bundled inside the app. Using Demo Mode makes zero network requests
-        and collects no data.
+        The iOS and Android apps offer <strong>Try it with sample data</strong>, backed entirely by
+        static sample sessions bundled inside the app. Using it makes zero network requests and
+        collects no data.
       </p>
 
       <h2>8. Deleting Your Data &amp; Revoking Access</h2>
       <ul>
-        <li><strong>Unpair Mobile App:</strong> Tap <strong>Unpair</strong> in the iOS or Android app (or uninstall the app) to erase stored pairing tokens and E2EE keys from Apple Keychain / Android Keystore immediately.</li>
-        <li><strong>Revoke a Device from Host:</strong> Open <strong>Settings &rarr; Devices &rarr; Revoke</strong> (or run <code>herdall devices revoke &lt;id&gt;</code>) to invalidate the device token, clear push tokens, and permanently block that device at the relay.</li>
-        <li><strong>Rotate Relay Room:</strong> Open <strong>Settings &rarr; Network &amp; Health &rarr; Rotate Room&hellip;</strong> (or run <code>herdall relay rotate</code>) to generate a new cryptographic room ID and orphan all prior remote pairing credentials.</li>
+        <li><strong>Unpair Mobile App:</strong> Tap <strong>Unpair this computer</strong> (<strong>Unpair</strong> in older versions) in the settings of the iOS or Android app (or uninstall the app) to erase stored pairing tokens and E2EE keys from Apple Keychain / Android Keystore immediately.</li>
+        <li><strong>Revoke a Device from Host:</strong> Open <strong>Settings &rarr; Phones &rarr; Remove this phone</strong> (or run <code>herdall devices revoke &lt;id&gt;</code>) to invalidate the device token, clear push tokens, and permanently block that device at the relay.</li>
+        <li><strong>Rotate Relay Room:</strong> Click <strong>Reset&hellip;</strong> next to <strong>New encryption key and room</strong> in <strong>Settings &rarr; Advanced</strong> (or run <code>herdall relay rotate</code>) to generate a new cryptographic room ID and orphan all prior remote pairing credentials.</li>
         <li><strong>Full Host Removal:</strong> Disable hooks via <strong>Settings &rarr; Agents</strong> (or <code>herdall uninstall-hooks</code>) and delete <code>~/.herdall</code> to remove all local state.</li>
       </ul>
 
@@ -222,7 +223,7 @@
   <div class="closing">
     <!-- site-footer -->
     <footer class="site-footer wrap">
-      <span>Herdall 0.8.2, 22 December 2026. MIT licensed.</span>
+      <span>Herdall 1.0.0, 26 December 2026. MIT licensed.</span>
       <nav class="footer-nav" aria-label="Footer">
         <a href="/agents">Agents</a>
         <a href="/compare">Compare</a>

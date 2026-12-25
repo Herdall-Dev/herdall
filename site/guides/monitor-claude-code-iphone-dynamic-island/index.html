@@ -26,8 +26,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/schibsted-grotesk.woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=7fb217ad27">
-  <script src="/app.js?v=216521a377" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=70f8b98a73">
+  <script src="/app.js?v=fd6acf9d13" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -63,7 +63,7 @@
         "description": "Follow Claude Code, Codex and other agents from your iPhone’s Dynamic Island and Lock Screen. How to set it up, and what Apple can read.",
         "url": "https://herdall.dev/guides/monitor-claude-code-iphone-dynamic-island",
         "datePublished": "2026-12-22",
-        "dateModified": "2026-12-23",
+        "dateModified": "2026-12-26",
         "author": {
           "@id": "https://herdall.dev/#organization"
         },
@@ -180,12 +180,12 @@ herdall setup --pair</code></pre>
       <p>Scan the code with the iPhone app. It works once and expires after five minutes; <code>herdall pair</code> prints a new one. Restart any session that’s already open. Using Codex? Type <code>/hooks</code> once and trust Herdall. For a server, follow the <a href="/guides/monitor-vps-coding-agents-zero-open-ports">Linux VPS guide</a>.</p>
 
       <h2>What you’ll see</h2>
-      <p>The Live Activity shows the project, what the agent is doing and how long it’s been running. If the agent keeps a to-do list, you see how far it’s got. With several agents running, it leads with the one that needs you most and lists or counts the others. Tap it to open that session.</p>
-      <p>When an agent is waiting for approval, the Lock Screen offers <strong>Decide on computer</strong> and <strong>Mute</strong>. It never shows an Allow button. To answer from the app, <a href="/guides/remote-approve-claude-code-from-phone">turn on approvals</a> first.</p>
+      <p>The Live Activity shows what the agent is doing or asking. With several agents running, it leads with the one that needs you most and lists or counts the others. Tap it to open that session.</p>
+      <p>When an agent is waiting for approval, the Lock Screen can hand the request back to your computer. It never shows an Allow button. To answer from the app, <a href="/guides/remote-approve-claude-code-from-phone">turn on approvals</a> first.</p>
       <p>There’s also a widget for the Home Screen and Lock Screen.</p>
 
       <h2>What Apple and the relay can read</h2>
-      <p>What you see in the app is end-to-end encrypted. Alerts and Live Activity updates aren’t. Apple delivers those, so the session title, status, computer name and a short summary, such as the current command or question, pass through the relay and Apple as readable text. The relay doesn’t store or log them. To hide the details:</p>
+      <p>What you see in the app is end-to-end encrypted. Alerts and Live Activity updates aren’t. Apple delivers those, so the session title, status, computer name and a short summary, such as the current command or question, pass through the relay and Apple as readable text. An alert about a low limit has the agent’s name, how much is left and when it resets. The relay doesn’t store or log them. To hide the details:</p>
       <figure class="code-figure">
         <div class="code-figure-head">
           <figcaption id="di-privacy-caption">Hide details on the Lock Screen</figcaption>
@@ -277,7 +277,7 @@ herdall setup --pair</code></pre>
       <p class="closing-note">Apple Silicon, macOS 14 or later. <a class="tap" href="/docs/linux-vps">Install on Linux</a></p>
     </section>
     <footer class="site-footer wrap">
-      <span>Herdall 0.8.2, 22 December 2026. MIT licensed.</span>
+      <span>Herdall 1.0.0, 26 December 2026. MIT licensed.</span>
       <nav class="footer-nav" aria-label="Footer">
         <a href="/agents">Agents</a>
         <a href="/compare">Compare</a>

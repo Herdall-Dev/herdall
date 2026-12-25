@@ -10,9 +10,9 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_DIR = path.resolve(__dirname, '..', 'site');
 const ORIGIN = 'https://herdall.dev';
-const LASTMOD = '2026-12-23';
-const VERSION = '0.8.2';
-const RELEASE_DATE = '22 December 2026';
+const LASTMOD = '2026-12-26';
+const VERSION = '1.0.0';
+const RELEASE_DATE = '26 December 2026';
 const BREW_COMMAND = 'brew install --cask herdall-dev/tap/herdall';
 
 // Browsers keep these files for a day, so the address changes whenever the content does.
@@ -299,9 +299,9 @@ const AGENT_DEFINITIONS = [
     hookSummary: 'Hooks in ~/.claude/settings.json, plus the status line, which is where your limits come from. Your own status line keeps running.',
     highlights: [
       ['Answer permission prompts', 'Off until you turn it on, one phone at a time. You see the command or the diff first. The prompt stays open in your terminal, so you can answer in either place.'],
-      ['See your limits before you hit them', '5-hour, weekly and, if you have one, your spend limit. At 25% left, Herdall suggests another agent.'],
-      ['Hand the task to another agent', 'Herdall writes a brief: the goal, the plan, the branch, uncommitted files. Paste it into any agent, or start Codex or Gemini CLI read-only. The app calls this Baton Pass.'],
-      ['Tell sessions apart', 'Each shows its title, pull request and lines changed. Git worktrees are grouped under their main repository.'],
+      ['See your limits before you hit them', '5-hour, weekly and, if you have one, your spend limit. At 25% left, Herdall suggests another agent. If the limit is gone but resets within a day, it tells you when.'],
+      ['Hand the task to another agent', 'Herdall writes a brief from your own messages, Claude’s last answers, the plan and the state of the repo. Paste it into any agent, start Codex or Gemini CLI read-only, or start Antigravity with it in a terminal on your Mac.'],
+      ['Tell sessions apart', 'Each shows its title, project and what it’s doing. Open one to see its pull request and lines changed. In the Mac window you can group them by project.'],
       ['Errors look different from Esc', 'A turn that dies on an API error sends an alert. Pressing Esc doesn’t.'],
       ['Send a note or pause a turn', 'Also off by default. A note reaches Claude after its current tool call or at the end of the turn.'],
     ],
@@ -331,7 +331,7 @@ herdall setup --pair`,
     highlights: [
       ['Limits and context', '5-hour, weekly and, if you have one, your spend limit. Also how full the context window is.'],
       ['Answer approval requests', 'Off until you turn it on in the Mac app. Codex asks Herdall first and waits. If you don’t answer, it shows its own prompt. Pressing Esc in the terminal cancels the turn.'],
-      ['Pick up where another agent stopped', 'Paste the handoff brief into Codex, or start it in a read-only sandbox so it only proposes a plan.'],
+      ['Pick up where another agent stopped', 'Herdall copies the handoff brief and opens the Codex app, or starts Codex in a read-only sandbox so it only proposes a plan.'],
       ['Two agents, one file', 'If Codex and another agent both edit the same file within five minutes, Herdall flags it and alerts your phone. Separate git worktrees don’t count.'],
     ],
     setupCode: `brew install --cask herdall-dev/tap/herdall
@@ -346,7 +346,7 @@ herdall setup --pair
       },
       {
         q: 'Can I move a half-finished Claude Code task to Codex?',
-        a: 'Yes. Run herdall handoff --to codex --copy and paste the result into Codex. It’s a summary, not a transcript, so Codex is told to check git status and git diff first.',
+        a: 'Yes. Run herdall handoff --to codex --copy and paste the result into Codex. It’s a brief, not a transcript, so Codex is told to compare it with the repo and report back before it changes anything.',
       },
     ],
   },
@@ -375,7 +375,7 @@ herdall setup --pair`,
       },
       {
         q: 'Can I hand an Antigravity task to another agent?',
-        a: 'Yes. Herdall writes a brief you paste into the next agent. It works the other way too, but Herdall can’t start Antigravity for you in read-only mode.',
+        a: 'Yes. Herdall writes a brief you paste into the next agent. It works the other way too. On a Mac, Herdall can start Antigravity with the brief in a terminal, in plan mode, if you have its agy command.',
       },
     ],
   },
@@ -390,7 +390,7 @@ herdall setup --pair`,
     lead: 'Start a long run and go do something else. Your phone tells you when it finishes, fails or asks a question. Herdall can’t show how much of your limit or context is left, because Gemini CLI doesn’t tell its hooks.',
     hookSummary: 'Hooks in ~/.gemini/settings.json. In a folder Gemini doesn’t trust, they stay silent.',
     highlights: [
-      ['Alerts worth getting', 'Your phone alerts you to questions, errors and turns that took longer than a minute. Your Mac only notifies you about the first two.'],
+      ['Alerts worth getting', 'Your phone and your Mac alert you to questions, errors and turns that took a minute or more. You choose which ones.'],
       ['Deny is final, allow isn’t', 'With approvals on, you can answer for shell commands and file edits. Deny blocks the tool. After Allow, Gemini may still ask in the terminal.'],
       ['A backup when another agent runs out', 'Paste the handoff brief into Gemini CLI, or start it in plan mode so it only proposes next steps.'],
       ['Limits, after the fact', 'No live number. Once Gemini stops on a limit, Herdall says so and offers a handoff.'],
@@ -412,7 +412,7 @@ herdall setup --pair`,
     description:
       'See Cursor and Grok Build runs next to your terminal agents, get told when two agents edit the same file, and jump back to the right window.',
     h1: 'Watch Cursor and Grok Build with your other agents',
-    lead: 'Herdall puts them in one list with Claude Code, Codex and the rest, grouped by repository. You don’t get live limits or context use, because neither one reports them.',
+    lead: 'Herdall puts them in one list with Claude Code, Codex and the rest, with whoever needs you on top. You don’t get live limits or context use, because neither one reports them.',
     hookSummary: 'Hooks in ~/.cursor/hooks.json for Cursor and ~/.grok/hooks/herdall.json for Grok Build.',
     highlights: [
       ['Two agents, one file', 'If two running agents edit the same file within five minutes, Herdall flags it and alerts your phone. Separate git worktrees don’t count.'],
@@ -471,7 +471,7 @@ herdall setup --pair`,
     highlights: [
       ['What it’s doing now', 'You see the prompt, the files it reads and edits, and the commands it runs.'],
       ['Told when it’s done', 'Your phone alerts you when a turn longer than a minute ends. Cascade doesn’t say how it ended, so a failed or canceled turn also shows as done.'],
-      ['Next to your other agents', 'Everything sits in one list, grouped by repository. If two agents edit the same file, Herdall warns you.'],
+      ['Next to your other agents', 'Everything sits in one list. If two agents edit the same file, Herdall warns you.'],
       ['What you don’t get', 'No limits, no context use, and no sign that Cascade is waiting for your approval. Its hooks don’t report any of that.'],
     ],
     setupCode: `brew install --cask herdall-dev/tap/herdall
@@ -495,7 +495,7 @@ herdall setup --pair`,
     hookSummary: 'Small scripts in ~/Documents/Cline/Hooks, or in ~/.cline/hooks if you don’t have a Documents/Cline folder.',
     highlights: [
       ['Questions and results', 'You see Cline’s question, the files it touched and a short summary when it’s done.'],
-      ['Spot a stuck run', 'Herdall marks a task when the same step fails three times in a row, or when a tool has been silent for five minutes. It only alerts your phone about that if you chose “Watch this turn”.'],
+      ['Spot a stuck run', 'Herdall marks a task when the same step fails three times in a row, or when a tool has been silent for five minutes. It only alerts your phone about that if you asked to be told when the session is done.'],
       ['Failed tasks: CLI only', 'The Cline CLI reports errors, including rate limits. The VS Code extension sends nothing when a task fails, so it can look busy for 10 to 20 minutes.'],
       ['What you don’t get', 'No live limits, no context use, and no approving from Herdall.'],
     ],
@@ -504,7 +504,7 @@ herdall setup --pair`,
     faqs: [
       {
         q: 'Can I hand a Cline task to Claude Code or Codex?',
-        a: 'Yes. Herdall writes a brief with the goal, the files touched and the state of your repository. Paste it in, or start either one read-only so it proposes a plan first.',
+        a: 'Yes. Herdall writes a brief with your messages, the files it edited and the state of your repository. Paste it in, or start either one read-only so it proposes a plan first.',
       },
     ],
   },
@@ -513,7 +513,7 @@ herdall setup --pair`,
 const AGENT_SUPPORT = [
   { name: 'Claude Code', slug: 'claude-code', files: ['~/.claude/settings.json'], cells: [['5-hour, weekly, spend', true], ['Yes', true], ['Brief, or launch read-only', true], ['Yes', true]] },
   { name: 'Codex CLI', slug: 'codex-cli', files: ['~/.codex/hooks.json'], cells: [['5-hour, weekly, spend', true], ['Yes', true], ['Brief, or launch read-only', true], ['Yes', true]] },
-  { name: 'Antigravity', slug: 'antigravity', files: ['~/.gemini/config/hooks.json', '~/.gemini/antigravity-cli/settings.json'], cells: [['5-hour, weekly', true], ['Yes', true], ['Brief only', false], ['View only', false]] },
+  { name: 'Antigravity', slug: 'antigravity', files: ['~/.gemini/config/hooks.json', '~/.gemini/antigravity-cli/settings.json'], cells: [['5-hour, weekly', true], ['Yes', true], ['Brief, or start in plan mode on a Mac', true], ['View only', false]] },
   { name: 'Gemini CLI', slug: 'gemini-cli', files: ['~/.gemini/settings.json'], cells: [['When it hits one', false], ['No', false], ['Brief, or launch read-only', true], ['Yes, may ask again', true]] },
   { name: 'OpenCode', slug: 'opencode', files: ['~/.config/opencode/plugins/herdall.js'], cells: [['When it hits one', false], ['Yes, or tokens only', false], ['Brief only', false], ['Yes, either place', true]] },
   { name: 'Cursor', slug: 'cursor', files: ['~/.cursor/hooks.json'], cells: [['Sometimes, at the end', false], ['No', false], ['Brief only', false], ['Yes, may ask again', true]] },
@@ -573,7 +573,7 @@ const PAGES = [
     description:
       'How Herdall compares with Claude Code Remote Control, Mac notch apps, ntfy or Telegram hooks, and tmux over SSH, and when one of those is the better pick.',
     h1: 'Herdall and the alternatives',
-    metaNote: 'Updated December 23, 2026 · Herdall 0.8.2',
+    metaNote: 'Updated December 26, 2026 · Herdall 1.0.0',
     lead: 'If you only use Claude Code and you’re happy going through Anthropic’s cloud, start with its own <code>/remote-control</code>. Herdall is for when you run several agents, keep some of them on a server, or need to move a task to another agent when a limit hits.',
     navActive: 'compare',
     breadcrumbs: [{ name: 'Compare', route: '/compare' }],
@@ -628,7 +628,7 @@ const PAGES = [
             </tr>
             <tr>
               <td><strong>Moving a task to another agent</strong></td>
-              <td><span class="badge-yes">Writes a brief</span><br>Can also start Claude Code, Codex or Gemini CLI read-only</td>
+              <td><span class="badge-yes">Writes a brief</span><br>Can also start Claude Code, Codex, Gemini CLI or Antigravity in plan or read-only mode</td>
               <td><span class="badge-no">No</span></td>
               <td><span class="badge-no">Not what they’re for</span></td>
               <td><span class="badge-no">No</span></td>
@@ -719,10 +719,10 @@ const PAGES = [
     route: '/features/baton-pass',
     title: 'Claude Code 5-hour limit? Hand off to Codex or Gemini | Herdall',
     description:
-      'When Claude Code hits its 5-hour or weekly limit mid-task, Herdall writes a brief with the goal, plan and git state, so another agent can pick it up.',
+      'When Claude Code hits its 5-hour or weekly limit mid-task, Herdall writes a brief with your own messages, the plan and the git state, so another agent can pick it up.',
     h1: 'Claude hit its limit. Hand it off.',
-    metaNote: 'Updated December 23, 2026 · Herdall 0.8.2',
-    lead: 'Herdall writes a handoff brief from what it saw: the goal, the plan and how far it got, and the state of the repo. The agent that ran out doesn’t have to write anything. You paste the brief into Codex, Gemini CLI or whatever you have left. The app calls this <strong>Baton Pass</strong>.',
+    metaNote: 'Updated December 26, 2026 · Herdall 1.0.0',
+    lead: 'Herdall writes a handoff brief from its records: your own messages, the agent’s last answers, the plan, the checks it ran and the state of the repo. The agent that ran out doesn’t have to write anything. You give the brief to Codex, Gemini CLI or whatever you have left. We call it Baton Pass. In the apps it’s <strong>Hand off</strong>.',
     navActive: 'features',
     breadcrumbs: [
       { name: 'Baton Pass', route: '/features/baton-pass' },
@@ -740,38 +740,38 @@ const PAGES = [
           </thead>
           <tbody>
             <tr>
-              <td><strong>Goal</strong></td>
-              <td>The session’s title, or your first real request.</td>
+              <td><strong>Your words</strong></td>
+              <td>Your first message and as many of the newest ones as fit. Herdall keeps the full messages on your computer for up to 7 days.</td>
             </tr>
             <tr>
-              <td><strong>Instructions</strong></td>
-              <td>Your most recent requests.</td>
+              <td><strong>Last answers</strong></td>
+              <td>What the agent said last, marked as claims, not proof.</td>
             </tr>
             <tr>
               <td><strong>Plan</strong></td>
-              <td>The plan file’s path, and which steps are done or still open.</td>
+              <td>The plan file’s path, and which steps are done, failed or still open.</td>
             </tr>
             <tr>
-              <td><strong>Git</strong></td>
-              <td>The branch, recent commits and uncommitted files, leaving out ones like <code>.env</code>.</td>
+              <td><strong>Checks</strong></td>
+              <td>The last tests and builds it ran, and which ones failed.</td>
             </tr>
             <tr>
-              <td><strong>Progress</strong></td>
-              <td>Files touched, and the start of the agent’s last finished answer.</td>
+              <td><strong>Files and Git</strong></td>
+              <td>Files it edited, commits before and after it stopped, and uncommitted files, leaving out ones like <code>.env</code>.</td>
             </tr>
             <tr>
-              <td><strong>Trouble</strong></td>
+              <td><strong>Where it stopped</strong></td>
               <td>The last error, and whether the agent was stuck.</td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p>It’s a brief, not a transcript. It won’t say why the first agent chose an approach, so add a line if that matters. The next agent is told to check <code>git status</code> and <code>git diff</code> before it edits anything. Herdall strips the keys and tokens it recognizes, but skim the brief before you share it.</p>
+      <p>It’s a brief, not a transcript. It won’t say why the first agent chose an approach, so add a line if that matters. The next agent is told to change nothing until it has compared the brief with the repo, told you what it understood and you’ve agreed. Herdall strips the keys and tokens it recognizes, but skim the brief before you share it.</p>
 
       <h2>How to hand off</h2>
       <ol>
-        <li><strong>On your Mac:</strong> click the two arrows on the run and pick the next agent. Herdall copies the brief and opens that agent’s app, or a Terminal in your project.</li>
-        <li><strong>On your phone:</strong> tap Hand off to read, copy or share the brief.</li>
+        <li><strong>On your Mac:</strong> right-click the session, choose <strong>Hand off…</strong> and pick who continues. <strong>Start Claude</strong> and <strong>Start Antigravity</strong> open a terminal in your project, where the agent reads the brief in plan mode and waits for your OK. For Codex, Herdall copies the brief and opens the app. For the others, copy the brief and paste it.</li>
+        <li><strong>On your phone:</strong> open the session and choose Hand off in its menu. You can read, copy or share the brief.</li>
         <li><strong>In a terminal:</strong> run the command below. It picks the run that most needs it.</li>
       </ol>
 
@@ -785,10 +785,10 @@ herdall handoff
 herdall handoff --to codex --copy`,
       )}
 
-      <p>On Linux, <code>--copy</code> needs <code>wl-copy</code>, <code>xclip</code> or <code>xsel</code>. If the first agent is still running, pause it before another one edits the same files.</p>
+      <p>On Linux, <code>--copy</code> needs <code>wl-copy</code>, <code>xclip</code> or <code>xsel</code>. If the first agent is still running, pause it before another one edits the same files. Claude usually goes on by itself after a limit resets, so press Esc in it or close it first.</p>
 
       <h2>Start the next agent read-only</h2>
-      <p>Herdall can also start Claude Code, Codex or Gemini CLI in its own read-only or plan mode and ask it for a plan. It runs in the background, with no terminal window, for up to 10 minutes. Doing this from your phone is off until you turn it on in the Mac app, for the phones and repositories you choose.</p>
+      <p>Herdall can also start Codex or Gemini CLI in its own read-only or plan mode and ask it for a plan. It runs in the background, with no terminal window, for up to 10 minutes. You can also do this from your phone, there with Claude Code too. For phones it’s off until you turn on <strong>Start a handoff</strong> in the Mac app’s Settings, under Advanced, set the phone to <strong>Watch, answer and send messages</strong> and add the folders under Phones.</p>
 
       <h2>When Herdall suggests it</h2>
       <p>Herdall suggests a handoff on your Mac or phone when:</p>
@@ -798,6 +798,7 @@ herdall handoff --to codex --copy`,
         <li>it keeps failing, or a tool has been silent for five minutes</li>
         <li>its context window is nearly full</li>
       </ul>
+      <p>If Claude hit its limit and it resets within a day, Herdall says when. Claude usually continues by itself then, so waiting may be the better choice.</p>
       <p>Only Claude Code, Codex and Antigravity give live limits, so those are the only ones it can warn you about early. <a href="/agents">See what each agent reports</a>.</p>
     `,
     faqs: [
@@ -811,7 +812,7 @@ herdall handoff --to codex --copy`,
       },
       {
         q: 'Which agents can take over?',
-        a: 'Any agent you can paste text into. Herdall lists the ones on your machine and puts those with the most room left first.',
+        a: 'Any agent you can paste text into. Herdall lists the ones on your machine and puts those with the most room left first. You can also continue with the same agent in a new session, which helps when it was stuck.',
       },
     ],
     related: [
@@ -829,7 +830,7 @@ herdall handoff --to codex --copy`,
     description:
       'Install Herdall on a Linux server or VPS to see Claude Code, Codex and other agents from any SSH session or your phone. You don’t open a port.',
     h1: 'Run Herdall on a Linux server',
-    metaNote: 'Updated December 23, 2026 · Herdall 0.8.2 · x86_64 and arm64',
+    metaNote: 'Updated December 26, 2026 · Herdall 1.0.0 · x86_64 and arm64',
     lead: 'Herdall runs on Linux without a desktop. It only connects out, so you don’t open a port. There’s no app window: you get <code>herdall watch</code> in any SSH session, and your phone if you pair it.',
     navActive: 'guides',
     breadcrumbs: [
@@ -929,7 +930,7 @@ herdall devices list`,
     description:
       'What Herdall encrypts, what it can’t, and what leaves your machine. Covers the relay, pairing, lost phones, file previews and running your own relay.',
     h1: 'What Herdall can see, and what it can’t',
-    metaNote: 'Updated December 23, 2026. The <a href="https://github.com/Herdall-Dev/herdall">source is on GitHub</a>, MIT licensed.',
+    metaNote: 'Updated December 26, 2026. The <a href="https://github.com/Herdall-Dev/herdall">source is on GitHub</a>, MIT licensed.',
     lead: 'Herdall runs on your computer. Your phone talks to it directly on your own network, and through our relay everywhere else. Live sessions, approvals and file previews are end-to-end encrypted, so the relay can’t read them. iPhone alerts and Live Activities aren’t, but you can <a href="#push-privacy">hide the details</a>.',
     navActive: 'security',
     breadcrumbs: [{ name: 'Security', route: '/security' }],
@@ -943,21 +944,25 @@ herdall devices list`,
       <p>The admin API, which changes settings and pairs phones, only listens on <code>127.0.0.1</code>.</p>
       <p>The relay stores a key to recognize your computer, connection counters and a record of phones you’ve revoked. It deletes them after 30 days without use.</p>
 
+      <h2>What stays on your computer</h2>
+      <p>For the handoff brief, Herdall keeps your messages to an agent and the agent’s last answers in <code>~/.herdall/</code> for up to 7 days. Known kinds of secrets are stripped first. The <a href="/privacy">privacy policy</a> has the details.</p>
+
       <h2>If you lose your phone</h2>
-      <p>Click <strong>Revoke</strong> next to it in Settings, under Devices. Or find its ID with <code>herdall devices list</code> and run <code>herdall devices revoke &lt;id&gt;</code>. Its access and push registration are removed right away. If the relay is on, your computer also sends it a signed notice, so the phone stays locked out while your computer is asleep.</p>
+      <p>On your Mac, open Settings, then Phones, pick the phone and click <strong>Remove this phone</strong>. Or find its ID with <code>herdall devices list</code> and run <code>herdall devices revoke &lt;id&gt;</code>. Its access and push registration are removed right away. If the relay is on, your computer also sends it a signed notice, so the phone stays locked out while your computer is asleep.</p>
 
       <h2>File previews</h2>
-      <p>Previews are off by default, and showing them on a phone is a second switch. Once they’re on:</p>
+      <p>Previews are off by default. You turn them on in the Mac app’s Settings, under Advanced, and letting phones open them is a second switch. Once they’re on:</p>
       <ul>
         <li>Herdall opens files read-only, and only files the session touched. It rejects symlinks and checks where the opened file really is before reading it.</li>
-        <li>It refuses files like <code>.env</code>, private keys and anything in <code>.ssh</code> or <code>.aws</code>. It strips known kinds of secrets from the rest, and stops at 96 KiB.</li>
+        <li>It refuses files like <code>.env</code>, private keys and anything in <code>.ssh</code> or <code>.aws</code>. It strips known kinds of secrets from text files, and stops at 96 KiB.</li>
+        <li>Images (PNG, JPEG, GIF and WebP, up to 5 MB) are sent as they are, because Herdall can’t find secrets inside a picture. Your phone needs version 1.0 of the app to show them.</li>
         <li>HTML opens with JavaScript off and network requests blocked. You can turn JavaScript on, but the network stays blocked.</li>
       </ul>
 
       <h2 id="push-privacy">Alerts, Live Activities and voice</h2>
       <ul>
-        <li><strong>iPhone alerts and Live Activities aren’t end-to-end encrypted.</strong> Apple needs readable text to draw them. The session title, status, computer name and a short summary, such as the current command or question, pass through the relay and Apple. The relay doesn’t store or log them.</li>
-        <li><strong>To hide the details,</strong> run <code>herdall relay privacy on</code>. Alerts then say only “An agent needs your attention” or “An agent session finished”, and your computer stops sending Live Activity updates.</li>
+        <li><strong>iPhone alerts and Live Activities aren’t end-to-end encrypted.</strong> Apple needs readable text to draw them. The session title, status, computer name and a short summary, such as the current command or question, pass through the relay and Apple. An alert about a low limit has the agent’s name, how much is left and when it resets. The relay doesn’t store or log them.</li>
+        <li><strong>To hide the details,</strong> turn on <strong>Hide details in iPhone alerts</strong> in the Mac app’s Settings, under Alerts, or run <code>herdall relay privacy on</code>. Alerts then say only “An agent needs your attention”, “An agent session finished” or “An agent limit is running low”, and your computer stops sending Live Activity updates.</li>
         <li><strong>Android alerts are encrypted</strong> on your computer and decrypted on your phone. Google and the relay can’t read them.</li>
         <li><strong>Voice dictation stays on your phone.</strong> If the phone can’t recognize speech offline, dictation doesn’t work. It never falls back to a cloud service.</li>
       </ul>
@@ -997,13 +1002,29 @@ herdall relay url https://your-relay.example.com`,
     route: '/changelog',
     title: 'Changelog & Release Notes | Herdall',
     description:
-      'What changed in each Herdall release, from 0.2.0 to 0.8.2, for the Mac app, the Linux build, the relay and the phone apps.',
+      'What changed in each Herdall release, from 0.2.0 to 1.0.0, for the Mac app, the Linux build, the relay and the phone apps.',
     h1: 'Changelog',
-    metaNote: 'Latest release: 0.8.2, December 22, 2026',
+    metaNote: 'Latest release: 1.0.0, December 26, 2026',
     lead: 'What changed in each release, for the Mac app, the Linux build, the relay and the phone apps.',
     navActive: 'changelog',
     breadcrumbs: [{ name: 'Changelog', route: '/changelog' }],
     bodyHtml: `
+      <section class="changelog-entry">
+        <div class="changelog-head">
+          <h2>v1.0.0 &mdash; One List for Every Agent</h2>
+          <span class="pill">Dec 26, 2026</span>
+        </div>
+        <ul>
+          <li><strong>One List, Same Everywhere:</strong> The Mac, iPhone and Android apps show every session under Needs you, Failed, Done, Working or Earlier. Open one and you get the request, the error, the answer or the current steps.</li>
+          <li><strong>One Choice per Phone:</strong> Each phone can watch, watch and answer, or watch, answer and send messages. You pick it on the Mac in Settings, under Phones.</li>
+          <li><strong>A Better Handoff Brief:</strong> It starts with your own messages, then the agent’s last answers, the plan, the checks it ran and the Git state. The next agent reports back before it changes anything. Full messages stay on your computer for up to 7 days.</li>
+          <li><strong>Start the Next Agent from the Mac:</strong> Herdall can start Claude or Antigravity with the brief in a terminal, in plan mode, or copy it and open the Codex app. You can also go on with the same agent in a new session.</li>
+          <li><strong>Wait or Hand Off:</strong> When Claude hits a limit that resets within a day, Herdall tells you when, because Claude usually goes on by itself.</li>
+          <li><strong>Low-Limit Alerts:</strong> Your Mac and phone tell you when 25% or less of a 5-hour or weekly limit is left.</li>
+          <li><strong>Images on Your Phone:</strong> With file preview on, PNG, JPEG, GIF and WebP files up to 5 MB open on the phone.</li>
+        </ul>
+        <p>The iPhone app 1.0.0 needs Apple’s review first. Until it’s through, the App Store has 0.8.1, without the new list and image previews.</p>
+      </section>
       <section class="changelog-entry">
         <div class="changelog-head">
           <h2>v0.8.2 &mdash; Linux Packages &amp; Relay Access Through a Proxy</h2>
@@ -1126,7 +1147,7 @@ herdall relay url https://your-relay.example.com`,
     title: agent.title,
     description: agent.description,
     h1: agent.h1,
-    metaNote: `Updated December 23, 2026 for Herdall 0.8.2`,
+    metaNote: `Updated December 26, 2026 for Herdall 1.0.0`,
     lead: agent.lead,
     navActive: 'agents',
     breadcrumbs: [
@@ -1169,7 +1190,7 @@ herdall relay url https://your-relay.example.com`,
     description:
       'Short guides: hand off Claude Code at the 5-hour limit, follow runs on your iPhone, approve tool calls from your phone, and watch agents on a Linux VPS.',
     h1: 'Guides',
-    metaNote: 'Updated December 23, 2026 for Herdall 0.8.2',
+    metaNote: 'Updated December 26, 2026 for Herdall 1.0.0',
     lead: 'How to handle a usage limit, follow a run from your phone, and answer an agent when you’re away from the desk.',
     navActive: 'guides',
     datePublished: '2026-12-22',
@@ -1287,15 +1308,16 @@ codex "Read HANDOFF.md and git status. Verify current tests first, then continue
       <p><code>git add -p</code> skips new files, so add those by name. If you switch agents often, keep your repo rules in <code>AGENTS.md</code> and point to it from <code>CLAUDE.md</code>, so both follow the same ones.</p>
 
       <h2>With Herdall, even after the limit hits</h2>
-      <p>Herdall follows the session as it runs, so it can still write a brief once Claude has stopped. The app calls this Baton Pass. It has to be running before you hit the limit, because it can’t reconstruct a session it never saw.</p>
+      <p>Herdall follows the session as it runs, so it can still write a brief once Claude has stopped. It has to be running before you hit the limit, because it can’t reconstruct a session it never saw.</p>
       <p>The brief has:</p>
       <ul>
-        <li>the goal, and up to four of your main prompts</li>
+        <li>your own messages: the first one and as many of the newest as fit</li>
+        <li>Claude’s last answers</li>
         <li>the plan and how far it got</li>
-        <li>the last result Claude reported</li>
-        <li>the branch, recent commits, uncommitted files and files touched</li>
+        <li>the last tests and builds it ran, and which ones failed</li>
+        <li>the branch, commits, uncommitted files and files it edited</li>
       </ul>
-      <p>Known kinds of keys and tokens are stripped, and files like <code>.env</code> are left out of the git list. Read it before you paste it anyway. It’s a summary, not a transcript, so a decision you only talked through may be missing.</p>
+      <p>Known kinds of keys and tokens are stripped, and files like <code>.env</code> are left out of the git list. Read it before you paste it anyway. It’s not a transcript, so a decision from the middle of a long session may be missing.</p>
       ${renderCodeBlock(
         'handoff-herdall',
         'Install once, then copy a brief when you need it',
@@ -1305,8 +1327,8 @@ herdall setup           # adds hooks to the agents it finds, starts the service
 # Later, when Claude runs out
 herdall handoff --copy`,
       )}
-      <p>Restart any session that’s already open after setup. In the menu bar, <strong>Hand off</strong> does the same thing and opens the agent you pick, so you can paste the brief in. At 25% left, Herdall already suggests the agent with the most room.</p>
-      <p>You can also have Herdall start Claude Code, Codex or Gemini CLI in read-only mode with the brief. It runs in the background and proposes a plan without editing files. Starting one from your phone is off until you allow it.</p>
+      <p>Restart any session that’s already open after setup. In the menu bar, right-click the session and choose <strong>Hand off…</strong>. Herdall copies the brief and opens the Codex app, or starts Claude or Antigravity with it in a terminal. At 25% left, it already suggests the agent with the most room. If Claude’s limit resets within a day, it tells you when, because Claude usually goes on by itself.</p>
+      <p>You can also have Herdall start Codex or Gemini CLI in read-only mode with the brief. It runs in the background and proposes a plan without editing files. From your phone, that also works with Claude Code, but it’s off until you allow it.</p>
 
       <h2>Which one to use</h2>
       <div class="table-wrap">
@@ -1331,7 +1353,7 @@ herdall handoff --copy`,
               <td><strong>Why a decision was made</strong></td>
               <td><span class="badge-yes">Yes, if you ask for it</span></td>
               <td><span class="badge-no">No</span></td>
-              <td><span class="badge-partial">Only what’s in the prompts and last result</span></td>
+              <td><span class="badge-partial">Only what’s in your messages and its last answers</span></td>
             </tr>
             <tr>
               <td><strong>Extra install</strong></td>
@@ -1354,7 +1376,7 @@ herdall handoff --copy`,
       },
       {
         q: 'Can I hand off to Gemini CLI or OpenCode instead?',
-        a: 'Yes. The brief is plain Markdown, so you can paste it into any agent. Starting one read-only from Herdall works with Claude Code, Codex and Gemini CLI.',
+        a: 'Yes. The brief is plain Markdown, so you can paste it into any agent. Starting one from Herdall in plan or read-only mode works with Claude Code, Codex, Gemini CLI and, on a Mac, Antigravity.',
       },
     ],
     related: [
@@ -1411,12 +1433,12 @@ herdall setup --pair`,
       <p>Scan the code with the iPhone app. It works once and expires after five minutes; <code>herdall pair</code> prints a new one. Restart any session that’s already open. Using Codex? Type <code>/hooks</code> once and trust Herdall. For a server, follow the <a href="/guides/monitor-vps-coding-agents-zero-open-ports">Linux VPS guide</a>.</p>
 
       <h2>What you’ll see</h2>
-      <p>The Live Activity shows the project, what the agent is doing and how long it’s been running. If the agent keeps a to-do list, you see how far it’s got. With several agents running, it leads with the one that needs you most and lists or counts the others. Tap it to open that session.</p>
-      <p>When an agent is waiting for approval, the Lock Screen offers <strong>Decide on computer</strong> and <strong>Mute</strong>. It never shows an Allow button. To answer from the app, <a href="/guides/remote-approve-claude-code-from-phone">turn on approvals</a> first.</p>
+      <p>The Live Activity shows what the agent is doing or asking. With several agents running, it leads with the one that needs you most and lists or counts the others. Tap it to open that session.</p>
+      <p>When an agent is waiting for approval, the Lock Screen can hand the request back to your computer. It never shows an Allow button. To answer from the app, <a href="/guides/remote-approve-claude-code-from-phone">turn on approvals</a> first.</p>
       <p>There’s also a widget for the Home Screen and Lock Screen.</p>
 
       <h2>What Apple and the relay can read</h2>
-      <p>What you see in the app is end-to-end encrypted. Alerts and Live Activity updates aren’t. Apple delivers those, so the session title, status, computer name and a short summary, such as the current command or question, pass through the relay and Apple as readable text. The relay doesn’t store or log them. To hide the details:</p>
+      <p>What you see in the app is end-to-end encrypted. Alerts and Live Activity updates aren’t. Apple delivers those, so the session title, status, computer name and a short summary, such as the current command or question, pass through the relay and Apple as readable text. An alert about a low limit has the agent’s name, how much is left and when it resets. The relay doesn’t store or log them. To hide the details:</p>
       ${renderCodeBlock(
         'di-privacy',
         'Hide details on the Lock Screen',
@@ -1503,15 +1525,15 @@ herdall setup --pair`,
       steps: [
         {
           name: 'Pair your phone',
-          text: 'Run herdall pair on your computer, or click the QR button in the Mac app, and scan the code with the Herdall app.',
+          text: 'Run herdall pair on your computer, or choose Pair a phone in the Mac app’s Settings, under Phones, and scan the code with the Herdall app.',
         },
         {
-          name: 'Turn on approvals',
-          text: 'On your Mac, open Settings, then Features. Turn on “Enable interactive permission gate”, tick the agents you want, and allow remote approvals over your network, the relay or both.',
+          name: 'Let this phone answer',
+          text: 'On your Mac, open Settings, then Phones, and set “This phone can” to “Watch and answer”. That also turns answering on, over your network and the relay. Other paired phones stay on Watch.',
         },
         {
-          name: 'Allow this phone to answer',
-          text: 'In Settings, under Devices, turn on “Can approve” for your phone. Other paired phones stay view only.',
+          name: 'Pick the agents',
+          text: 'In Settings, under Agents, turn on the agents you want to answer for in the list “Answer from Herdall”.',
         },
       ],
     },
@@ -1519,10 +1541,9 @@ herdall setup --pair`,
       <h2>Turn it on</h2>
       <p>On a Mac, once your phone is paired:</p>
       <ol>
-        <li>Open Settings, then <strong>Features</strong>, and turn on <strong>Enable interactive permission gate</strong>.</li>
-        <li>Tick the agents you want to answer for. Claude Code is ticked already.</li>
-        <li>Allow remote approvals over LAN / Tailscale, over the relay, or both.</li>
-        <li>Under <strong>Devices</strong>, turn on <strong>Can approve</strong> for your phone.</li>
+        <li>Open Settings, then <strong>Phones</strong>, and set <strong>This phone can</strong> to <strong>Watch and answer</strong>. That also turns answering on, over your network and the relay.</li>
+        <li>Under <strong>Agents</strong>, look at <strong>Answer from Herdall</strong>. Check that Claude Code is on, and turn on any other agent you want to answer for.</li>
+        <li>Want only one connection to work? Under <strong>Advanced</strong>, turn off <strong>On phones in this network</strong> or <strong>On phones through the relay</strong>.</li>
       </ol>
       <p>On Linux, these commands do the same for Claude Code. There’s no command for the other agents.</p>
       ${renderCodeBlock(
@@ -1532,19 +1553,19 @@ herdall setup --pair`,
 herdall devices list
 herdall gate allow-device <device-id>`,
       )}
-      <p>Restart any session that’s already open. If you ticked Codex, type <code>/hooks</code> there and trust Herdall again, because its hook has changed.</p>
+      <p>Restart any session that’s already open. If you turned on Codex, type <code>/hooks</code> there and trust Herdall again, because its hook has changed.</p>
 
       <h2>What you see before you answer</h2>
-      <p>You get the command, or a short piece of the diff, with a low, medium or high risk label. The label comes from fixed rules, so treat it as a hint. Things like <code>rm -r</code>, <code>sudo</code>, <code>git push</code> and <code>DROP TABLE</code> count as high.</p>
+      <p>You get the command, or a short piece of the diff, and high-risk ones are marked, with the reason. The mark comes from fixed rules, so treat it as a hint. Things like <code>rm -r</code>, <code>sudo</code>, <code>git push</code> and <code>DROP TABLE</code> count as high.</p>
       <ul>
-        <li><strong>Allow is only in the app.</strong> The Lock Screen offers <strong>Decide on computer</strong> and <strong>Mute</strong>.</li>
+        <li><strong>Allow is only in the app.</strong> From the Lock Screen you can only hand the request back to your computer or mute the session.</li>
         <li><strong>High risk takes a second step.</strong> You press and hold, or confirm in a dialog.</li>
         <li><strong>Deny can carry a reason.</strong> Type or dictate what the agent should do instead. Dictation stays on your phone.</li>
-        <li><strong>Some commands can be allowed for 30 minutes,</strong> for that session only. You can see and remove those rules in the app. High-risk commands never get one.</li>
+        <li><strong>Some commands and edits can be allowed for 30 minutes,</strong> for that session only. You can see and remove those rules in the app. High-risk commands never get one.</li>
       </ul>
 
       <h2>If you don’t answer</h2>
-      <p>Herdall waits a minute by default. After that, you answer in the terminal as usual. In the Mac app you can change the wait to 30 seconds, 2 minutes or 3 minutes. With Claude Code and Codex, <strong>More time</strong> in the app adds a minute per tap, up to 9 minutes in total.</p>
+      <p>Herdall waits a minute by default. After that, you answer in the terminal as usual. In the Mac app’s Settings, under Advanced, you can change the wait to 30 seconds, 2 minutes or 3 minutes. With Claude Code and Codex, <strong>More time</strong> in the app adds a minute per tap, up to 9 minutes in total.</p>
 
       <h2>What’s different for each agent</h2>
       <ul>
@@ -1566,7 +1587,7 @@ herdall gate allow-device <device-id>`,
       },
       {
         q: 'I lost my phone. How do I stop it from approving things?',
-        a: 'Click Revoke next to it in Settings, under Devices, or run herdall devices revoke <id>. It loses access right away.',
+        a: 'On your Mac, open Settings, then Phones, pick the phone if you have more than one, and click Remove this phone. Or run herdall devices revoke <id>. It loses access right away.',
       },
       {
         q: 'Is dictation sent to a cloud service?',
@@ -1642,7 +1663,7 @@ systemctl --user status herdall`,
 
       <h2>What you get</h2>
       <ul>
-        <li><strong>On your phone:</strong> each session and what it’s doing. You get an alert when an agent needs you, hits an error or finishes a turn that took a minute or more.</li>
+        <li><strong>On your phone:</strong> each session and what it’s doing. You get an alert when an agent needs you, hits an error or finishes a turn that took a minute or more. Claude Code, Codex and Antigravity can also warn you at 25% or less of a limit.</li>
         <li><strong>Over SSH:</strong> <code>herdall watch</code> shows the same sessions in the terminal. There’s no Linux app window.</li>
         <li><strong>Answering from your phone:</strong> off until you <a href="/guides/remote-approve-claude-code-from-phone">turn it on</a>.</li>
       </ul>
@@ -1668,7 +1689,7 @@ systemctl --user status herdall`,
       },
       {
         q: 'Does the relay store my code or logs?',
-        a: 'No. Live sessions and file previews are end-to-end encrypted, so it can’t read them. iPhone alerts and Live Activities pass through it to Apple as readable text: the session title, status, computer name and a short summary. It doesn’t store or log those. Run herdall relay privacy on to hide the details.',
+        a: 'No. Live sessions and file previews are end-to-end encrypted, so it can’t read them. iPhone alerts and Live Activities pass through it to Apple as readable text: the session title, status, computer name and a short summary, and for a low limit the agent’s name, how much is left and when it resets. It doesn’t store or log those. Run herdall relay privacy on to hide the details.',
       },
     ],
     related: [

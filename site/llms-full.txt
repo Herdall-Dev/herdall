@@ -1,14 +1,14 @@
 # Herdall reference
 
 Website: https://herdall.dev
-Release: 0.8.2 (December 22, 2026), MIT licensed
+Release: 1.0.0 (December 26, 2026), MIT licensed
 Source: https://github.com/Herdall-Dev/herdall
 Downloads: https://github.com/Herdall-Dev/herdall-releases/releases/latest
 Support: support@herdall.dev. Security reports: security@herdall.dev
 
 ## What it is
 
-Herdall watches coding agents in the terminals you already use, on a Mac or a Linux server. The Mac menu bar, `herdall watch` and a paired phone show which agent is waiting for you, which is done and which is close to a usage limit. It listens to the hooks the agents already have, so nothing is wrapped and you start agents as before. MIT licensed, no account, no analytics. Current release: 0.8.2 (December 22, 2026).
+Herdall watches coding agents in the terminals you already use, on a Mac or a Linux server. The Mac menu bar, `herdall watch` and a paired phone show which agent is waiting for you, which is done and which is close to a usage limit. It listens to the hooks the agents already have, so nothing is wrapped and you start agents as before. MIT licensed, no account, no analytics. Current release: 1.0.0 (December 26, 2026).
 
 By default it only watches. Answering permission prompts, sending notes to an agent and launching one from a phone are extras, and all start off.
 
@@ -20,7 +20,7 @@ Herdall does not run your agents and does not show their full terminal output. Y
 |---|---|---|---|---|
 | Claude Code | 5-hour, weekly, spend | Yes | Brief, or launch read-only | Yes |
 | Codex CLI | 5-hour, weekly, spend | Yes | Brief, or launch read-only | Yes |
-| Antigravity | 5-hour, weekly | Yes | Brief only | View only |
+| Antigravity | 5-hour, weekly | Yes | Brief, or start in plan mode on a Mac | View only |
 | Gemini CLI | When it hits one | No | Brief, or launch read-only | Yes, may ask again |
 | OpenCode | When it hits one | Yes, or tokens only | Brief only | Yes, either place |
 | Cursor | Sometimes, at the end | No | Brief only | Yes, may ask again |
@@ -35,9 +35,9 @@ Herdall does not run your agents and does not show their full terminal output. Y
 
 ## Limits and handoff
 
-Live limits come from Claude Code, Codex CLI and Antigravity. Most others only tell Herdall once they have hit a limit. By default Herdall suggests a handoff when 25% or less of a limit is left.
+Live limits come from Claude Code, Codex CLI and Antigravity. Most others only tell Herdall once they have hit a limit. By default Herdall suggests a handoff when 25% or less of a limit is left. If Claude has hit its limit and it resets within a day, Herdall says when, because Claude usually continues by itself.
 
-The handoff brief (called Baton Pass in the app) holds the goal, recent requests, plan steps, branch, recent commits, uncommitted files, files touched and the last error. Known kinds of keys and tokens are stripped by pattern. It is a brief, not a transcript. `herdall handoff --copy` copies it. Herdall can also start Claude Code, Codex or Gemini CLI read-only and ask it for a plan. Details: https://herdall.dev/features/baton-pass
+The handoff brief (Baton Pass; the apps say Hand off) holds the user's own messages, the agent's last answers, plan steps, the checks it ran, branch, commits, uncommitted files, files it edited and the last error. The next agent is told to report back before it changes anything. Known kinds of keys and tokens are stripped by pattern. It is a brief, not a transcript. `herdall handoff --copy` copies it. Herdall can also start Codex or Gemini CLI read-only and ask it for a plan, from a phone also Claude Code. On a Mac it can start Claude Code or Antigravity with the brief in a terminal, in plan mode. Details: https://herdall.dev/features/baton-pass
 
 ## Answering from the phone
 
@@ -45,14 +45,14 @@ Off by default, and turned on for each phone. Allow exists only in the app, neve
 
 ## Privacy and security
 
-Live sessions, approvals and file previews are end-to-end encrypted between the computer and the phone. iPhone alerts and Live Activities are the exception: the session title, status, computer name and a short summary, such as the current command, pass through the relay and Apple as readable text. The relay does not store or log them. `herdall relay privacy on` hides the details.
+Live sessions, approvals and file previews are end-to-end encrypted between the computer and the phone. iPhone alerts and Live Activities are the exception: the session title, status, computer name and a short summary, such as the current command, pass through the relay and Apple as readable text. Low-limit alerts carry the agent name, how much is left and the reset time the same way. The relay does not store or log them. `herdall relay privacy on` hides the details.
 
 - Each hook gets 50 milliseconds. If Herdall is slow, stopped or crashed, the agent carries on.
 - On the same network, or over Tailscale, the phone talks to the computer directly over TLS 1.3 with a pinned certificate. If it can't connect within 2.5 seconds, it uses the relay.
 - Through the relay: a fresh P-256 key exchange for each connection, then AES-256-GCM.
 - Android alerts are end-to-end encrypted.
 - You can run your own relay on Cloudflare, or turn it off with `herdall relay disable`. Either way, alerts stop when the phone app is closed.
-- File previews are off by default.
+- File previews are off by default. Text is redacted. Images are sent as they are.
 
 Details: https://herdall.dev/security
 
