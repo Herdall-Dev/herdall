@@ -575,6 +575,132 @@ final class InboxModelsTests: XCTestCase {
         XCTAssertTrue(choices[3].isExhausted)
     }
 
+    // MARK: Limit advice
+
+    private func stopped(agent: String = "claude", autoResume: String? = nil) throws -> SessionSnapshot {
+        var extra: [String: Any] = ["last_error": "Usage limit reached"]
+        // Older than any notice stays on screen: the state still counts.
+        if let autoResume { extra["quota_auto_resume"] = ["state": autoResume, "at_ms": now - 60 * minute] }
+        return try session("a", "error", agent: agent, extra)
+    }
+
+    /// Windows as label, percent left and minutes until the reset.
+    private func limits(_ windows: [(String, Int, Int64?)], agent: AgentKind = .claude) -> [AgentQuota] {
+        [AgentQuota(
+            agent: agent,
+            windows: windows.map { window in
+                QuotaWindow(label: window.0, remainingPct: window.1, resetsAtMs: window.2.map { now + $0 * minute })
+            },
+            updatedAtMs: now - 5 * minute
+        )]
+    }
+
+    private func advice(_ kind: LimitAdviceKind, _ resetMin: Int64?) -> LimitAdvice {
+        LimitAdvice(kind: kind, resetAtMs: resetMin.map { now + $0 * minute })
+    }
+
+    func testClaudeWaitsForAResetWithinADay() throws {
+        let claude = try stopped()
+        func got(_ windows: [(String, Int, Int64?)]) -> LimitAdvice? { claude.limitAdvice(quotas: limits(windows), nowMs: now) }
+        XCTAssertEqual(got([("5h", 0, 120), ("7d", 58, 5000)]), advice(.wait, 120))
+        XCTAssertEqual(got([("5h", 0, 24 * 60)]), advice(.wait, 24 * 60))
+        XCTAssertEqual(got([("5h", 0, 24 * 60 + 1)]), advice(.handOff, 24 * 60 + 1))
+        // The latest reset decides.
+        XCTAssertEqual(got([("5h", 0, 60), ("7d", 0, 300)]), advice(.wait, 300))
+        XCTAssertEqual(got([("5h", 0, 60), ("7d", 0, 3000)]), advice(.handOff, 3000))
+        // No reset time, nothing exhausted, no data at all.
+        XCTAssertEqual(got([("5h", 0, nil)]), advice(.handOff, nil))
+        XCTAssertEqual(got([("5h", 3, 60)]), advice(.handOff, nil))
+        XCTAssertEqual(claude.limitAdvice(quotas: [], nowMs: now), advice(.handOff, nil))
+        XCTAssertEqual(claude.limitAdvice(quotas: limits([("5h", 0, 60)], agent: .codex), nowMs: now), advice(.handOff, nil))
+    }
+
+    func testTheAdviceHoldsForTenMinutesAfterTheReset() throws {
+        let claude = try stopped()
+        func got(_ windows: [(String, Int, Int64?)]) -> LimitAdvice? { claude.limitAdvice(quotas: limits(windows), nowMs: now) }
+        XCTAssertEqual(got([("5h", 0, -5)]), advice(.wait, -5))
+        XCTAssertEqual(got([("5h", 0, -10)]), advice(.wait, -10))
+        XCTAssertEqual(got([("5h", 0, -11)]), advice(.handOff, nil))
+        XCTAssertEqual(got([("5h", 0, -11), ("7d", 0, 90)]), advice(.wait, 90))
+    }
+
+    func testOnlyClaudeWithAutoResumeAndNoSpendLimitWaits() throws {
+        let fiveHours = limits([("5h", 0, 120)])
+        for state in ["disabled", "stale"] {
+            XCTAssertEqual(try stopped(autoResume: state).limitAdvice(quotas: fiveHours, nowMs: now), advice(.handOff, 120), state)
+        }
+        for state in ["fired", "something_new"] {
+            XCTAssertEqual(try stopped(autoResume: state).limitAdvice(quotas: fiveHours, nowMs: now), advice(.wait, 120), state)
+        }
+        let claude = try stopped()
+        XCTAssertEqual(claude.limitAdvice(quotas: limits([("5h", 0, 60), ("spend", 0, 120)]), nowMs: now), advice(.handOff, 120))
+        XCTAssertEqual(claude.limitAdvice(quotas: limits([("5h", 0, 60), ("spend", 0, nil)]), nowMs: now), advice(.handOff, 60))
+        XCTAssertEqual(claude.limitAdvice(quotas: limits([("5h", 0, 60), ("spend", 40, 120)]), nowMs: now), advice(.wait, 60))
+        XCTAssertEqual(
+            try stopped(agent: "codex").limitAdvice(quotas: limits([("5h", 0, 120)], agent: .codex), nowMs: now), advice(.handOff, 120)
+        )
+        XCTAssertNil(try session("a", "error", ["last_error": "Build failed"]).limitAdvice(quotas: fiveHours, nowMs: now))
+        XCTAssertNil(try session("a", "running").limitAdvice(quotas: fiveHours, nowMs: now))
+    }
+
+    func testLimitAdviceTexts() throws {
+        let wait = advice(.wait, 120)
+        XCTAssertEqual(
+            wait.sentence(when: "at 16:40"),
+            "The limit resets at 16:40. Claude usually continues by itself then if you leave it open."
+        )
+        XCTAssertEqual(
+            wait.sentence(when: "16:40", locale: .tr),
+            "Sınır 16:40 saatinde yenilenir. Açık bırakırsan Claude genellikle kendisi devam eder."
+        )
+        XCTAssertEqual(
+            wait.handoffWarning(when: "at 16:40"),
+            "Press Esc in Claude or close it first. Otherwise it continues at 16:40 and both agents change the same files."
+        )
+        XCTAssertEqual(
+            wait.handoffWarning(when: "16:40", locale: .tr),
+            "Önce Claude'da Esc'e bas ya da pencereyi kapat. Yoksa 16:40 saatinde kendisi devam eder ve iki ajan aynı dosyaları değiştirir."
+        )
+        let handOff = advice(.handOff, 3000)
+        XCTAssertEqual(handOff.sentence(when: "Sunday at 09:00"), "The limit resets Sunday at 09:00.")
+        XCTAssertEqual(handOff.sentence(when: "Pazar 09:00", locale: .tr), "Sınır Pazar 09:00 saatinde yenilenir.")
+        XCTAssertNil(handOff.handoffWarning(when: "Sunday at 09:00"))
+    }
+
+    func testTheMessageBoxAgreesWithTheAdvice() throws {
+        func reason(_ quotas: [AgentQuota], _ locale: HerdallLocale = .en) throws -> String? {
+            try stopped().messageBox(capabilities: allOn, hostName: nil, nowMs: now, quotas: quotas, locale: locale).reason
+        }
+        let soon = limits([("5h", 0, 120)])
+        XCTAssertEqual(try reason(soon), "Claude hit its usage limit.")
+        XCTAssertEqual(try reason(soon, .tr), "Claude kullanım sınırına ulaştı.")
+        XCTAssertEqual(try reason(limits([("7d", 0, 3000)])), "Claude hit its usage limit. Continue with another agent.")
+        XCTAssertEqual(try reason([]), "Claude hit its usage limit. Continue with another agent.")
+    }
+
+    func testTheSameAgentIsANewSession() throws {
+        func choices(_ agents: [String], recommended: String, _ locale: HerdallLocale = .en) throws -> [HandoffChoice] {
+            let response = try JSONDecoder().decode(HandoffResponse.self, from: JSONSerialization.data(withJSONObject: [
+                "ok": true, "session_key": "a", "source_agent": "claude", "source_still_running": false,
+                "recommended_target": recommended, "brief_markdown": "",
+                "candidates": agents.map { ["agent": $0, "display_name": $0] },
+            ] as [String: Any]))
+            return state([]).handoffChoices(response: response, nowMs: now, locale: locale)
+        }
+        let list = try choices(["claude", "codex"], recommended: "claude")
+        XCTAssertEqual(list.map(\.name), ["New Claude session", "Codex"])
+        XCTAssertEqual(list.map(\.isSameAgent), [true, false])
+        XCTAssertEqual(list.map(\.isRecommended), [true, false])
+        XCTAssertEqual(list.map(\.actionTitle), ["Continue in a new session", "Hand off to Codex"])
+        let turkish = try choices(["claude", "codex"], recommended: "claude", .tr)
+        XCTAssertEqual(turkish.map(\.name), ["Yeni Claude oturumu", "Codex"])
+        XCTAssertEqual(turkish.map { $0.actionTitle(locale: .tr) }, ["Yeni oturumda sürdür", "Codex ajanına devret"])
+        // An older daemon leaves the source agent out.
+        let old = try choices(["codex", "gemini"], recommended: "codex")
+        XCTAssertEqual(old.map(\.name), ["Codex", "Gemini"])
+        XCTAssertFalse(old.contains(where: \.isSameAgent))
+    }
+
     // MARK: Turkish and unknown values
 
     func testTurkishTextsMatchTheSharedCore() throws {

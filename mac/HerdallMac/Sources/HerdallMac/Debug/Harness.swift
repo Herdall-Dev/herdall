@@ -135,6 +135,15 @@ enum Harness {
         )
     }
 
+    /// Claude's 5-hour limit is used up and resets in about two hours.
+    private static func waitsForLimit(_ model: MacAppModel) {
+        let sessions = [SampleData.failedClaude, SampleData.sync()].filter {
+            model.missionState.sessions[$0["session_key"] as! String] != nil
+        }
+        model.missionState = SampleData.state(sessions, claudeLeft: 0)
+        model.handoffResponses = ["import": SampleData.handoffFromClaude]
+    }
+
     private static func scenarios() -> [Scenario] {
         let all = SampleData.allSessions
         let failedKey = "import"
@@ -189,6 +198,29 @@ enum Harness {
                 model.panelPage = .handoff
                 model.handoff = HandoffState(sessionKey: failedKey, target: .codex, response: SampleData.handoff)
             },
+            panel("limit-wait", [SampleData.failedClaude, SampleData.sync()], open: failedKey, waitsForLimit),
+            panel("limit-far", [SampleData.failedClaude, SampleData.sync()], open: failedKey) { model in
+                waitsForLimit(model)
+                model.missionState.quotas = [AgentQuota(agent: .claude, windows: [
+                    QuotaWindow(label: "7d", remainingPct: 0, resetsAtMs: SampleData.now + 3 * 1440 * SampleData.minute),
+                ], updatedAtMs: SampleData.now)]
+            },
+            panel("handoff-limit-wait", [SampleData.failedClaude], open: nil) { model in
+                waitsForLimit(model)
+                model.panelPage = .handoff
+                model.handoff = HandoffState(sessionKey: failedKey, target: .codex, response: SampleData.handoffFromClaude)
+            },
+            panel("handoff-new-session", [SampleData.looping], open: nil) { model in
+                model.missionState = SampleData.state([SampleData.looping], claudeLeft: 61)
+                model.handoffResponses = ["import": SampleData.handoffToNewSession]
+                model.panelPage = .handoff
+                model.handoff = HandoffState(
+                    sessionKey: failedKey, target: .claude, response: SampleData.handoffToNewSession,
+                    note: "Copied. Press Command-V in a new Claude session."
+                )
+            },
+            window("limit-wait", failedKey, [SampleData.failedClaude, SampleData.sync()], waitsForLimit),
+            window("small-limit-wait", failedKey, [SampleData.failedClaude], small: true, waitsForLimit),
             window("done", "docs"),
             window("working", "sync"),
             window("notices", "sync", [SampleData.noisySync, SampleData.evals]),

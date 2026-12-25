@@ -198,10 +198,57 @@ public struct LimitSummary: Hashable, Identifiable, Sendable {
     }
 }
 
+/// What to do about a session that its limit stopped.
+public enum LimitAdviceKind: String, CaseIterable, Hashable, Sendable {
+    /// Claude usually goes on by itself after the reset. Handing off stays possible, but second.
+    case wait
+    /// Nothing goes on by itself soon: another agent is the way forward.
+    case handOff
+}
+
+public struct LimitAdvice: Hashable, Sendable {
+    public let kind: LimitAdviceKind
+    /// When the last exhausted window resets; nil when that is not known.
+    public let resetAtMs: Int64?
+
+    public init(kind: LimitAdviceKind, resetAtMs: Int64?) {
+        self.kind = kind
+        self.resetAtMs = resetAtMs
+    }
+
+    /// The first thing to say about the session. `when` comes from `resetMoment`. Says "usually",
+    /// because Herdall cannot know that Claude goes on.
+    public func sentence(when: String, locale: HerdallLocale = .en) -> String {
+        let strings = InboxStrings(locale)
+        switch kind {
+        case .wait:
+            return strings.pick(
+                "The limit resets \(when). Claude usually continues by itself then if you leave it open.",
+                "Sınır \(when) saatinde yenilenir. Açık bırakırsan Claude genellikle kendisi devam eder."
+            )
+        case .handOff:
+            return strings.pick(
+                "The limit resets \(when).",
+                "Sınır \(when) saatinde yenilenir."
+            )
+        }
+    }
+
+    /// Shown above the handoff choices while Claude would go on by itself; nil otherwise.
+    public func handoffWarning(when: String, locale: HerdallLocale = .en) -> String? {
+        guard kind == .wait else { return nil }
+        return InboxStrings(locale).pick(
+            "Press Esc in Claude or close it first. Otherwise it continues \(when) and both agents change the same files.",
+            "Önce Claude'da Esc'e bas ya da pencereyi kapat. Yoksa \(when) saatinde kendisi devam eder ve iki ajan aynı dosyaları değiştirir."
+        )
+    }
+}
+
 /// One "Continue with" row.
 public struct HandoffChoice: Hashable, Identifiable, Sendable {
     public var id: AgentKind { agent }
     public let agent: AgentKind
+    /// "Codex", or "New Claude session" for the agent the session already runs in.
     public let name: String
     /// Nil when there is no limit data for the agent.
     public let percentLeft: Int?
@@ -210,10 +257,28 @@ public struct HandoffChoice: Hashable, Identifiable, Sendable {
     public let isLow: Bool
     public let isExhausted: Bool
     public let isRecommended: Bool
+    /// The session's own agent, starting over with the brief and an empty context.
+    public var isSameAgent = false
+
+    /// "Hand off to Codex", or "Continue in a new session" for the same agent.
+    public var actionTitle: String { actionTitle(locale: .en) }
+
+    public func actionTitle(locale: HerdallLocale) -> String {
+        let strings = InboxStrings(locale)
+        return isSameAgent
+            ? strings.pick("Continue in a new session", "Yeni oturumda sürdür")
+            : strings.pick("Hand off to \(name)", "\(name) ajanına devret")
+    }
 }
 
 /// At or below this, a limit is low. Same threshold as the handoff suggestion.
 public let lowLimitPercent = 25
+
+/// Claude goes on a minute or two after the reset, so the advice holds a little longer than that.
+let limitResetGraceMs: Int64 = 10 * 60_000
+
+/// Waiting is only good advice when the limit resets within a day.
+let limitWaitMaxMs: Int64 = 24 * 3_600_000
 
 /// Time and duration words the inbox uses.
 public enum InboxFormat {
@@ -328,14 +393,18 @@ extension MissionControlState {
             case 0?: line = strings.pick("Limit reached", "Sınıra ulaştı")
             case let value?: line = strings.percentLeft(value)
             }
+            let agentName = candidate.agent.plainName(locale: locale)
+            // Older daemons never list the source agent.
+            let isSameAgent = candidate.agent == response.sourceAgent
             return HandoffChoice(
                 agent: candidate.agent,
-                name: candidate.agent.plainName(locale: locale),
+                name: isSameAgent ? strings.pick("New \(agentName) session", "Yeni \(agentName) oturumu") : agentName,
                 percentLeft: left,
                 limitLine: line,
                 isLow: left.map { $0 <= lowLimitPercent } ?? false,
                 isExhausted: left == 0,
-                isRecommended: candidate.agent == response.recommendedTarget
+                isRecommended: candidate.agent == response.recommendedTarget,
+                isSameAgent: isSameAgent
             )
         }
     }
@@ -480,14 +549,37 @@ extension SessionSnapshot {
         InboxPresenter(nowMs: nowMs, hostName: hostName, locale: locale).answerState(self, capabilities)
     }
 
-    /// What the text box does right now, or why there is none.
+    /// What the text box does right now, or why there is none. `quotas` decide what a session
+    /// stopped by its limit says; without them it names another agent.
     public func messageBox(
         capabilities: HostCapabilities,
         hostName: String?,
         nowMs: Int64,
+        quotas: [AgentQuota] = [],
         locale: HerdallLocale = .en
     ) -> MessageBox {
-        InboxPresenter(nowMs: nowMs, hostName: hostName, locale: locale).messageBox(self, capabilities)
+        InboxPresenter(nowMs: nowMs, hostName: hostName, locale: locale)
+            .messageBox(self, capabilities, advice: limitAdvice(quotas: quotas, nowMs: nowMs))
+    }
+
+    /// Wait or hand off, for a session stopped by its limit; nil for every other session.
+    ///
+    /// Reads `windows` and not `visibleWindows`, which drops a window one minute after its reset. Once
+    /// the daemon has sent numbers without the window, the reset time is gone and the answer is `.handOff`.
+    public func limitAdvice(quotas: [AgentQuota], nowMs: Int64) -> LimitAdvice? {
+        guard isQuotaLimitError else { return nil }
+        let exhausted = (quotas.first { $0.agent == agent }?.windows ?? []).filter { window in
+            window.remainingPct <= 0 && window.resetsAtMs.map { $0 + limitResetGraceMs >= nowMs } ?? true
+        }
+        guard let resetAtMs = exhausted.compactMap(\.resetsAtMs).max() else {
+            return LimitAdvice(kind: .handOff, resetAtMs: nil)
+        }
+        let autoResume = quotaAutoResume?.state
+        let continuesByItself = agent == .claude
+            && resetAtMs - nowMs <= limitWaitMaxMs
+            && !exhausted.contains(where: \.isSpend)
+            && autoResume != .disabled && autoResume != .stale
+        return LimitAdvice(kind: continuesByItself ? .wait : .handOff, resetAtMs: resetAtMs)
     }
 
     /// "Claude continued." after Allow or an answer, "Denied. Claude continued." after Deny.
@@ -832,7 +924,7 @@ struct InboxPresenter {
 
     // MARK: Message box
 
-    func messageBox(_ session: SessionSnapshot, _ capabilities: HostCapabilities) -> MessageBox {
+    func messageBox(_ session: SessionSnapshot, _ capabilities: HostCapabilities, advice: LimitAdvice?) -> MessageBox {
         let agent = session.plainAgentName(locale: locale)
         let noteMode = capabilities.canSteer ? session.agent.preferredNoteMode : nil
         let confirmation = noteMode.map { session.noteConfirmation(mode: $0, locale: locale) }
@@ -879,6 +971,11 @@ struct InboxPresenter {
 
         case .error, .idle, .ended, .stale:
             let canResume = session.supportsIdleCliResume && session.status != .stale
+            if advice?.kind == .wait {
+                return unavailable(strings.pick(
+                    "\(agent) hit its usage limit.", "\(agent) kullanım sınırına ulaştı."
+                ))
+            }
             if session.isQuotaLimitError {
                 return unavailable(strings.pick(
                     "\(agent) hit its usage limit. Continue with another agent.",

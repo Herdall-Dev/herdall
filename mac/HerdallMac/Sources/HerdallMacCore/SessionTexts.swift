@@ -119,6 +119,33 @@ public struct ProjectGroup: Hashable, Identifiable, Sendable {
     }
 }
 
+/// When a limit resets, for use inside a sentence: "at 16:40", "tomorrow at 02:00", "Sunday at
+/// 09:00", "January 12 at 09:00". In Turkish "16:40", "yarın 02:00", "Pazar 09:00", "12 Ocak 09:00".
+public func resetMoment(
+    _ resetsAtMs: Int64,
+    nowMs: Int64,
+    locale: HerdallLocale = .en,
+    timeLocale: Locale = .autoupdatingCurrent,
+    timeZone: TimeZone = .autoupdatingCurrent
+) -> String {
+    let date = Date(timeIntervalSince1970: Double(resetsAtMs) / 1000)
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = timeZone
+    let today = calendar.startOfDay(for: Date(timeIntervalSince1970: Double(nowMs) / 1000))
+    let days = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: date)).day ?? 0
+    let clock = Date.FormatStyle(date: .omitted, time: .shortened, locale: timeLocale, calendar: calendar, timeZone: timeZone)
+    let time = date.formatted(clock)
+    let day = Date.FormatStyle(locale: timeLocale, calendar: calendar, timeZone: timeZone)
+    switch days {
+    case ...0: return locale == .tr ? time : "at \(time)"
+    case 1: return locale == .tr ? "yarın \(time)" : "tomorrow at \(time)"
+    default:
+        // A week away the weekday alone could mean today.
+        let name = date.formatted(days < 7 ? day.weekday(.wide) : day.month(.wide).day())
+        return locale == .tr ? "\(name) \(time)" : "\(name) at \(time)"
+    }
+}
+
 extension InboxRow {
     /// Matches every word of `query` in the title, line, project, branch or agent.
     public func matches(_ query: String) -> Bool {
@@ -129,18 +156,32 @@ extension InboxRow {
 }
 
 extension SessionSnapshot {
-    /// "It stopped with 2 files changed. Codex has the most room left, 82%."
-    public func failureSentence(choices: [HandoffChoice]) -> String {
+    /// "It stopped with 2 files changed. Codex has the most room left, 82%." After a usage limit it also
+    /// says when that resets, and puts waiting first when that is the better advice.
+    public func failureSentence(
+        choices: [HandoffChoice],
+        advice: LimitAdvice? = nil,
+        nowMs: Int64 = 0,
+        timeLocale: Locale = .autoupdatingCurrent,
+        timeZone: TimeZone = .autoupdatingCurrent
+    ) -> String {
         let files = repoFilesTouchedCount
+        let limit = advice.flatMap { advice -> String? in
+            guard let reset = advice.resetAtMs, advice.kind == .wait || reset > nowMs else { return nil }
+            return advice.sentence(when: resetMoment(reset, nowMs: nowMs, timeLocale: timeLocale, timeZone: timeZone))
+        }
         let first: String
         switch files {
         case 0: first = "It stopped."
         case 1: first = "It stopped with 1 file changed."
         default: first = "It stopped with \(files) files changed."
         }
-        guard let best = choices.first(where: \.isRecommended), let left = best.percentLeft, left > 0 else { return first }
+        if advice?.kind == .wait, let limit { return files == 0 ? limit : "\(limit) \(first)" }
+        let start = [first, limit].compactMap { $0 }.joined(separator: " ")
+        guard let best = choices.first(where: \.isRecommended), let left = best.percentLeft, left > 0 else { return start }
+        if best.isSameAgent { return "\(start) You can continue in a new session. \(best.agent.plainName) has \(left)% left." }
         let hasMost = choices.allSatisfy { ($0.percentLeft ?? 0) <= left }
-        return "\(first) \(best.name) has \(hasMost ? "the most room left, \(left)%" : "\(left)% left")."
+        return "\(start) \(best.name) has \(hasMost ? "the most room left, \(left)%" : "\(left)% left")."
     }
 
     /// "4 files changed", nil when nothing was touched.

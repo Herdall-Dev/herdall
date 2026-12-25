@@ -131,6 +131,18 @@ enum SampleData {
         ]
     )
 
+    /// Its limit resets soon, so waiting is the better advice.
+    static let failedClaude = failed.merging(["agent": "claude"]) { _, new in new }
+
+    /// Stuck in the same fix: a new session of the same agent comes first.
+    static let looping = failed.merging([
+        "agent": "claude", "status": "running", "last_error": NSNull(),
+        "advisories": [[
+            "id": "loop", "kind": "fix_loop", "severity": "warning", "title": "Trying the same fix again",
+            "detail": "npm test failed 4 times", "related_sessions": [], "since_ms": now - minute,
+        ]],
+    ]) { _, new in new }
+
     static let docs = session(
         "docs", "gemini", "docs", "main", "Rewrite the install guide", "idle", minutesAgo: 12,
         ask: "Rewrite the install guide. Homebrew first, then Linux. Drop anything that no longer works.",
@@ -238,6 +250,24 @@ enum SampleData {
             ["agent": "codex", "display_name": "Codex", "binding_remaining_pct": 82, "supports_gui_focus": true],
             ["agent": "claude", "display_name": "Claude", "binding_remaining_pct": 24, "supports_gui_focus": true],
             ["agent": "gemini", "display_name": "Gemini CLI", "supports_gui_focus": false],
+        ],
+    ])
+
+    static let handoffFromClaude: HandoffResponse = decode([
+        "ok": true, "session_key": "import", "source_agent": "claude", "source_still_running": false,
+        "recommended_target": "codex", "brief_markdown": handoff.briefMarkdown,
+        "candidates": [
+            ["agent": "codex", "display_name": "Codex", "binding_remaining_pct": 82, "supports_gui_focus": true],
+            ["agent": "gemini", "display_name": "Gemini CLI", "supports_gui_focus": false],
+        ],
+    ])
+
+    static let handoffToNewSession: HandoffResponse = decode([
+        "ok": true, "session_key": "import", "source_agent": "claude", "source_still_running": true,
+        "recommended_target": "claude", "brief_markdown": handoff.briefMarkdown,
+        "candidates": [
+            ["agent": "claude", "display_name": "Claude", "binding_remaining_pct": 61, "supports_gui_focus": true],
+            ["agent": "codex", "display_name": "Codex", "binding_remaining_pct": 82, "supports_gui_focus": true],
         ],
     ])
 

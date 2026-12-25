@@ -10,7 +10,8 @@ struct InlineMessageField: View {
 
     var body: some View {
         let box = session.messageBox(
-            capabilities: model.capabilities(for: session), hostName: nil, nowMs: MacAppModel.nowMs
+            capabilities: model.capabilities(for: session), hostName: nil, nowMs: MacAppModel.nowMs,
+            quotas: model.missionState.quotas
         )
         if box.isAvailable {
             @Bindable var draft = model.draft(for: session)
@@ -38,7 +39,8 @@ struct MessageBar: View {
 
     var body: some View {
         let box = session.messageBox(
-            capabilities: model.capabilities(for: session), hostName: nil, nowMs: MacAppModel.nowMs
+            capabilities: model.capabilities(for: session), hostName: nil, nowMs: MacAppModel.nowMs,
+            quotas: model.missionState.quotas
         )
         if box.isAvailable {
             @Bindable var draft = model.draft(for: session)

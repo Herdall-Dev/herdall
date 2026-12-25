@@ -11,9 +11,11 @@ struct HandoffView: View {
         if let state = model.handoff, let session = model.missionState.sessions[state.sessionKey] {
             VStack(alignment: .leading, spacing: 14) {
                 if state.response?.sourceStillRunning == true {
-                    Text("\(session.plainAgentName) is still working on this. Stop it first, or both will change the same files.")
-                        .foregroundStyle(Theme.warningText)
-                        .fixedSize(horizontal: false, vertical: true)
+                    warning("\(session.plainAgentName) is still working on this. Stop it first, or both will change the same files.")
+                } else if limitWarning(session, nowMs: MacAppModel.nowMs) != nil {
+                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                        if let text = limitWarning(session, nowMs: context.date.ms) { warning(text) }
+                    }
                 }
                 choices(state)
                 brief(state)
@@ -30,6 +32,18 @@ struct HandoffView: View {
         } else {
             Text("This session is gone.").foregroundStyle(Theme.quiet)
         }
+    }
+
+    private func warning(_ text: String) -> some View {
+        Text(text)
+            .foregroundStyle(Theme.warningText)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Claude goes on by itself after the reset, and then two agents would work in one folder.
+    private func limitWarning(_ session: SessionSnapshot, nowMs: Int64) -> String? {
+        guard let advice = model.limitAdvice(for: session, nowMs: nowMs), let reset = advice.resetAtMs else { return nil }
+        return advice.handoffWarning(when: resetMoment(reset, nowMs: nowMs))
     }
 
     @ViewBuilder
@@ -92,6 +106,7 @@ struct HandoffView: View {
 
     private func buttons(_ state: HandoffState) -> some View {
         let name = state.target?.plainName
+        let isSameAgent = state.isSameAgent
         // Only these agents have a mode that cannot write files.
         let canStartReadOnly = state.target.map { [.claude, .codex, .gemini].contains($0) } ?? false
         let canOpen = state.response?.candidates.first { $0.agent == state.target }?.supportsGuiFocus ?? false
@@ -105,7 +120,7 @@ struct HandoffView: View {
             }
             .controlSize(.large)
             if canStartReadOnly, let name {
-                Button("Start \(name) in read-only plan mode") { model.startReadOnlyHandoff() }
+                Button(isSameAgent ? "Start a new \(name) session in read-only plan mode" : "Start \(name) in read-only plan mode") { model.startReadOnlyHandoff() }
                     .buttonStyle(.link)
             }
         }

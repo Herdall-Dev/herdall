@@ -157,7 +157,7 @@ extension MacAppModel {
     func sendNote(_ text: String, to sessionKey: String, atTurnEnd: Bool = false) async -> String? {
         guard let session = missionState.sessions[sessionKey] else { return "This session is gone." }
         guard capabilities(for: session).canSteer else { return "Notes are off. You can switch them on in Settings." }
-        let box = session.messageBox(capabilities: capabilities(for: session), hostName: nil, nowMs: Self.nowMs)
+        let box = session.messageBox(capabilities: capabilities(for: session), hostName: nil, nowMs: Self.nowMs, quotas: missionState.quotas)
         guard let soonest = box.noteMode else {
             return box.kind == .reply
                 ? "\(session.plainAgentName) has finished. Copy your text and send it as a reply."

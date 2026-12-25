@@ -2,7 +2,8 @@ import AppKit
 import Foundation
 import HerdallMacCore
 
-// Handing a session to another agent. The brief comes from the daemon; nothing runs without a click.
+// Handing a session to another agent, or to a new session of the same one. The brief comes
+// from the daemon; nothing runs without a click.
 extension MacAppModel {
     /// Fetches the brief, so a failed row can say who could take over. Again only after the session moved on.
     func prepareHandoff(for session: SessionSnapshot) {
@@ -22,6 +23,11 @@ extension MacAppModel {
     func handoffChoices(for sessionKey: String) -> [HandoffChoice] {
         guard let response = handoffResponses[sessionKey] else { return [] }
         return missionState.handoffChoices(response: response, nowMs: Self.nowMs)
+    }
+
+    /// Wait or hand off, for a session its limit stopped.
+    func limitAdvice(for session: SessionSnapshot, nowMs: Int64) -> LimitAdvice? {
+        session.limitAdvice(quotas: missionState.quotas, nowMs: nowMs)
     }
 
     func openHandoff(for sessionKey: String, target: AgentKind? = nil) {
@@ -81,7 +87,9 @@ extension MacAppModel {
             handoff?.note = "Copied."
             return
         }
-        handoff?.note = "Copied. Press Command-V in \(target.plainName)."
+        handoff?.note = state.isSameAgent
+            ? "Copied. Press Command-V in a new \(target.plainName) session."
+            : "Copied. Press Command-V in \(target.plainName)."
         guard openTarget else { return }
         daemon.openInTargetAgent(
             agent: target,
@@ -92,7 +100,7 @@ extension MacAppModel {
         )
     }
 
-    /// Starts the other agent in its read-only plan mode, so it cannot change a file yet.
+    /// Starts the picked agent in its read-only plan mode, so it cannot change a file yet.
     func startReadOnlyHandoff() {
         guard let state = handoff, let target = state.target else { return }
         handoff?.isBusy = true
@@ -100,7 +108,9 @@ extension MacAppModel {
         Task {
             do {
                 let result = try await client.launchPlanModeHandoff(sessionKey: state.sessionKey, targetAgent: target)
-                handoff?.note = "\(result.targetAgent.plainName) started in read-only plan mode."
+                handoff?.note = state.isSameAgent
+                    ? "A new \(result.targetAgent.plainName) session started in read-only plan mode."
+                    : "\(result.targetAgent.plainName) started in read-only plan mode."
             } catch {
                 handoff?.problem = explain(error)
             }

@@ -45,6 +45,9 @@ struct HandoffState: Equatable {
     var problem: String?
     /// "Copied. Paste it into Codex."
     var note: String?
+
+    /// The session's own agent is picked: it starts over in a new session.
+    var isSameAgent: Bool { target != nil && target == response?.sourceAgent }
 }
 
 /// Asked before a change that would also give other phones more access.

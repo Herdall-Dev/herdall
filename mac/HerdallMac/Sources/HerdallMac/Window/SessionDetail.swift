@@ -86,7 +86,7 @@ struct SessionDetail: View {
             Button(session.terminalTitle, systemImage: "terminal") { model.goToTerminal(session) }
                 .help(session.terminalTitle)
             Button("Hand off", systemImage: "arrow.left.arrow.right") { model.openHandoff(for: session.sessionKey) }
-                .help("Hand off to another agent")
+                .help("Hand off to another agent or a new session")
             Button(session.muted ? "Unmute" : "Mute", systemImage: session.muted ? "bell.slash.fill" : "bell.slash") {
                 model.muteSession(session.sessionKey, muted: !session.muted)
             }

@@ -19,8 +19,15 @@ struct FailedView: View {
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text(session.failureSentence(choices: model.handoffChoices(for: session.sessionKey)))
+            // The advice changes with the clock, a few minutes after the reset.
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                Text(session.failureSentence(
+                    choices: model.handoffChoices(for: session.sessionKey),
+                    advice: model.limitAdvice(for: session, nowMs: context.date.ms),
+                    nowMs: context.date.ms
+                ))
                 .fixedSize(horizontal: false, vertical: true)
+            }
             if showsButtons { FailedActions(session: session, showsTerminal: false) }
         }
         .task(id: session.lastEventAtMs) { model.prepareHandoff(for: session) }
@@ -37,16 +44,27 @@ struct FailedActions: View {
         let best = model.handoffChoices(for: session.sessionKey).first(where: \.isRecommended)
         VStack(alignment: .leading, spacing: 8) {
             ProgressLine(session: session)
-            HStack(spacing: 8) {
-                if showsTerminal { Button(session.terminalTitle) { model.goToTerminal(session) } }
-                Spacer(minLength: 0)
-                Button("Copy brief") { model.copyBrief(for: session.sessionKey) }
-                Button(best.map { "Hand off to \($0.name)" } ?? "Hand off") {
-                    model.openHandoff(for: session.sessionKey, target: best?.agent)
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                let waits = model.limitAdvice(for: session, nowMs: context.date.ms)?.kind == .wait
+                HStack(spacing: 8) {
+                    if showsTerminal { Button(session.terminalTitle) { model.goToTerminal(session) } }
+                    Spacer(minLength: 0)
+                    if waits {
+                        // Waiting comes first, so nothing here asks to be clicked. The page has the brief.
+                        handOffButton(best)
+                    } else {
+                        Button("Copy brief") { model.copyBrief(for: session.sessionKey) }
+                        handOffButton(best).primaryButtonStyle()
+                    }
                 }
-                .primaryButtonStyle()
+                .controlSize(.large)
             }
-            .controlSize(.large)
+        }
+    }
+
+    private func handOffButton(_ best: HandoffChoice?) -> some View {
+        Button(best?.actionTitle ?? "Hand off") {
+            model.openHandoff(for: session.sessionKey, target: best?.agent)
         }
     }
 }

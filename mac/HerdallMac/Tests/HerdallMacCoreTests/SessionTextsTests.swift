@@ -92,4 +92,53 @@ final class SessionTextsTests: XCTestCase {
             "It stopped with 2 files changed. Codex has 40% left."
         )
     }
+
+    private let utc = TimeZone(identifier: "UTC")!
+    private let clock24 = Locale(identifier: "en_GB")
+
+    func testResetMomentNamesTheDayWhenItIsNotToday() {
+        // `now` is Friday 15 January 2027, 08:00 UTC.
+        let hour: Int64 = 3_600_000
+        func moment(_ hours: Int64, _ locale: HerdallLocale = .en) -> String {
+            resetMoment(
+                now + hours * hour, nowMs: now, locale: locale,
+                timeLocale: locale == .tr ? Locale(identifier: "tr_TR") : clock24, timeZone: utc
+            )
+        }
+        XCTAssertEqual(moment(2), "at 10:00")
+        XCTAssertEqual(moment(15), "at 23:00")
+        XCTAssertEqual(moment(27), "tomorrow at 11:00")
+        XCTAssertEqual(moment(52), "Sunday at 12:00")
+        XCTAssertEqual(moment(7 * 24 + 3), "22 January at 11:00")
+        XCTAssertEqual(moment(2, .tr), "10:00")
+        XCTAssertEqual(moment(27, .tr), "yarın 11:00")
+        XCTAssertEqual(moment(52, .tr), "Pazar 12:00")
+    }
+
+    func testFailureSentenceAfterALimit() throws {
+        let failed = try session("a", "error", ["files_touched": ["src/a.ts"], "last_error": "Usage limit reached"])
+        let codex = HandoffChoice(
+            agent: .codex, name: "Codex", percentLeft: 82, limitLine: "", isLow: false, isExhausted: false, isRecommended: true
+        )
+        func text(_ advice: LimitAdvice?, _ choices: [HandoffChoice], _ session: SessionSnapshot? = nil) -> String {
+            (session ?? failed).failureSentence(choices: choices, advice: advice, nowMs: now, timeLocale: clock24, timeZone: utc)
+        }
+        let wait = LimitAdvice(kind: .wait, resetAtMs: now + 2 * 3_600_000)
+        let waitText = "The limit resets at 10:00. Claude usually continues by itself then if you leave it open."
+        XCTAssertEqual(text(wait, [codex]), "\(waitText) It stopped with 1 file changed.")
+        XCTAssertEqual(text(wait, [codex], try session("a", "error", ["last_error": "429"])), waitText)
+        XCTAssertEqual(
+            text(LimitAdvice(kind: .handOff, resetAtMs: now + 52 * 3_600_000), [codex]),
+            "It stopped with 1 file changed. The limit resets Sunday at 12:00. Codex has the most room left, 82%."
+        )
+        // Nothing to say about a reset that is unknown or already behind us.
+        for reset in [nil, now - 60_000] {
+            XCTAssertEqual(text(LimitAdvice(kind: .handOff, resetAtMs: reset), []), "It stopped with 1 file changed.")
+        }
+        let again = HandoffChoice(
+            agent: .claude, name: "New Claude session", percentLeft: 61, limitLine: "", isLow: false, isExhausted: false,
+            isRecommended: true, isSameAgent: true
+        )
+        XCTAssertEqual(text(nil, [again]), "It stopped with 1 file changed. You can continue in a new session. Claude has 61% left.")
+    }
 }
