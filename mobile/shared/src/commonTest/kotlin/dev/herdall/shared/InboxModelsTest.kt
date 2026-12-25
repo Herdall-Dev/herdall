@@ -21,8 +21,11 @@ import dev.herdall.shared.model.HandoffResponse
 import dev.herdall.shared.model.HostCapabilities
 import dev.herdall.shared.model.InboxFormat
 import dev.herdall.shared.model.InboxSection
+import dev.herdall.shared.model.LimitAdvice
+import dev.herdall.shared.model.LimitAdviceKind
 import dev.herdall.shared.model.MessageBoxKind
 import dev.herdall.shared.model.PendingGateInfo
+import dev.herdall.shared.model.QuotaAutoResumeInfo
 import dev.herdall.shared.model.QuotaWindow
 import dev.herdall.shared.model.RunMetadata
 import dev.herdall.shared.model.RunNode
@@ -619,6 +622,133 @@ class InboxModelsTest {
         assertEquals("Gemini", choices[2].name)
         assertEquals(-1, choices[2].percentLeftOrMinusOne)
         assertTrue(choices[3].isExhausted)
+        // An older daemon does not offer the agent the session already has.
+        assertTrue(choices.none { it.isSameAgent })
+    }
+
+    @Test
+    fun theSameAgentIsAFreshSession() {
+        val response = HandoffResponse(
+            sessionKey = "a",
+            sourceAgent = AgentKind.CLAUDE,
+            recommendedTarget = AgentKind.CLAUDE,
+            candidates = listOf(
+                HandoffCandidate(AgentKind.CLAUDE, "Claude Code", bindingRemainingPct = 40),
+                HandoffCandidate(AgentKind.CODEX, "Codex CLI", bindingRemainingPct = 71),
+            ),
+        )
+        val choices = state().handoffChoices(response, now)
+        assertEquals(listOf("New Claude session", "Codex"), choices.map { it.name })
+        assertEquals(listOf(true, false), choices.map { it.isSameAgent })
+        assertEquals(listOf(true, false), choices.map { it.isRecommended })
+        assertEquals("a new Claude session", response.nameInSentence(AgentKind.CLAUDE))
+        assertEquals("Codex", response.nameInSentence(AgentKind.CODEX))
+        HerdallLocalization.setLocaleOverride(HerdallLocale.TR)
+        assertEquals("Yeni Claude oturumu", state().handoffChoices(response, now).first().name)
+        assertEquals("Yeni Claude oturumu", response.nameInSentence(AgentKind.CLAUDE))
+    }
+
+    private fun limited(agent: AgentKind = AgentKind.CLAUDE, autoResume: String? = null) =
+        session("a", SessionStatus.ERROR, agent, error = "Usage limit reached")
+            .copy(quotaAutoResume = autoResume?.let { QuotaAutoResumeInfo(it, null, now - 90 * minute) })
+
+    private fun window(label: String, left: Int, resetInMin: Long?) =
+        QuotaWindow(label, left, resetsAtMs = resetInMin?.let { now + it * minute })
+
+    private fun advice(
+        vararg windows: QuotaWindow,
+        session: SessionSnapshot = limited(),
+        quotaAgent: AgentKind = session.agent,
+    ) = session.limitAdvice(listOf(AgentQuota(quotaAgent, windows.toList(), now - minute)), now)
+
+    @Test
+    fun aClaudeLimitThatResetsSoonAsksToWait() {
+        fun wait(resetInMin: Long) = LimitAdvice(LimitAdviceKind.WAIT, now + resetInMin * minute)
+        fun handOff(resetInMin: Long?) =
+            LimitAdvice(LimitAdviceKind.HAND_OFF, resetInMin?.let { now + it * minute })
+
+        assertEquals(wait(120), advice(window("5h", 0, 120), window("7d", 41, 5_000)))
+        // A day is the longest wait.
+        assertEquals(wait(24 * 60), advice(window("7d", 0, 24 * 60)))
+        assertEquals(handOff(24 * 60 + 1), advice(window("7d", 0, 24 * 60 + 1)))
+        // Both windows are used up: the later reset decides.
+        assertEquals(wait(300), advice(window("5h", 0, 120), window("7d", 0, 300)))
+        assertEquals(handOff(5_000), advice(window("5h", 0, 120), window("7d", 0, 5_000)))
+        // Claude resumes a minute or two after the reset; ten minutes later it did not.
+        assertEquals(wait(-5), advice(window("5h", 0, -5)))
+        assertEquals(wait(-10), advice(window("5h", 0, -10)))
+        assertEquals(handOff(null), advice(window("5h", 0, -11)))
+        assertEquals(wait(90), advice(window("5h", 0, -11), window("7d", 0, 90)))
+        // Nothing known about the reset.
+        assertEquals(handOff(null), advice(window("5h", 0, null)))
+        assertEquals(handOff(null), advice(window("5h", 12, 120)))
+        assertEquals(handOff(null), limited().limitAdvice(emptyList(), now))
+        assertEquals(handOff(null), advice(window("5h", 0, 120), quotaAgent = AgentKind.CODEX))
+        // A spend limit does not come back with the 5-hour window.
+        assertEquals(handOff(120), advice(window("spend", 0, 120)))
+        assertEquals(handOff(120), advice(window("5h", 0, 120), window("spend", 0, null)))
+        assertEquals(wait(120), advice(window("5h", 0, 120), window("spend", 30, 9_000)))
+    }
+
+    @Test
+    fun limitAdviceFollowsTheAgentAndItsAutoResume() {
+        val soon = window("5h", 0, 120)
+        assertEquals(LimitAdviceKind.HAND_OFF, advice(soon, session = limited(autoResume = "disabled"))?.kind)
+        assertEquals(LimitAdviceKind.HAND_OFF, advice(soon, session = limited(autoResume = "stale"))?.kind)
+        assertEquals(LimitAdviceKind.WAIT, advice(soon, session = limited(autoResume = "fired"))?.kind)
+        assertEquals(LimitAdviceKind.WAIT, advice(soon, session = limited(autoResume = "future"))?.kind)
+        assertEquals(
+            LimitAdvice(LimitAdviceKind.HAND_OFF, now + 120 * minute),
+            advice(soon, session = limited(AgentKind.CODEX)),
+        )
+        assertNull(advice(soon, session = session("a", SessionStatus.ERROR, error = "Build failed")))
+        assertNull(advice(soon, session = session("a", SessionStatus.RUNNING)))
+    }
+
+    @Test
+    fun limitTextsNameTheResetAndPromiseNothing() {
+        val wait = LimitAdvice(LimitAdviceKind.WAIT, now + 120 * minute)
+        val other = LimitAdvice(LimitAdviceKind.HAND_OFF, now + 5_000 * minute)
+        assertEquals(
+            "The limit resets at 16:40. Claude usually continues by itself then if you leave it open.",
+            wait.sentence(null, "16:40", now),
+        )
+        assertEquals(
+            "The limit resets tomorrow at 09:00. Claude usually continues by itself then if you leave it open.",
+            wait.sentence("tomorrow", "09:00", now),
+        )
+        assertEquals(
+            "Press Esc in Claude or close it first. Otherwise it continues at 16:40 and both agents change the same files.",
+            wait.handoffWarning(null, "16:40"),
+        )
+        assertEquals(
+            "The limit resets Sunday at 09:00.",
+            other.sentence("Sunday", "09:00", now),
+        )
+        assertNull(other.handoffWarning("Sunday", "09:00"))
+        assertNull(LimitAdvice(LimitAdviceKind.HAND_OFF, null).sentence(null, "", now))
+        assertNull(LimitAdvice(LimitAdviceKind.HAND_OFF, now - minute).sentence(null, "16:40", now))
+
+        fun reason(advice: LimitAdvice?) = limited().messageBox(allOn, "studio-mac", now, advice)
+        assertEquals(MessageBoxKind.UNAVAILABLE, reason(wait).kind)
+        assertEquals("Claude hit its usage limit.", reason(wait).reason)
+        assertEquals("Claude hit its usage limit. Continue with another agent.", reason(other).reason)
+        assertEquals("Claude hit its usage limit. Continue with another agent.", reason(null).reason)
+
+        HerdallLocalization.setLocaleOverride(HerdallLocale.TR)
+        assertEquals(
+            "Sınır 16:40 saatinde yenilenir. Açık bırakırsan Claude genellikle kendisi devam eder.",
+            wait.sentence(null, "16:40", now),
+        )
+        assertEquals(
+            "Önce Claude'da Esc'e bas ya da pencereyi kapat. Yoksa yarın 09:00 saatinde kendisi devam eder ve iki ajan aynı dosyaları değiştirir.",
+            wait.handoffWarning("yarın", "09:00"),
+        )
+        assertEquals(
+            "Sınır Pazar 09:00 saatinde yenilenir.",
+            other.sentence("Pazar", "09:00", now),
+        )
+        assertEquals("Claude kullanım sınırına ulaştı.", reason(wait).reason)
     }
 
     // endregion

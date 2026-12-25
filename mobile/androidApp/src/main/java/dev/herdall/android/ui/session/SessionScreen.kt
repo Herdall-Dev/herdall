@@ -182,7 +182,8 @@ internal fun SessionScreen(
     }
 
     val gate = shown.waiting?.gate
-    val box = shown.messageBox(capabilities, hostName, now)
+    val limitAdvice = shown.limitAdvice(mission.quotas, now)
+    val box = shown.messageBox(capabilities, hostName, now, limitAdvice)
     val onScreen = gate?.gateId ?: box.kind.name
     var settledFor by remember(sessionKey) { mutableStateOf<String?>(null) }
     LaunchedEffect(onScreen) {
@@ -247,6 +248,7 @@ internal fun SessionScreen(
         now = now,
         decide = ::decide,
         handoffSignal = if (suggestHandoff) shown.proactiveHandoffSignal(mission.quotas, now) else null,
+        limitAdvice = limitAdvice,
         draft = draft,
     )
     val pinActions = shouldPinActions()

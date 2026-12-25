@@ -202,16 +202,28 @@ struct FailedContent: View {
     @Binding var target: AgentKind?
     @Binding var path: [Route]
 
+    @Environment(HerdallAppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var session: SessionSnapshot { screen.session }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text(sentence)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 12) {
+                Group {
+                    Text(sentence)
+                    if let advice = screen.limitAdvice?.sentence(nowMs: screen.nowMs) { Text(advice) }
+                }
                 .textSelection(.enabled)
-                .padding(.horizontal, 4)
+                if screen.waitsForLimit, !session.isCustomRun {
+                    Button(L10n.menuHandoff) { model.openHandoff(sessionKey: session.sessionKey) }
+                        .font(.subheadline.weight(.medium))
+                        .buttonStyle(.textAction)
+                        .disabled(model.isOffline)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 4)
             if let text = session.outcomeMarkdown, text != session.lastError {
                 OutcomeText(markdown: text).padding(.horizontal, 4)
             }
@@ -240,7 +252,7 @@ struct FailedContent: View {
     }
 }
 
-/// The agents that can take over, with what each has left.
+/// Who can take over, with what each has left.
 private struct ContinueWith: View {
     let session: SessionSnapshot
     let nowMs: Int64
@@ -280,7 +292,8 @@ private struct ContinueWith: View {
         .onChange(of: model.handoffState, initial: true) { _, response in
             guard let response, response.sessionKey == session.sessionKey else { return }
             choices = model.missionState.handoffChoices(response: response, nowMs: nowMs)
-            if target == nil { target = response.recommendedTarget ?? choices.first?.agent }
+            // The brief in memory may be for an agent picked in the sheet.
+            if target == nil { target = response.briefTarget ?? response.recommendedTarget ?? choices.first?.agent }
         }
     }
 
@@ -303,7 +316,7 @@ private struct ContinueWith: View {
     }
 }
 
-/// One agent that can take over, with what it has left.
+/// One agent or a fresh session that can take over, with what is left.
 struct HandoffChoiceRow: View {
     let choice: HandoffChoice
     let isPicked: Bool
@@ -363,9 +376,9 @@ struct HandoffBar: View {
                 Button {
                     UIPasteboard.general.string = response.briefMarkdown
                     HerdallHaptics.success()
-                    model.confirm(L10n.detailBriefCopied(target.plainName))
+                    model.confirm(L10n.detailBriefCopied(response.nameInSentence(agent: target)))
                 } label: {
-                    Text(L10n.detailCopyBriefFor(target.plainName))
+                    Text(L10n.detailCopyBriefFor(response.nameInSentence(agent: target)))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity)
@@ -382,11 +395,16 @@ struct HandoffBar: View {
     }
 }
 
-/// Starts a read-only plan with another agent. Part of the bar, or of the page at large text sizes.
+/// Starts a read-only plan with the chosen agent. Part of the bar, or of the page at large text sizes.
 struct AskPlanButton: View {
     let session: SessionSnapshot
     let target: AgentKind
     @Environment(HerdallAppModel.self) private var model
+
+    private var name: String {
+        let handoff = model.handoffState.flatMap { $0.sessionKey == session.sessionKey ? $0 : nil }
+        return handoff?.nameInSentence(agent: target) ?? target.plainName
+    }
 
     var body: some View {
         if model.hostCapabilities.remoteHandoffEnabled, Self.canPlan(target) {
@@ -394,7 +412,7 @@ struct AskPlanButton: View {
                 HerdallHaptics.confirm()
                 model.launchRemotePlanHandoff(sessionKey: session.sessionKey, targetAgent: target)
             } label: {
-                Text(L10n.detailAskPlan(target.plainName))
+                Text(L10n.detailAskPlan(name))
             }
             .font(.subheadline.weight(.medium))
             .buttonStyle(.textAction)
@@ -540,8 +558,8 @@ struct SessionNotices: View {
         if session.pendingSteeringCount > 0 { waitingNotes }
         ForEach(session.advisories, id: \.id) { AdvisoryNotice(advisory: $0, session: session, path: $path) }
         if let hint = handoffHint(nowMs: nowMs) {
-            Notice(text: hint) {
-                Button(L10n.menuHandoff) { model.openHandoff(sessionKey: session.sessionKey) }
+            Notice(text: hint.text) {
+                Button(hint.action) { model.openHandoff(sessionKey: session.sessionKey) }
             }
         }
     }
@@ -557,16 +575,16 @@ struct SessionNotices: View {
         }
     }
 
-    private func handoffHint(nowMs: Int64) -> String? {
+    private func handoffHint(nowMs: Int64) -> (text: String, action: String)? {
         guard model.showHandoffPrompts, session.status != .error, session.status != .waitingInput else { return nil }
         let signal = session.proactiveHandoffSignal(
             quotas: model.missionState.quotas, nowMs: nowMs, thresholdPct: InboxModelsKt.LOW_LIMIT_PERCENT
         )
         switch signal {
-        case .lowRunway: return L10n.detailLowLimitHint(session.plainAgentName)
+        case .lowRunway: return (L10n.detailLowLimitHint(session.plainAgentName), L10n.menuHandoff)
         case .contextRot:
             let isReported = session.advisories.contains { $0.kind == .contextRot }
-            return isReported ? nil : L10n.detailContextHint
+            return isReported ? nil : (L10n.detailContextHint, L10n.handoffTitle)
         default: return nil
         }
     }
@@ -649,7 +667,7 @@ private struct AdvisoryNotice: View {
                 Button(L10n.menuPause) { model.requestSafeBrake(sessionKey: session.sessionKey) }
             }
             if suggestsHandoff {
-                Button(L10n.menuHandoff) { model.openHandoff(sessionKey: session.sessionKey) }
+                Button(L10n.handoffTitle) { model.openHandoff(sessionKey: session.sessionKey) }
             }
         }
         .font(.subheadline.weight(.medium))

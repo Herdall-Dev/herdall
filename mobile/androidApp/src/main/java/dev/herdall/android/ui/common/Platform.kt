@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 import dev.herdall.android.R
+import dev.herdall.shared.model.LimitAdvice
 import dev.herdall.shared.model.TransportKind
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -129,13 +130,34 @@ object ClockText {
     /** "Resets today at 16:40", "Resets Sunday at 09:00". */
     fun resetLine(context: Context, resetsAtMs: Long, nowMs: Long): String {
         val time = time(context, resetsAtMs)
+        val day = resetDay(context, resetsAtMs, nowMs)
         return when {
-            dayDistance(resetsAtMs, nowMs) <= 0 -> context.getString(R.string.limits_resets_today, time)
+            day == null -> context.getString(R.string.limits_resets_today, time)
             dayDistance(resetsAtMs, nowMs) == 1 -> context.getString(R.string.limits_resets_tomorrow, time)
-            resetsAtMs - nowMs < WEEK_MS ->
-                context.getString(R.string.limits_resets_day, pattern(context, resetsAtMs, "EEEE"), time)
-            else -> context.getString(R.string.limits_resets_day, pattern(context, resetsAtMs, "MMMMd"), time)
+            else -> context.getString(R.string.limits_resets_day, day, time)
         }
+    }
+
+    /** The day of a reset inside a sentence: null for today, "tomorrow", "Sunday" or "January 12". */
+    fun resetDay(context: Context, resetsAtMs: Long, nowMs: Long): String? {
+        val distance = dayDistance(resetsAtMs, nowMs)
+        return when {
+            distance <= 0 -> null
+            distance == 1 -> context.getString(R.string.limits_tomorrow)
+            else -> pattern(context, resetsAtMs, if (resetsAtMs - nowMs < WEEK_MS) "EEEE" else "MMMMd")
+        }
+    }
+
+    /** "The limit resets at 16:40. ..." for the page of a stopped session. */
+    fun limitSentence(context: Context, advice: LimitAdvice, nowMs: Long): String? {
+        val resetsAt = advice.resetAtMs ?: return null
+        return advice.sentence(resetDay(context, resetsAt, nowMs), time(context, resetsAt), nowMs)
+    }
+
+    /** What to do before a handoff, or null when the agent does not continue by itself. */
+    fun limitHandoffWarning(context: Context, advice: LimitAdvice, nowMs: Long): String? {
+        val resetsAt = advice.resetAtMs ?: return null
+        return advice.handoffWarning(resetDay(context, resetsAt, nowMs), time(context, resetsAt))
     }
 
     /** "16:40", or "Fri 13:00" when that is more than twelve hours away. */

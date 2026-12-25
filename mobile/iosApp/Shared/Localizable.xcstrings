@@ -1654,13 +1654,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The brief has the goal, the open steps, the branch and the changed files."
+            "value": "The brief has your messages, the last answers, the branch and the changed files."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Özette hedef, açık adımlar, dal ve değişen dosyalar var."
+            "value": "Özette mesajların, son yanıtlar, dal ve değişen dosyalar var."
           }
         }
       }
@@ -1702,13 +1702,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The context is almost full. A fresh agent can take over."
+            "value": "The context is almost full. A new session or another agent can take over."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bağlam neredeyse doldu. Yeni bir ajan devralabilir."
+            "value": "Bağlam neredeyse doldu. Yeni bir oturum ya da başka bir ajan devralabilir."
           }
         }
       }
@@ -2413,6 +2413,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sınırlar"
+          }
+        }
+      }
+    },
+    "limits.tomorrow": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tomorrow"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yarın"
           }
         }
       }

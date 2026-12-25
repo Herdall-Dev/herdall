@@ -1,8 +1,8 @@
 import HerdallShared
 import SwiftUI
 
-/// Hands a task to another agent: pause the old one if it still works, choose who continues, then
-/// copy the brief. A read-only plan is the second way.
+/// Hands a task to another agent or a fresh session: stop the old one if it still works or continues
+/// by itself, choose who continues, then copy the brief. A read-only plan is the second way.
 struct HandoffSheet: View {
     let sessionKey: String
 
@@ -17,6 +17,13 @@ struct HandoffSheet: View {
     }
 
     private var brief: String { response?.briefMarkdown ?? "" }
+
+    /// The agent stopped at its limit, but it usually goes on by itself.
+    private var limitWarning: String? {
+        session?.limitAdvice(quotas: model.missionState.quotas, nowMs: currentTimeMs())?.handoffWarning
+    }
+
+    private func name(_ agent: AgentKind) -> String { response?.nameInSentence(agent: agent) ?? agent.plainName }
 
     /// A brief names the agent it is for, and the one here can still be for the agent picked before.
     private var isReady: Bool {
@@ -33,6 +40,9 @@ struct HandoffSheet: View {
                         Section { ProblemLine(message: error, retry: isReady ? nil : { load(target) }) }
                     }
                     if let session, session.status.isActive { stillWorking(session) }
+                    if let warning = limitWarning {
+                        Section { SymbolRow(symbol: "exclamationmark.triangle") { Text(warning) } }
+                    }
                     if let response {
                         choices(response)
                         if let target { second(target) }
@@ -109,7 +119,7 @@ struct HandoffSheet: View {
         }
         if model.hostCapabilities.remoteHandoffEnabled, AskPlanButton.canPlan(target) {
             Section {
-                Button(L10n.detailAskPlan(target.plainName)) {
+                Button(L10n.detailAskPlan(name(target))) {
                     HerdallHaptics.confirm()
                     model.launchRemotePlanHandoff(sessionKey: sessionKey, targetAgent: target)
                 }
@@ -128,7 +138,7 @@ struct HandoffSheet: View {
         guard let target else { return }
         UIPasteboard.general.string = brief
         HerdallHaptics.success()
-        model.confirm(L10n.detailBriefCopied(target.plainName))
+        model.confirm(L10n.detailBriefCopied(name(target)))
     }
 }
 

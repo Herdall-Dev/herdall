@@ -158,8 +158,8 @@
     <string name="session_phone_removed">Bu telefon bilgisayarından kaldırıldı.</string>
     <string name="session_open_other">Diğer oturumu aç</string>
     <string name="session_low_limit">%1$s sınırına yaklaştı. Başka bir ajan devralabilir.</string>
-    <string name="session_context_full">Bağlam neredeyse doldu. Yeni bir ajan devralabilir.</string>
-    <string name="session_try_another">Başka bir ajan devralabilir.</string>
+    <string name="session_context_full">Bağlam neredeyse doldu. Yeni bir oturum ya da başka bir ajan devralabilir.</string>
+    <string name="session_try_another">Yeni bir oturum ya da başka bir ajan devralabilir.</string>
     <string name="session_steps">Adımlar</string>
     <string name="session_all_steps">%1$d adımın tümü</string>
     <string name="session_subagents">Alt ajanlar</string>
@@ -199,9 +199,10 @@
     <string name="about_good_of">%2$d sonuçtan %1$d iyi</string>
 
     <!-- Handoff -->
+    <string name="handoff_title">Devret</string>
     <string name="handoff_continue_with">Devam edecek ajan</string>
     <string name="handoff_preparing">Özet hazırlanıyor</string>
-    <string name="handoff_brief_footer">Özette hedef, açık adımlar, dal ve değişen dosyalar var.</string>
+    <string name="handoff_brief_footer">Özette mesajların, son yanıtlar, dal ve değişen dosyalar var.</string>
     <string name="handoff_brief_label">Devir özeti</string>
     <string name="handoff_copy_brief">%1$s için özeti kopyala</string>
     <string name="handoff_brief_copied">%1$s için özet kopyalandı.</string>
@@ -216,6 +217,7 @@
     <string name="limits_until">· yenilenme %1$s</string>
     <string name="limits_resets_today">Yenilenme: bugün %1$s</string>
     <string name="limits_resets_tomorrow">Yenilenme: yarın %1$s</string>
+    <string name="limits_tomorrow">yarın</string>
     <string name="limits_resets_day">Yenilenme: %1$s %2$s</string>
     <string name="limits_footer">Diğer ajanlar sınırlarını ancak ulaşınca bildirir.</string>
     <string name="limits_empty_title">Gösterilecek sınır yok</string>

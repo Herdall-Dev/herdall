@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import dev.herdall.android.R
 import dev.herdall.android.ui.common.canPause
 import dev.herdall.android.ui.common.canPreview
+import dev.herdall.android.ui.common.ClockText
 import dev.herdall.android.ui.common.CodeBox
 import dev.herdall.android.ui.common.DiffBlock
 import dev.herdall.android.ui.common.Group
@@ -359,8 +361,7 @@ private fun Questions(state: SessionActionsState, gate: PendingGateInfo) {
 @Composable
 private fun FailedContent(state: SessionActionsState) {
     val session = state.session
-    if (state.showsHandoffInline) {
-        LoadHandoff(state.vm, session.sessionKey)
+    if (session.isQuotaLimitError) {
         val files = session.repoFilesTouchedCount
         BodyText(
             listOfNotNull(
@@ -368,8 +369,23 @@ private fun FailedContent(state: SessionActionsState) {
                 if (files > 0) pluralStringResource(R.plurals.session_files_changed, files, files) else null,
             ).joinToString(" "),
         )
+        val context = LocalContext.current
+        state.limitAdvice?.let { ClockText.limitSentence(context, it, state.now) }?.let {
+            Spacer(Modifier.height(12.dp))
+            BodyText(it)
+        }
         Spacer(Modifier.height(4.dp))
-        HandoffChoices(state.vm, session.sessionKey)
+        if (state.waitsForLimit) {
+            QuietButton(
+                stringResource(R.string.menu_handoff),
+                onClick = { state.vm.openHandoff(session.sessionKey) },
+                modifier = Modifier.padding(horizontal = 8.dp),
+                enabled = state.isOnline,
+            )
+        } else {
+            LoadHandoff(state.vm, session.sessionKey)
+            HandoffChoices(state.vm, session.sessionKey)
+        }
         return
     }
     val error = session.lastError?.trim()?.takeIf { it.isNotEmpty() }
@@ -464,8 +480,9 @@ private fun SessionNotices(state: SessionActionsState, onOpenSession: (String) -
         else -> null
     }
     if (handoffText != null) {
+        val label = if (handoff == ProactiveHandoffSignal.LOW_RUNWAY) R.string.menu_handoff else R.string.handoff_title
         Notice(handoffText) {
-            QuietButton(stringResource(R.string.menu_handoff), onClick = { vm.openHandoff(session.sessionKey) })
+            QuietButton(stringResource(label), onClick = { vm.openHandoff(session.sessionKey) })
         }
     }
 }

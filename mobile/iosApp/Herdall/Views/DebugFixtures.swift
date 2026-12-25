@@ -108,6 +108,7 @@ struct DebugFixture {
         longTurnNotifySecs: nil, alertHostTag: nil
     )
     var digest: CatchUpDigest?
+    var handoff: HandoffResponse?
     var error: String?
     var foundHost: String?
 
@@ -165,6 +166,15 @@ struct DebugFixture {
             fixture.error = "The computer did not answer. Check the connection and try again."
         case "warnings":
             fixture.mission = mission([warnings(now), working(now)])
+            // The context is full, so a fresh session of the same agent comes first.
+            fixture.handoff = handoff("warnings", candidates: [.claude, .codex, .gemini])
+        case "limit":
+            // Resets in two hours: Claude usually continues by itself.
+            fixture.mission = mission([limited(now)], quotas: claudeLimit(resetsAt: now + 7_200_000))
+            fixture.handoff = handoff("limited", candidates: [.codex, .gemini])
+        case "limit-week":
+            fixture.mission = mission([limited(now)], quotas: claudeLimit(resetsAt: now + 3 * 86_400_000))
+            fixture.handoff = handoff("limited", candidates: [.codex, .gemini])
         default:
             return nil
         }
@@ -244,6 +254,35 @@ struct DebugFixture {
         """)
     }
 
+    private static func limited(_ now: Int64) -> String {
+        session("limited", "Split the billing service", "error", now, minutes: 6, extra: """
+        "last_error":"Usage limit reached","files_touched":["src/billing/invoice.ts","src/billing/tax.ts"]
+        """)
+    }
+
+    private static func claudeLimit(resetsAt: Int64) -> String {
+        """
+        {"agent":"claude","updated_at_ms":\(currentTimeMs()),"windows":[
+        {"label":"5h","remaining_pct":0,"resets_at_ms":\(resetsAt)},{"label":"7d","remaining_pct":41}]}
+        """
+    }
+
+    private static func handoff(_ key: String, candidates: [AgentKind]) -> HandoffResponse {
+        let left: [Int32] = [82, 71, 64]
+        return HandoffResponse(
+            ok: true, sessionKey: key, sourceAgent: .claude, sourceStillRunning: false,
+            recommendedTarget: candidates.first, briefMarkdown: "# Sample brief\n\nContinue from the open steps.",
+            candidates: zip(candidates, left).map { agent, percent in
+                HandoffCandidate(
+                    agent: agent, displayName: agent.displayName, bindingWindowLabel: "5h",
+                    bindingRemainingPct: KotlinInt(value: percent), quotaUpdatedAtMs: nil, exhausted: false,
+                    supportsGuiFocus: false, bundleIds: []
+                )
+            },
+            briefTarget: candidates.first
+        )
+    }
+
     private static func finished(_ now: Int64) -> String {
         session("finished", "Rewrite the install guide", "ended", now, minutes: 12, extra: """
         "last_outcome_preview":"The guide now starts with Homebrew.","last_turn_duration_ms":1080000,
@@ -262,12 +301,13 @@ struct DebugFixture {
         """
     }
 
-    private static func mission(_ sessions: [String]) -> MissionControlUiState {
+    private static func mission(_ sessions: [String], quotas: String = "") -> MissionControlUiState {
         let store = A2uiStore(json: Kotlinx_serialization_jsonJson.companion)
         store.applyRawJson(rawJson: """
         {"version":"1.0","createSurface":{"surfaceId":"mission_control",
         "catalogId":"https://herdall.dev/a2ui/v1_0/catalog.json","dataModel":{
-        "host":{"name":"studio-mac"},"sessions":{\(sessions.joined(separator: ","))}}}}
+        "host":{"name":"studio-mac"},"sessions":{\(sessions.joined(separator: ","))},
+        "quotas":[\(quotas)]}}}
         """)
         return store.missionState.value
     }

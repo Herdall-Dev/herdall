@@ -101,14 +101,42 @@ enum ResetText {
         guard ms > 0 else { return nil }
         let date = Date(timeIntervalSince1970: Double(ms) / 1000)
         let time = date.formatted(date: .omitted, time: .shortened)
+        if Calendar.current.isDateInToday(date) { return L10n.limitsResetToday(time) }
+        if Calendar.current.isDateInTomorrow(date) { return L10n.limitsResetTomorrow(time) }
+        return L10n.limitsResetDay(dayName(date), time)
+    }
+
+    /// Day and time inside a sentence. No day means today, or a reset that was a moment ago.
+    static func parts(_ ms: Int64) -> (day: String?, time: String) {
+        let date = Date(timeIntervalSince1970: Double(ms) / 1000)
+        let time = date.formatted(date: .omitted, time: .shortened)
+        if date <= .now || Calendar.current.isDateInToday(date) { return (nil, time) }
+        return (Calendar.current.isDateInTomorrow(date) ? L10n.limitsTomorrow : dayName(date), time)
+    }
+
+    private static func dayName(_ date: Date) -> String {
+        // Counted in calendar days: a week ahead the weekday alone would read as today.
         let calendar = Calendar.current
-        if calendar.isDateInToday(date) { return L10n.limitsResetToday(time) }
-        if calendar.isDateInTomorrow(date) { return L10n.limitsResetTomorrow(time) }
-        let days = calendar.dateComponents([.day], from: .now, to: date).day ?? 0
-        let day = days < 7
+        let days = calendar.dateComponents(
+            [.day], from: calendar.startOfDay(for: .now), to: calendar.startOfDay(for: date)
+        ).day ?? 0
+        return days < 7
             ? date.formatted(.dateTime.weekday(.wide))
             : date.formatted(.dateTime.day().month(.wide))
-        return L10n.limitsResetDay(day, time)
+    }
+}
+
+extension LimitAdvice {
+    /// "The limit resets at 16:40. ..." for the page of a stopped session.
+    func sentence(nowMs: Int64) -> String? {
+        let reset = ResetText.parts(resetAtMsOrZero)
+        return sentence(day: reset.day, time: reset.time, nowMs: nowMs)
+    }
+
+    /// What to do before a handoff, or nil when the agent does not continue by itself.
+    var handoffWarning: String? {
+        let reset = ResetText.parts(resetAtMsOrZero)
+        return handoffWarning(day: reset.day, time: reset.time)
     }
 }
 

@@ -643,6 +643,7 @@ final class HerdallAppModel {
         activeHostId = fixture.hosts.first?.hostId
         hostCapabilities = fixture.capabilities
         catchUpDigest = fixture.digest
+        handoffState = fixture.handoff
         actionError = fixture.error
         canRetryActionError = fixture.error != nil
         discoveredLanHost = fixture.foundHost

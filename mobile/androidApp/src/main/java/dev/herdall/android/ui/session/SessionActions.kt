@@ -101,6 +101,7 @@ import dev.herdall.shared.model.GatePromptKind
 import dev.herdall.shared.model.GateQuestionItem
 import dev.herdall.shared.model.GateRiskLevel
 import dev.herdall.shared.model.HostCapabilities
+import dev.herdall.shared.model.LimitAdvice
 import dev.herdall.shared.model.MessageBox
 import dev.herdall.shared.model.MessageBoxKind
 import dev.herdall.shared.model.PendingGateInfo
@@ -190,6 +191,8 @@ internal class SessionActionsState(
     val now: Long,
     val decide: (PendingGateInfo, GateDecision, String?, Map<String, String>?, Boolean) -> Unit,
     val handoffSignal: ProactiveHandoffSignal?,
+    /** What to do first after a usage limit; null while no limit stopped the session. */
+    val limitAdvice: LimitAdvice?,
     val draft: RequestDraft,
 ) {
     /** A live request with buttons under it. */
@@ -200,8 +203,12 @@ internal class SessionActionsState(
     val isOnline: Boolean
         get() = reach == Reach.ONLINE
 
+    /** The limit resets soon and the agent usually continues: a handoff is only the second choice. */
+    val waitsForLimit: Boolean
+        get() = limitAdvice?.isWait == true
+
     val showsHandoffInline: Boolean
-        get() = session.status == SessionStatus.ERROR && session.isQuotaLimitError
+        get() = session.isQuotaLimitError && !waitsForLimit
 
     @get:StringRes
     val onComputerLabel: Int
@@ -244,8 +251,8 @@ internal fun SessionActions(state: SessionActionsState, modifier: Modifier = Mod
                 }
                 state.showsHandoffInline -> HandoffActions(state.vm, state.session)
                 state.box.isAvailable -> SessionMessageBox(state)
-                // While it waits, the sentence is part of the content above.
-                state.session.status != SessionStatus.WAITING_INPUT -> state.box.reason?.let { reason ->
+                // While it waits for an answer or a limit, the sentence is part of the content above.
+                state.session.status != SessionStatus.WAITING_INPUT && !state.waitsForLimit -> state.box.reason?.let { reason ->
                     Text(
                         reason,
                         style = MaterialTheme.typography.bodyMedium,

@@ -949,6 +949,14 @@ class A2uiStoreTest {
             choices.map { "${it.name} ${it.limitLine}" },
         )
         assertTrue(choices.first().isRecommended)
+
+        // Codex still has some limit left, so a fresh Codex session is possible too, as the last choice.
+        ctrl.requestHandoff(DemoMissionData.SYNC_KEY)
+        val sync = ctrl.missionState.value.handoffChoices(ctrl.handoffState.value!!, DemoMissionData.nowMs())
+        assertEquals(listOf("Claude", "Gemini", "New Codex session"), sync.map { it.name })
+        assertTrue(sync.first().isRecommended)
+        ctrl.launchRemotePlanHandoff(DemoMissionData.SYNC_KEY, AgentKind.CODEX)
+        assertEquals("A new Codex session is writing a read-only plan on your computer.", ctrl.inboxNotice.value)
         ctrl.destroy()
     }
 

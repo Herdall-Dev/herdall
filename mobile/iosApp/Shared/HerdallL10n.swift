@@ -185,7 +185,7 @@ enum L10n {
     static var detailBriefFooter: String {
         tr(
             "detail.brief_footer",
-            defaultValue: "The brief has the goal, the open steps, the branch and the changed files."
+            defaultValue: "The brief has your messages, the last answers, the branch and the changed files."
         )
     }
     static func detailCopyBriefFor(_ value: String) -> String {
@@ -233,7 +233,7 @@ enum L10n {
     static var detailContextHint: String {
         tr(
             "detail.context_hint",
-            defaultValue: "The context is almost full. A fresh agent can take over."
+            defaultValue: "The context is almost full. A new session or another agent can take over."
         )
     }
     static var detailOtherSession: String { tr("detail.other_session", defaultValue: "Open the other session") }
@@ -320,6 +320,7 @@ enum L10n {
     static func limitsResetTomorrow(_ value: String) -> String {
         String(format: tr("limits.reset_tomorrow", defaultValue: "Resets tomorrow at %@"), value)
     }
+    static var limitsTomorrow: String { tr("limits.tomorrow", defaultValue: "tomorrow") }
     static func limitsResetDay(_ a: String, _ b: String) -> String {
         String(format: tr("limits.reset_day", defaultValue: "Resets %@ at %@"), a, b)
     }

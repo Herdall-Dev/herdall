@@ -158,8 +158,8 @@
     <string name="session_phone_removed">This phone was removed on your computer.</string>
     <string name="session_open_other">Open the other session</string>
     <string name="session_low_limit">%1$s is low on its limit. Another agent can take over.</string>
-    <string name="session_context_full">The context is almost full. A fresh agent can take over.</string>
-    <string name="session_try_another">Another agent can take over.</string>
+    <string name="session_context_full">The context is almost full. A new session or another agent can take over.</string>
+    <string name="session_try_another">A new session or another agent can take over.</string>
     <string name="session_steps">Steps</string>
     <string name="session_all_steps">All %1$d steps</string>
     <string name="session_subagents">Subagents</string>
@@ -199,9 +199,10 @@
     <string name="about_good_of">%1$d of %2$d good</string>
 
     <!-- Handoff -->
+    <string name="handoff_title">Hand off</string>
     <string name="handoff_continue_with">Continue with</string>
     <string name="handoff_preparing">Preparing the brief</string>
-    <string name="handoff_brief_footer">The brief has the goal, the open steps, the branch and the changed files.</string>
+    <string name="handoff_brief_footer">The brief has your messages, the last answers, the branch and the changed files.</string>
     <string name="handoff_brief_label">Handoff brief</string>
     <string name="handoff_copy_brief">Copy brief for %1$s</string>
     <string name="handoff_brief_copied">Brief for %1$s copied.</string>
@@ -216,6 +217,7 @@
     <string name="limits_until">until %1$s</string>
     <string name="limits_resets_today">Resets today at %1$s</string>
     <string name="limits_resets_tomorrow">Resets tomorrow at %1$s</string>
+    <string name="limits_tomorrow">tomorrow</string>
     <string name="limits_resets_day">Resets %1$s at %2$s</string>
     <string name="limits_footer">Other agents only report a limit once they hit it.</string>
     <string name="limits_empty_title">No limits to show</string>

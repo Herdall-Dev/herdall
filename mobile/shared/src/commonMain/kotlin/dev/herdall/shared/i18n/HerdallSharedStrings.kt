@@ -811,8 +811,59 @@ internal object HerdallSharedStrings {
     }
 
     fun planLaunched(agent: String, locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> "$agent is writing a read-only plan on your computer."
+        HerdallLocale.EN -> "${agent.replaceFirstChar { it.uppercase() }} is writing a read-only plan on your computer."
         HerdallLocale.TR -> "$agent bilgisayarında salt okunur bir plan hazırlıyor."
+    }
+
+    fun hitUsageLimitSentence(agent: String, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "$agent hit its usage limit."
+        HerdallLocale.TR -> "$agent kullanım sınırına ulaştı."
+    }
+
+    /** "at 16:40", "tomorrow at 09:00"; Turkish "16:40 saatinde", "yarın 09:00 saatinde". */
+    private fun resetMoment(day: String?, time: String, locale: HerdallLocale): String = when (locale) {
+        HerdallLocale.EN -> if (day == null) "at $time" else "$day at $time"
+        HerdallLocale.TR -> if (day == null) "$time saatinde" else "$day $time saatinde"
+    }
+
+    fun limitWait(day: String?, time: String, locale: HerdallLocale = loc()): String {
+        val moment = resetMoment(day, time, locale)
+        return when (locale) {
+            HerdallLocale.EN ->
+                "The limit resets $moment. Claude usually continues by itself then if you leave it open."
+            HerdallLocale.TR ->
+                "Sınır $moment yenilenir. Açık bırakırsan Claude genellikle kendisi devam eder."
+        }
+    }
+
+    fun limitHandOff(day: String?, time: String, locale: HerdallLocale = loc()): String {
+        val moment = resetMoment(day, time, locale)
+        return when (locale) {
+            HerdallLocale.EN -> "The limit resets $moment."
+            HerdallLocale.TR -> "Sınır $moment yenilenir."
+        }
+    }
+
+    fun limitHandoffWarning(day: String?, time: String, locale: HerdallLocale = loc()): String {
+        val moment = resetMoment(day, time, locale)
+        return when (locale) {
+            HerdallLocale.EN ->
+                "Press Esc in Claude or close it first. Otherwise it continues $moment and both agents change the same files."
+            HerdallLocale.TR ->
+                "Önce Claude'da Esc'e bas ya da pencereyi kapat. Yoksa $moment kendisi devam eder ve iki ajan aynı dosyaları değiştirir."
+        }
+    }
+
+    /** The same agent again, as a row of its own. */
+    fun newSession(agent: String, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "New $agent session"
+        HerdallLocale.TR -> "Yeni $agent oturumu"
+    }
+
+    /** Inside a sentence. Turkish keeps the capital: there the name always comes first. */
+    fun newSessionInSentence(agent: String, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "a new $agent session"
+        HerdallLocale.TR -> newSession(agent, locale)
     }
 
     fun continueWithAnother(agent: String, locale: HerdallLocale = loc()): String = when (locale) {

@@ -27,6 +27,7 @@ import dev.herdall.shared.model.loadPreview
 import dev.herdall.shared.model.PairedHostConfig
 import dev.herdall.shared.model.PairedHostsStoreState
 import dev.herdall.shared.model.PairingUriParser
+import dev.herdall.shared.model.ProactiveHandoffSignal
 import dev.herdall.shared.model.SessionStatus
 import dev.herdall.shared.model.SteeringMode
 import dev.herdall.shared.model.TransportKind
@@ -1326,11 +1327,16 @@ class HerdallController(
         uploadInboxImage(sessionKey, raw, caption)
     }
 
+    private fun planLaunchedNotice(sessionKey: String, targetAgent: AgentKind): String {
+        val handoff = _handoffState.value?.takeIf { it.sessionKey == sessionKey }
+        return HerdallSharedStrings.planLaunched(handoff?.nameInSentence(targetAgent) ?: targetAgent.plainName)
+    }
+
     /** Phase 6 Baton Pass 2.0 Stage 2: Launch a Tier-1 CLI backup agent in strictly Read-Only Plan Mode. */
     fun launchRemotePlanHandoff(sessionKey: String, targetAgent: AgentKind) {
         if (_isDemoMode.value) {
             _handoffError.value = null
-            _inboxNotice.value = HerdallSharedStrings.planLaunched(targetAgent.plainName)
+            _inboxNotice.value = planLaunchedNotice(sessionKey, targetAgent)
             return
         }
         val (cfg, transport) = lock.withLock {
@@ -1360,7 +1366,7 @@ class HerdallController(
                     if (err is DeviceRevokedException) handleRevoked()
                     else _handoffError.value = hostProblemText(err, HostAction.PLAN)
                 } else {
-                    _inboxNotice.value = HerdallSharedStrings.planLaunched(targetAgent.plainName)
+                    _inboxNotice.value = planLaunchedNotice(sessionKey, targetAgent)
                 }
             } finally {
                 _handoffBusy.value = false
@@ -1870,21 +1876,35 @@ class HerdallController(
             }
             val src = if (sess.agent == AgentKind.CUSTOM) AgentKind.CLAUDE else sess.agent
             val limits = mission.limitSummaries(DemoMissionData.nowMs())
+            fun candidate(agent: AgentKind): HandoffCandidate {
+                val limit = limits.firstOrNull { it.agent == agent }
+                return HandoffCandidate(
+                    agent = agent,
+                    displayName = agent.displayName,
+                    bindingWindowLabel = limit?.headline?.label,
+                    bindingRemainingPct = limit?.percentLeft,
+                    exhausted = limit?.percentLeft == 0,
+                )
+            }
             // Most left first; an agent without limit data comes last.
-            val candidates = listOf(AgentKind.CODEX, AgentKind.CLAUDE, AgentKind.GEMINI)
+            val others = listOf(AgentKind.CODEX, AgentKind.CLAUDE, AgentKind.GEMINI)
                 .filter { it != src }
-                .map { agent ->
-                    val limit = limits.firstOrNull { it.agent == agent }
-                    HandoffCandidate(
-                        agent = agent,
-                        displayName = agent.displayName,
-                        bindingWindowLabel = limit?.headline?.label,
-                        bindingRemainingPct = limit?.percentLeft,
-                        exhausted = limit?.percentLeft == 0,
-                    )
-                }
+                .map { candidate(it) }
                 .sortedByDescending { it.bindingRemainingPct ?: -1 }
-            val chosen = targetAgent?.takeIf { it != src && it != AgentKind.CUSTOM }
+            // Like the daemon: the same agent in a fresh session comes first when the session itself is
+            // the problem, else last, and never when its limit is used up.
+            val sameAgent = listOfNotNull(
+                candidate(src).takeIf { !it.exhausted && !sess.isQuotaLimitError && !sess.isCustomRun },
+            )
+            val needsFreshSession = when (sess.proactiveHandoffSignal(mission.quotas, DemoMissionData.nowMs())) {
+                ProactiveHandoffSignal.FIX_LOOP,
+                ProactiveHandoffSignal.TOOL_STALL,
+                ProactiveHandoffSignal.CONTEXT_ROT,
+                -> true
+                else -> false
+            }
+            val candidates = if (needsFreshSession) sameAgent + others else others + sameAgent
+            val chosen = targetAgent?.takeIf { it != AgentKind.CUSTOM }
                 ?: candidates.firstOrNull()?.agent
                 ?: AgentKind.CODEX
             val filesList = sess.filesTouched.ifEmpty { listOf("src/main.rs") }
@@ -1892,7 +1912,7 @@ class HerdallController(
             val brief = buildString {
                 appendLine("# Task Handoff — ${sess.displayTitle}")
                 appendLine()
-                appendLine("- **From:** ${src.displayName} → **To:** ${chosen.displayName}")
+                appendLine("- **From:** ${src.displayName} → **To:** ${chosen.displayName}${if (chosen == src) " (new session)" else ""}")
                 sess.gitBranch?.takeIf { it.isNotBlank() }?.let { appendLine("- **Branch:** `$it`") }
                 appendLine("- **Status:** ${sess.stageCaptionLine}")
                 appendLine()

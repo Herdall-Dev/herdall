@@ -489,6 +489,10 @@ data class HandoffResponse(
     /** True when the brief can be given to [agent]. */
     fun isBriefFor(agent: AgentKind): Boolean =
         briefMarkdown.isNotBlank() && (briefTarget == null || briefTarget == agent)
+
+    /** [agent] inside "Copy brief for ...": "Codex", or "a new Claude session" for the agent it already has. */
+    fun nameInSentence(agent: AgentKind): String =
+        if (agent == sourceAgent) HerdallSharedStrings.newSessionInSentence(agent.plainName) else agent.plainName
 }
 
 @Serializable
@@ -1376,9 +1380,23 @@ data class SessionSnapshot(
     fun answerState(capabilities: HostCapabilities, hostName: String?, nowMs: Long): AnswerState? =
         InboxPresenter.answerState(this, capabilities, hostName, nowMs)
 
-    /** What the text box does right now, or why there is none. */
-    fun messageBox(capabilities: HostCapabilities, hostName: String?, nowMs: Long): MessageBox =
-        InboxPresenter.messageBox(this, capabilities, hostName, nowMs)
+    /**
+     * What the text box does right now, or why there is none. Pass the [limitAdvice] of the session, so
+     * the reason does not ask for another agent while waiting is the better advice.
+     */
+    fun messageBox(
+        capabilities: HostCapabilities,
+        hostName: String?,
+        nowMs: Long,
+        limitAdvice: LimitAdvice? = null,
+    ): MessageBox = InboxPresenter.messageBox(this, capabilities, hostName, nowMs, limitAdvice)
+
+    /**
+     * What to do first when a usage limit stopped the session; null for every other session. Claude
+     * usually continues by itself after the reset, so within a day of it waiting comes before a handoff.
+     */
+    fun limitAdvice(quotas: List<AgentQuota>, nowMs: Long): LimitAdvice? =
+        InboxPresenter.limitAdvice(this, quotas, nowMs)
 
     /**
      * Agents that read notes at a step and at the end of a turn (`hook_supports_whisper` and

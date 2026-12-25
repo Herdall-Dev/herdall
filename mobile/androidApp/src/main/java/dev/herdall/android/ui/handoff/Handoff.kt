@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.herdall.android.HerdallAndroidViewModel
 import dev.herdall.android.R
+import dev.herdall.android.ui.common.ClockText
 import dev.herdall.android.ui.common.canPause
 import dev.herdall.android.ui.common.Group
 import dev.herdall.android.ui.common.GroupFooter
@@ -50,6 +51,7 @@ import dev.herdall.android.ui.common.TonalButton
 import dev.herdall.android.ui.common.choice
 import dev.herdall.android.ui.common.choiceGroup
 import dev.herdall.android.ui.common.copyToClipboard
+import dev.herdall.android.ui.common.rememberNow
 import dev.herdall.android.ui.common.shareText
 import dev.herdall.android.ui.theme.herdallColors
 import dev.herdall.shared.model.AgentKind
@@ -64,6 +66,8 @@ private class HandoffView(
     val response: HandoffResponse?,
     val choices: List<HandoffChoice>,
     val target: HandoffChoice?,
+    /** [target] inside "Copy brief for ...". */
+    val targetName: String,
     /** The brief for [target] is here. A brief names the agent it is for. */
     val isReady: Boolean,
     val isBusy: Boolean,
@@ -89,6 +93,7 @@ private fun rememberHandoff(vm: HerdallAndroidViewModel, sessionKey: String): Ha
             response = mine,
             choices = choices,
             target = target,
+            targetName = target?.let { mine?.nameInSentence(it.agent) }.orEmpty(),
             // The brief names who continues, so it must be the one for the picked agent.
             isReady = mine != null && !busy && target != null && mine.isBriefFor(target.agent),
             isBusy = busy,
@@ -101,7 +106,7 @@ private fun rememberHandoff(vm: HerdallAndroidViewModel, sessionKey: String): Ha
 
 private val PLAN_TARGETS = setOf(AgentKind.CLAUDE, AgentKind.CODEX, AgentKind.GEMINI)
 
-/** "Continue with": every other agent with what is left on its account. */
+/** "Continue with": who can take over, with what is left on the account. */
 @Composable
 internal fun HandoffChoices(vm: HerdallAndroidViewModel, sessionKey: String) {
     val view = rememberHandoff(vm, sessionKey)
@@ -162,7 +167,7 @@ internal fun HandoffChoices(vm: HerdallAndroidViewModel, sessionKey: String) {
     GroupFooter(stringResource(R.string.handoff_brief_footer))
 }
 
-/** Copy the brief, or let the other agent write a plan. Both leave the files alone. */
+/** Copy the brief, or let the chosen agent write a plan. Both leave the files alone. */
 @Composable
 internal fun HandoffActions(vm: HerdallAndroidViewModel, session: SessionSnapshot, onDone: () -> Unit = {}) {
     val view = rememberHandoff(vm, session.sessionKey)
@@ -183,7 +188,7 @@ internal fun HandoffActions(vm: HerdallAndroidViewModel, session: SessionSnapsho
     val label = stringResource(R.string.handoff_brief_label)
     Column {
         PrimaryButton(
-            stringResource(if (copied) R.string.handoff_brief_copied else R.string.handoff_copy_brief, target.name),
+            stringResource(if (copied) R.string.handoff_brief_copied else R.string.handoff_copy_brief, view.targetName),
             onClick = {
                 view.response?.briefMarkdown?.let {
                     copyToClipboard(context, label, it)
@@ -200,7 +205,7 @@ internal fun HandoffActions(vm: HerdallAndroidViewModel, session: SessionSnapsho
                 if (view.isBusy && view.isPlan) {
                     stringResource(R.string.request_sending)
                 } else {
-                    stringResource(R.string.handoff_ask_plan, target.name)
+                    stringResource(R.string.handoff_ask_plan, view.targetName)
                 },
                 onClick = { vm.launchRemotePlanHandoff(session.sessionKey, target.agent, onLaunched = onDone) },
                 enabled = !view.isBusy && !target.isExhausted,
@@ -250,6 +255,8 @@ internal fun LoadHandoff(vm: HerdallAndroidViewModel, sessionKey: String) {
 internal fun HandoffSheet(vm: HerdallAndroidViewModel, session: SessionSnapshot) {
     val capabilities by vm.hostCapabilities.collectAsStateWithLifecycle()
     val view = rememberHandoff(vm, session.sessionKey)
+    val mission by vm.missionState.collectAsStateWithLifecycle()
+    val now = rememberNow(20_000L)
     val context = LocalContext.current
     var showBrief by remember { mutableStateOf(false) }
     ModalBottomSheet(
@@ -259,7 +266,7 @@ internal fun HandoffSheet(vm: HerdallAndroidViewModel, session: SessionSnapshot)
     ) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Text(
-                stringResource(R.string.menu_handoff),
+                stringResource(R.string.handoff_title),
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier
                     .padding(horizontal = 20.dp)
@@ -288,6 +295,16 @@ internal fun HandoffSheet(vm: HerdallAndroidViewModel, session: SessionSnapshot)
                         modifier = Modifier.padding(start = 16.dp, top = 12.dp),
                     )
                 }
+            }
+            val warning = session.limitAdvice(mission.quotas, now)
+                ?.let { ClockText.limitHandoffWarning(context, it, now) }
+            if (warning != null) {
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    warning,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                )
             }
             HandoffChoices(vm, session.sessionKey)
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {

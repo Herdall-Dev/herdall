@@ -191,9 +191,49 @@ data class LimitSummary(
         }.joinToString(". ")
 }
 
+/** What to do first after a usage limit stopped a session. */
+enum class LimitAdviceKind {
+    /** The agent usually continues by itself after the reset: leave it open. */
+    WAIT,
+
+    /** Waiting takes too long, or nothing says that it continues: another agent can. */
+    HAND_OFF,
+}
+
+/** See [SessionSnapshot.limitAdvice]. The app formats the reset time, the sentences live here. */
+data class LimitAdvice(
+    val kind: LimitAdviceKind,
+    /** When the last exhausted window resets; null when unknown. */
+    val resetAtMs: Long?,
+) {
+    val isWait: Boolean
+        get() = kind == LimitAdviceKind.WAIT
+
+    /** Non-boxed Swift-friendly helper (0 when unknown). */
+    val resetAtMsOrZero: Long
+        get() = resetAtMs ?: 0L
+
+    /**
+     * The sentence for the page of the session. [day] is null for today, else "tomorrow", "Sunday" or
+     * a date; [time] is the clock time. Null when there is no reset to tell about.
+     */
+    fun sentence(day: String?, time: String, nowMs: Long): String? = when {
+        resetAtMs == null -> null
+        isWait -> HerdallSharedStrings.limitWait(day, time)
+        // Right after the reset "The limit resets at" is no longer true.
+        resetAtMs <= nowMs -> null
+        else -> HerdallSharedStrings.limitHandOff(day, time)
+    }
+
+    /** What to do before another agent takes over; null when the agent does not continue by itself. */
+    fun handoffWarning(day: String?, time: String): String? =
+        if (isWait) HerdallSharedStrings.limitHandoffWarning(day, time) else null
+}
+
 /** One "Continue with" row. */
 data class HandoffChoice(
     val agent: AgentKind,
+    /** "Codex", or "New Claude session" for the agent the session already has. */
     val name: String,
     /** Null when the computer has no limit data for the agent. */
     val percentLeft: Int?,
@@ -202,6 +242,8 @@ data class HandoffChoice(
     val isLow: Boolean,
     val isExhausted: Boolean,
     val isRecommended: Boolean,
+    /** The same agent again, in a fresh session. */
+    val isSameAgent: Boolean,
 ) {
     /** Non-boxed Swift-friendly helper (-1 when unknown). */
     val percentLeftOrMinusOne: Int
@@ -610,6 +652,7 @@ internal object InboxPresenter {
         capabilities: HostCapabilities,
         hostName: String?,
         nowMs: Long,
+        limitAdvice: LimitAdvice?,
     ): MessageBox {
         val agent = session.plainAgentName
         val host = hostName?.let { hostDisplayName(it) }
@@ -655,7 +698,13 @@ internal object InboxPresenter {
             SessionStatus.ERROR, SessionStatus.IDLE, SessionStatus.ENDED, SessionStatus.STALE -> {
                 val canResume = session.supportsIdleCliResume && session.status != SessionStatus.STALE
                 when {
-                    session.isQuotaLimitError -> unavailable(HerdallSharedStrings.continueWithAnother(agent))
+                    session.isQuotaLimitError -> unavailable(
+                        if (limitAdvice?.isWait == true) {
+                            HerdallSharedStrings.hitUsageLimitSentence(agent)
+                        } else {
+                            HerdallSharedStrings.continueWithAnother(agent)
+                        },
+                    )
                     canResume && capabilities.remoteIdleReplyEnabled -> MessageBox(
                         kind = MessageBoxKind.REPLY,
                         placeholder = HerdallSharedStrings.replyBoxLabel(agent),
@@ -702,6 +751,28 @@ internal object InboxPresenter {
         )
     }
 
+    /** Claude resumes a minute or two after the reset; until then the advice must not change. */
+    private const val RESET_GRACE_MS = 10L * 60_000L
+    private const val LONGEST_WAIT_MS = 24L * 60L * 60_000L
+
+    /**
+     * Reads the windows as they came, not [AgentQuota.visibleWindows]: those end one minute after the
+     * reset, before Claude had time to continue.
+     */
+    fun limitAdvice(session: SessionSnapshot, quotas: List<AgentQuota>, nowMs: Long): LimitAdvice? {
+        if (!session.isQuotaLimitError) return null
+        val exhausted = quotas.firstOrNull { it.agent == session.agent }?.windows.orEmpty().filter { window ->
+            window.remainingPct <= 0 && window.resetsAtMs.let { it == null || it >= nowMs - RESET_GRACE_MS }
+        }
+        val resetAtMs = exhausted.mapNotNull { it.resetsAtMs }.maxOrNull()
+        val autoResume = session.quotaAutoResume?.stateKind
+        val waits = session.agent == AgentKind.CLAUDE &&
+            resetAtMs != null && resetAtMs - nowMs <= LONGEST_WAIT_MS &&
+            exhausted.none { it.isSpend } &&
+            autoResume != QuotaAutoResumeState.DISABLED && autoResume != QuotaAutoResumeState.STALE
+        return LimitAdvice(if (waits) LimitAdviceKind.WAIT else LimitAdviceKind.HAND_OFF, resetAtMs)
+    }
+
     fun handoffChoices(
         response: HandoffResponse,
         limits: List<LimitSummary>,
@@ -713,9 +784,10 @@ internal object InboxPresenter {
             known != null -> known.percentLeft
             else -> candidate.bindingRemainingPct?.coerceIn(0, 100)
         }
+        val isSameAgent = candidate.agent == response.sourceAgent
         HandoffChoice(
             agent = candidate.agent,
-            name = candidate.agent.plainName,
+            name = candidate.agent.plainName.let { if (isSameAgent) HerdallSharedStrings.newSession(it) else it },
             percentLeft = left,
             limitLine = when (left) {
                 null -> HerdallSharedStrings.noLimitData()
@@ -725,6 +797,7 @@ internal object InboxPresenter {
             isLow = left != null && left <= LOW_LIMIT_PERCENT,
             isExhausted = left == 0,
             isRecommended = candidate.agent == response.recommendedTarget,
+            isSameAgent = isSameAgent,
         )
     }
 

@@ -168,7 +168,7 @@ struct SessionView: View {
         default:
             FinishedContent(session: s.session, path: $path)
         }
-        if s.session.status != .waitingInput, !s.box.isAvailable, !s.offersHandoff,
+        if s.session.status != .waitingInput, !s.box.isAvailable, !s.offersHandoff, !s.waitsForLimit,
            let reason = s.box.reason, !reason.isEmpty
         {
             QuietLine(reason)
@@ -446,13 +446,17 @@ struct SessionScreen {
     let statusLine: String
     let answerState: AnswerState?
     let box: MessageBox
-    /// A stopped agent whose work another agent can take over is the main thing to offer.
+    /// What to do first after a usage limit; nil while no limit stopped the session.
+    let limitAdvice: LimitAdvice?
+    /// A stopped agent whose work another agent can take over is the main thing to offer, unless it
+    /// usually continues by itself soon.
     let offersHandoff: Bool
 
     init(session: SessionSnapshot, model: HerdallAppModel, nowMs: Int64) {
         let caps = model.hostCapabilities
         let host = model.hostName
-        let box = session.messageBox(capabilities: caps, hostName: host, nowMs: nowMs)
+        let advice = session.limitAdvice(quotas: model.missionState.quotas, nowMs: nowMs)
+        let box = session.messageBox(capabilities: caps, hostName: host, nowMs: nowMs, limitAdvice: advice)
         self.session = session
         self.nowMs = nowMs
         self.hostName = host
@@ -460,10 +464,13 @@ struct SessionScreen {
         self.statusLine = session.detailStatusLine(hostName: host, nowMs: nowMs)
         self.answerState = session.answerState(capabilities: caps, hostName: host, nowMs: nowMs)
         self.box = box
+        self.limitAdvice = advice
         self.offersHandoff = session.status == .error && !session.isCustomRun && !box.isAvailable
+            && advice?.isWait != true
             && (model.showHandoffPrompts || session.isQuotaLimitError)
     }
 
+    var waitsForLimit: Bool { limitAdvice?.isWait == true }
     var gate: PendingGateInfo? { session.waiting?.gate }
     var canAnswer: Bool { answerState?.canAnswerHere == true && gate != nil }
 }
