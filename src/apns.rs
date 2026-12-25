@@ -430,7 +430,7 @@ struct OutgoingAlert {
     fcm_payload: AndroidFcmAlertPayload,
 }
 
-/// Actions of an alert that only offers Mute. Every iOS app registers it; older ones without it show
+/// Actions of an alert that only offers Mute. The iOS app registers it from 1.0.0 on; older ones show
 /// no button.
 const CATEGORY_MUTE_ONLY: &str = "HERDALL_SESSION";
 
