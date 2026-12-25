@@ -80,7 +80,66 @@ CREATE TABLE IF NOT EXISTS quota_alerts (
     alerted_at_ms INTEGER NOT NULL,
     PRIMARY KEY (agent, window_label)
 );
+
+CREATE TABLE IF NOT EXISTS session_texts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_key TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    body TEXT NOT NULL,
+    created_at_ms INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_session_texts_session
+    ON session_texts(session_key, kind, id DESC);
+
+CREATE INDEX IF NOT EXISTS idx_session_texts_created_at
+    ON session_texts(created_at_ms);
 "#;
+
+/// Events and the kept texts are deleted after this time.
+pub const EVENT_TTL_MS: i64 = 7 * 86_400_000;
+
+/// Newest texts of one kind kept per session. The first user message always stays as well.
+pub const MAX_KEPT_PROMPTS: usize = 200;
+const MAX_KEPT_INHERITED: usize = 200;
+const MAX_KEPT_ANSWERS: usize = 10;
+
+/// Redacted full-length texts for the handoff brief. They live only in this table: never on
+/// `SessionSnapshot`, an event, a stream or a push.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionTextKind {
+    /// A message the user wrote.
+    Prompt,
+    /// One message from the list in a brief that was pasted into this session
+    /// (`UserWords::inherited`).
+    Inherited,
+    /// The agent's answer at the end of a turn.
+    Answer,
+}
+
+impl SessionTextKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            SessionTextKind::Prompt => "prompt",
+            SessionTextKind::Inherited => "inherited",
+            SessionTextKind::Answer => "answer",
+        }
+    }
+
+    fn keep(self) -> usize {
+        match self {
+            SessionTextKind::Prompt => MAX_KEPT_PROMPTS,
+            SessionTextKind::Inherited => MAX_KEPT_INHERITED,
+            SessionTextKind::Answer => MAX_KEPT_ANSWERS,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionText {
+    pub at_ms: i64,
+    pub body: String,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DevicePushTokens {
@@ -930,6 +989,10 @@ impl SqliteStore {
             params![session_key],
         )?;
         tx.execute(
+            "DELETE FROM session_texts WHERE session_key = ?1",
+            params![session_key],
+        )?;
+        tx.execute(
             "DELETE FROM sessions WHERE session_key = ?1",
             params![session_key],
         )?;
@@ -963,6 +1026,7 @@ impl SqliteStore {
                 "DELETE FROM session_prefs WHERE session_key = ?1",
                 params![gk],
             )?;
+            tx.execute("DELETE FROM session_texts WHERE session_key = ?1", params![gk])?;
             tx.execute("DELETE FROM sessions WHERE session_key = ?1", params![gk])?;
         }
         tx.execute(
@@ -1051,6 +1115,87 @@ impl SqliteStore {
         Ok(out)
     }
 
+    /// The newest `limit` events of one kind (`EventKind::kind_name`), newest first. Unlike
+    /// `list_events`, a flood of tool calls cannot push the user's messages out of reach.
+    pub fn list_events_of_kind(
+        &self,
+        session_key: &str,
+        kind: &str,
+        limit: usize,
+    ) -> Result<Vec<CanonicalEvent>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, payload_json FROM events WHERE session_key = ?1 AND event_kind = ?2 ORDER BY id DESC LIMIT ?3",
+        )?;
+        let rows = stmt.query_map(params![session_key, kind, limit as i64], |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+        })?;
+        let mut out = Vec::new();
+        for item in rows {
+            let (id, raw) = item?;
+            if let Ok(mut ev) = serde_json::from_str::<CanonicalEvent>(&raw) {
+                ev.id = Some(id);
+                out.push(ev);
+            }
+        }
+        Ok(out)
+    }
+
+    /// Keeps one redacted text of a session. A repeat of the newest text of that kind is ignored:
+    /// Antigravity sends the same message again with every model call of a turn.
+    pub fn keep_session_text(
+        &mut self,
+        session_key: &str,
+        kind: SessionTextKind,
+        body: &str,
+        at_ms: i64,
+    ) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        let newest: Option<String> = tx
+            .query_row(
+                "SELECT body FROM session_texts WHERE session_key = ?1 AND kind = ?2 ORDER BY id DESC LIMIT 1",
+                params![session_key, kind.as_str()],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if newest.as_deref() == Some(body) {
+            return Ok(());
+        }
+        tx.execute(
+            "INSERT INTO session_texts (session_key, kind, body, created_at_ms) VALUES (?1, ?2, ?3, ?4)",
+            params![session_key, kind.as_str(), body, at_ms],
+        )?;
+        tx.execute(
+            r#"
+            DELETE FROM session_texts
+            WHERE session_key = ?1 AND kind = ?2
+              AND id NOT IN (
+                SELECT id FROM session_texts WHERE session_key = ?1 AND kind = ?2
+                ORDER BY id DESC LIMIT ?3
+              )
+              AND (?2 <> 'prompt' OR id <> (
+                SELECT MIN(id) FROM session_texts WHERE session_key = ?1 AND kind = ?2
+              ))
+            "#,
+            params![session_key, kind.as_str(), kind.keep() as i64],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// The kept texts of one kind, oldest first.
+    pub fn session_texts(&self, session_key: &str, kind: SessionTextKind) -> Result<Vec<SessionText>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT created_at_ms, body FROM session_texts WHERE session_key = ?1 AND kind = ?2 ORDER BY id ASC",
+        )?;
+        let rows = stmt.query_map(params![session_key, kind.as_str()], |row| {
+            Ok(SessionText {
+                at_ms: row.get(0)?,
+                body: row.get(1)?,
+            })
+        })?;
+        Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
+    }
+
     /// Lists global events with `seq > since_seq` ordered by `seq ASC`, clamped to `1..=500`.
     pub fn list_events_since_seq(
         &self,
@@ -1100,6 +1245,10 @@ impl SqliteStore {
 
         let deleted_events =
             tx.execute("DELETE FROM events WHERE created_at_ms < ?1", params![ev_cutoff])?;
+        tx.execute(
+            "DELETE FROM session_texts WHERE created_at_ms < ?1",
+            params![ev_cutoff],
+        )?;
 
         let evicted_keys: Vec<String> = {
             let mut stmt = tx.prepare(
@@ -1114,6 +1263,10 @@ impl SqliteStore {
         };
 
         if !evicted_keys.is_empty() {
+            tx.execute(
+                "DELETE FROM session_texts WHERE session_key IN (SELECT session_key FROM sessions WHERE status IN ('ended', 'stale', 'error') AND last_event_at_ms < ?1)",
+                params![sess_cutoff],
+            )?;
             tx.execute(
                 "DELETE FROM sessions WHERE status IN ('ended', 'stale', 'error') AND last_event_at_ms < ?1",
                 params![sess_cutoff],
@@ -1569,4 +1722,41 @@ mod tests {
         assert!(store.claim_quota_alert("claude", "5h", 15 * H / 2, 10 * H, 6 * H).unwrap());
         assert!(!store.claim_quota_alert("claude", "5h", 15 * H / 2, 10 * H, 7 * H).unwrap());
     }
+
+    #[test]
+    fn kept_texts_skip_repeats_keep_the_first_message_and_go_with_the_session() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let path = tmp.path().join("texts.db");
+        let mut store = SqliteStore::open_writer(&path).unwrap();
+        let bodies = |store: &SqliteStore, key: &str, kind| -> Vec<String> {
+            store.session_texts(key, kind).unwrap().into_iter().map(|t| t.body).collect()
+        };
+        for i in 0..MAX_KEPT_PROMPTS + 20 {
+            for _ in 0..2 {
+                store
+                    .keep_session_text("claude:a", SessionTextKind::Prompt, &format!("p{i}"), i as i64)
+                    .unwrap();
+            }
+        }
+        let prompts = bodies(&store, "claude:a", SessionTextKind::Prompt);
+        assert_eq!(prompts.len(), MAX_KEPT_PROMPTS + 1);
+        assert_eq!((prompts[0].as_str(), prompts[1].as_str()), ("p0", "p20"));
+
+        for i in 0..MAX_KEPT_ANSWERS + 3 {
+            store
+                .keep_session_text("claude:a", SessionTextKind::Answer, &format!("a{i}"), 1)
+                .unwrap();
+        }
+        let answers = bodies(&store, "claude:a", SessionTextKind::Answer);
+        assert_eq!((answers.len(), answers[0].as_str()), (MAX_KEPT_ANSWERS, "a3"));
+
+        let now = 1_000 * 86_400_000;
+        store.keep_session_text("claude:b", SessionTextKind::Prompt, "old", now - 8 * 86_400_000).unwrap();
+        store.keep_session_text("claude:b", SessionTextKind::Prompt, "new", now).unwrap();
+        store.prune_expired(now, 7 * 86_400_000, 30 * 86_400_000).unwrap();
+        assert_eq!(bodies(&store, "claude:b", SessionTextKind::Prompt), ["new"]);
+        store.delete_session("claude:b").unwrap();
+        assert!(bodies(&store, "claude:b", SessionTextKind::Prompt).is_empty());
+    }
+
 }

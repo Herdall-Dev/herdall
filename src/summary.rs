@@ -955,7 +955,7 @@ pub(crate) fn describe_active_tool(tool_name: &str, target: Option<&str>) -> (Ac
     (phase, headline)
 }
 
-fn is_shell_tool(tool_name: &str) -> bool {
+pub(crate) fn is_shell_tool(tool_name: &str) -> bool {
     let low = tool_name.trim().to_ascii_lowercase();
     matches!(
         low.as_str(),

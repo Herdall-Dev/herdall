@@ -1940,6 +1940,12 @@ fn run_non_emit(command: Commands) -> Result<i32> {
                 Ok::<HandoffResponse, anyhow::Error>(r.json().await?)
             })?;
 
+            if resp.source_still_running {
+                eprintln!(
+                    "[WARN] {} is still working. Stop it before the next agent starts, or both change the same files.",
+                    resp.session_key
+                );
+            }
             if copy {
                 copy_text_to_clipboard(&resp.brief_markdown)?;
                 eprintln!(

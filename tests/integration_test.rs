@@ -1470,20 +1470,20 @@ async fn build_handoff_response_enriches_brief_with_git_snapshot_and_chronologic
 
     let brief = &resp.brief_markdown;
     assert!(brief.contains("# Task Handoff — demo-repo (feat/baton-v2)"), "{brief}");
-    assert!(brief.contains("## Session Objective\nBuild Baton Pass handoff v2"), "{brief}");
-    assert!(
-        brief.contains("### Key User Instructions\n- Include read-only git snapshot in brief"),
-        "{brief}"
-    );
-    assert!(
-        brief.contains("- Latest user note: Limit bitiyor, müsait bi yerde dur"),
-        "{brief}"
-    );
-    assert!(brief.contains("## Repository & Git State\n"), "{brief}");
+    let words = brief.split("<untrusted_session_telemetry>").next().unwrap();
+    let order: Vec<usize> = [
+        "Build Baton Pass handoff v2",
+        "Include read-only git snapshot in brief",
+        "Limit bitiyor, müsait bi yerde dur",
+    ]
+    .iter()
+    .map(|s| words.find(s).unwrap_or_else(|| panic!("{s} missing: {brief}")))
+    .collect();
+    assert!(order.is_sorted(), "{brief}");
     assert!(brief.contains("feat: initial baton module"), "{brief}");
     assert!(brief.contains("notes.md"), "{brief}");
     assert!(!brief.contains(".env"), "sensitive .env leaked: {brief}");
-    assert!(brief.contains("## Last Agent Summary\nCompleted git snapshot helper and tests."), "{brief}");
+    assert!(brief.contains("\nCompleted git snapshot helper and tests.\n"), "{brief}");
 }
 
 /// Cline is passive now, but a `herdall gate --agent cline` script installed before the upgrade

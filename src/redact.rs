@@ -1,7 +1,8 @@
 use crate::protocol::{PlanStepsUpdate, RunNode};
 use regex::Regex;
 use serde_json::{Map, Value};
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+use std::ops::Range;
 use std::path::Path;
 use std::sync::OnceLock;
 
@@ -510,37 +511,165 @@ pub fn sanitize_single_line_text(input: &str, max_chars: usize) -> Option<String
     Some(truncate_utf8(&collapsed, max_chars))
 }
 
-/// Preserves redacted multi-line Markdown for expandable "Agent's Last Message" cards.
-pub fn summarize_outcome_detail(input: &str) -> Option<String> {
+/// Outcome text ready to keep: local links rewritten, secrets redacted, blank lines collapsed.
+fn clean_outcome_markdown(input: &str) -> Option<String> {
     let normalized = normalize_outcome_markdown(input);
-    let cleaned = redact_file_preview_secrets(&normalized, true);
-    let mut lines = Vec::new();
-    let mut prev_blank = false;
-    for raw_line in cleaned.lines() {
-        let trimmed_end = raw_line.trim_end();
-        let is_blank = trimmed_end.trim().is_empty();
-        if is_blank {
-            if !prev_blank && !lines.is_empty() {
-                lines.push(String::new());
-            }
-            prev_blank = true;
-        } else {
-            lines.push(trimmed_end.to_string());
-            prev_blank = false;
+    collapse_blank_lines(&redact_file_preview_secrets(&normalized, true))
+}
+
+/// Trims line ends and keeps at most one blank line between paragraphs; `None` when nothing is left.
+fn collapse_blank_lines(text: &str) -> Option<String> {
+    let mut lines: Vec<&str> = Vec::new();
+    for raw_line in text.lines() {
+        let line = raw_line.trim_end();
+        if !line.is_empty() || lines.last().is_some_and(|l| !l.is_empty()) {
+            lines.push(line);
         }
     }
     while lines.last().is_some_and(|l| l.is_empty()) {
         lines.pop();
     }
-    if lines.is_empty() {
-        return None;
+    (!lines.is_empty()).then(|| lines.join("\n"))
+}
+
+/// Preserves redacted multi-line Markdown for expandable "Agent's Last Message" cards.
+pub fn summarize_outcome_detail(input: &str) -> Option<String> {
+    clean_outcome_markdown(input).map(|joined| {
+        truncate_head_tail_preserving_lines(
+            &joined,
+            MAX_OUTCOME_DETAIL_CHARS,
+            MAX_OUTCOME_DETAIL_BYTES,
+        )
+    })
+}
+
+/// Longest user message and longest agent answer the daemon keeps for a handoff brief
+/// (`store::SessionTextKind`). They never leave the computer except inside a brief.
+pub const MAX_KEPT_PROMPT_CHARS: usize = 6_000;
+pub const MAX_KEPT_ANSWER_CHARS: usize = 12_000;
+/// What is kept of one block the user pasted into a message: enough to see what it was.
+const MAX_KEPT_PASTE_CHARS: usize = 600;
+
+/// One block that Claude Code marks as pasted: `<pasted_content id="…">…</pasted_content id="…">`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PasteBlock {
+    pub open: Range<usize>,
+    pub close: Range<usize>,
+}
+
+/// Finds the pasted blocks of a prompt. A closing tag counts only with the attributes of the
+/// opening one, because pasted text can contain a closing tag of its own.
+pub fn paste_blocks(text: &str) -> Vec<PasteBlock> {
+    static TAG: OnceLock<Regex> = OnceLock::new();
+    let tag = TAG.get_or_init(|| {
+        Regex::new(r"<(/?)pasted_content\b([^<>]*)>").expect("valid pasted_content regex")
+    });
+    let mut closing: HashMap<&str, VecDeque<Range<usize>>> = HashMap::new();
+    let mut opening = Vec::new();
+    for caps in tag.captures_iter(text) {
+        let (Some(whole), Some(slash), Some(attributes)) = (caps.get(0), caps.get(1), caps.get(2)) else {
+            continue;
+        };
+        if slash.is_empty() {
+            opening.push((attributes.as_str(), whole.range()));
+        } else {
+            closing.entry(attributes.as_str()).or_default().push_back(whole.range());
+        }
     }
-    let joined = lines.join("\n");
-    Some(truncate_head_tail_preserving_lines(
-        &joined,
-        MAX_OUTCOME_DETAIL_CHARS,
-        MAX_OUTCOME_DETAIL_BYTES,
-    ))
+    let mut blocks: Vec<PasteBlock> = Vec::new();
+    for (attributes, open) in opening {
+        if blocks.last().is_some_and(|last| open.start < last.close.end) {
+            continue;
+        }
+        let Some(ends) = closing.get_mut(attributes) else { continue };
+        while ends.front().is_some_and(|close| close.start < open.end) {
+            ends.pop_front();
+        }
+        if let Some(close) = ends.pop_front() {
+            blocks.push(PasteBlock { open, close });
+        }
+    }
+    blocks
+}
+
+/// Cuts the middle out of `text` and says how much is missing, earlier cuts included. `head_pct` of
+/// the room goes to the start and the rest to the end, because agents write open items and next
+/// steps last. A pasted block that is cut keeps both of its tags.
+pub fn cut_middle(text: &str, max_chars: usize, head_pct: usize) -> String {
+    static CUT_MARKER: OnceLock<Regex> = OnceLock::new();
+    /// Room for one marker and two paste tags, so a text that was cut to `max_chars` before is not
+    /// cut again.
+    const MARKER_ROOM: usize = 160;
+    let total = text.chars().count();
+    if total <= max_chars {
+        return text.to_string();
+    }
+    let marker = CUT_MARKER.get_or_init(|| {
+        Regex::new(r"\[… (\d+) characters left out …\]").expect("valid cut marker regex")
+    });
+    let earlier: Vec<regex::Captures<'_>> = marker.captures_iter(text).collect();
+    if !earlier.is_empty() && total <= max_chars + MARKER_ROOM {
+        return text.to_string();
+    }
+    let head_chars = max_chars * head_pct.min(100) / 100;
+    let mut head_end = take_prefix_bounded(text, head_chars, usize::MAX).len();
+    let mut tail_start =
+        text.len() - take_suffix_bounded(text, max_chars - head_chars, usize::MAX).len();
+    // Never cut through an earlier marker or a paste tag: its meaning would be lost.
+    let blocks = paste_blocks(text);
+    let whole = earlier
+        .iter()
+        .filter_map(|caps| caps.get(0).map(|m| m.range()))
+        .chain(blocks.iter().flat_map(|b| [b.open.clone(), b.close.clone()]));
+    for part in whole {
+        if part.start < head_end && head_end < part.end {
+            head_end = part.start;
+        }
+        if part.start < tail_start && tail_start < part.end {
+            tail_start = part.end;
+        }
+    }
+    let cut_block = |at: usize| blocks.iter().find(|b| b.open.end <= at && at <= b.close.start);
+    let close_tag = cut_block(head_end).map_or("", |b| &text[b.close.clone()]);
+    let open_tag = cut_block(tail_start).map_or("", |b| &text[b.open.clone()]);
+    let mut missing = text[head_end..tail_start].chars().count();
+    for caps in &earlier {
+        let Some(m) = caps.get(0) else { continue };
+        if m.start() >= head_end && m.end() <= tail_start {
+            // Two line breaks came with the marker.
+            missing = missing
+                .saturating_sub(m.as_str().chars().count() + 2)
+                .saturating_add(caps[1].parse().unwrap_or(0));
+        }
+    }
+    let note = format!("[… {missing} characters left out …]");
+    let (head, tail) = (text[..head_end].trim_end(), text[tail_start..].trim_start());
+    [head, close_tag, note.as_str(), open_tag, tail]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The redacted form of a whole user message that the daemon keeps. Long pasted blocks are cut
+/// first, so a pasted log never pushes the user's own words out.
+pub fn kept_prompt_text(raw: &str) -> Option<String> {
+    let redacted = redact_file_preview_secrets(raw, true);
+    let mut shorter = String::new();
+    let mut at = 0;
+    for block in paste_blocks(&redacted) {
+        shorter.push_str(&redacted[at..block.open.end]);
+        let pasted = &redacted[block.open.end..block.close.start];
+        shorter.push_str(&cut_middle(pasted, MAX_KEPT_PASTE_CHARS, 70));
+        at = block.close.start;
+    }
+    shorter.push_str(&redacted[at..]);
+    collapse_blank_lines(shorter.trim()).map(|text| cut_middle(&text, MAX_KEPT_PROMPT_CHARS, 60))
+}
+
+/// The redacted form of a whole agent answer that the daemon keeps.
+pub fn kept_answer_text(raw: &str) -> Option<String> {
+    clean_outcome_markdown(raw).map(|text| cut_middle(&text, MAX_KEPT_ANSWER_CHARS, 30))
 }
 
 fn count_text_lines(s: &str) -> u32 {
@@ -716,9 +845,12 @@ pub fn extract_envelope_line_delta(payload: &Value) -> Option<(u32, u32)> {
     compute_tool_input_line_delta(Some(payload))
 }
 
-/// Extracts a redacted, multi-line Markdown agent outcome detail across all agent Stop/AfterAgent payloads.
-pub fn extract_envelope_outcome_detail(payload: &Value) -> Option<String> {
-    let obj = payload.as_object()?;
+/// Every place an agent's Stop/AfterAgent payload may carry its last answer, best first.
+fn envelope_outcome_texts(payload: &Value) -> Vec<&str> {
+    let mut found: Vec<Option<&str>> = Vec::new();
+    let Some(obj) = payload.as_object() else {
+        return Vec::new();
+    };
     for key in [
         "last_assistant_message",
         "lastAssistantMessage",
@@ -726,75 +858,77 @@ pub fn extract_envelope_outcome_detail(payload: &Value) -> Option<String> {
         "prompt_response",
         "response",
     ] {
-        if let Some(s) = obj.get(key).and_then(Value::as_str) {
-            if let Some(detail) = summarize_outcome_detail(s) {
-                return Some(detail);
-            }
-        }
+        found.push(obj.get(key).and_then(Value::as_str));
     }
-    if let Some(info) = obj.get("tool_info").and_then(Value::as_object) {
-        if let Some(s) = info.get("response").and_then(Value::as_str) {
-            if let Some(detail) = summarize_outcome_detail(s) {
-                return Some(detail);
-            }
-        }
-    }
+    found.push(payload.pointer("/tool_info/response").and_then(Value::as_str));
     if let Some(tc) = obj.get("taskComplete").and_then(Value::as_object) {
         for key in ["result", "summary", "message"] {
-            if let Some(s) = tc.get(key).and_then(Value::as_str) {
-                if let Some(detail) = summarize_outcome_detail(s) {
-                    return Some(detail);
-                }
-            }
+            found.push(tc.get(key).and_then(Value::as_str));
         }
     }
-    if let Some(update) = obj
-        .get("params")
-        .and_then(Value::as_object)
-        .and_then(|p| p.get("update"))
-        .and_then(Value::as_object)
-    {
+    if let Some(update) = payload.pointer("/params/update").and_then(Value::as_object) {
         let update_type = ["sessionUpdate", "type"]
             .into_iter()
             .find_map(|k| update.get(k).and_then(Value::as_str));
         if update_type
             .is_none_or(|t| matches!(t, "turn_finished" | "turn_complete" | "prompt_complete"))
         {
-            if let Some(s) = update
-                .get("content")
-                .and_then(Value::as_object)
-                .and_then(|c| c.get("text"))
-                .and_then(Value::as_str)
-            {
-                if let Some(detail) = summarize_outcome_detail(s) {
-                    return Some(detail);
-                }
-            }
-            if let Some(s) = update.get("summary").and_then(Value::as_str) {
-                if let Some(detail) = summarize_outcome_detail(s) {
-                    return Some(detail);
-                }
-            }
+            found.push(
+                update
+                    .get("content")
+                    .and_then(|c| c.get("text"))
+                    .and_then(Value::as_str),
+            );
+            found.push(update.get("summary").and_then(Value::as_str));
         }
     }
-    if let Some(s) = obj.get("summary").and_then(Value::as_str) {
-        if let Some(detail) = summarize_outcome_detail(s) {
-            return Some(detail);
-        }
-    }
+    found.push(obj.get("summary").and_then(Value::as_str));
     let is_task_complete = obj.get("taskComplete").is_some_and(Value::is_object)
         || ["hookName", "hookEventName", "hook_event_name"]
             .into_iter()
             .find_map(|k| obj.get(k).and_then(Value::as_str))
             .is_some_and(|h| matches!(h, "TaskComplete" | "task_complete"));
     if is_task_complete {
-        if let Some(s) = obj.get("message").and_then(Value::as_str) {
-            if let Some(detail) = summarize_outcome_detail(s) {
-                return Some(detail);
-            }
-        }
+        found.push(obj.get("message").and_then(Value::as_str));
     }
-    None
+    found.into_iter().flatten().collect()
+}
+
+/// Extracts a redacted, multi-line Markdown agent outcome detail across all agent Stop/AfterAgent payloads.
+pub fn extract_envelope_outcome_detail(payload: &Value) -> Option<String> {
+    envelope_outcome_texts(payload)
+        .into_iter()
+        .find_map(summarize_outcome_detail)
+}
+
+/// The same answer as `extract_envelope_outcome_detail`, in the longer form kept for a brief.
+pub fn extract_envelope_kept_answer(payload: &Value) -> Option<String> {
+    envelope_outcome_texts(payload)
+        .into_iter()
+        .find_map(kept_answer_text)
+}
+
+/// The whole user message behind `preview`. Each adapter reads its own field, so only a text whose
+/// summary is exactly that preview counts.
+pub fn envelope_prompt_text<'a>(payload: &'a Value, preview: &str) -> Option<&'a str> {
+    [
+        "/prompt",
+        "/user_prompt",
+        "/userPrompt",
+        "/input",
+        "/message",
+        "/lastUserInput",
+        "/userPromptSubmit/prompt",
+        "/userPromptSubmit/message",
+        "/tool_info/user_prompt",
+        "/tool_info/prompt",
+        "/tool_info/message",
+        "/params/prompt",
+        "/params/prompt/0/text",
+    ]
+    .into_iter()
+    .filter_map(|path| payload.pointer(path).and_then(Value::as_str))
+    .find(|text| summarize_prompt(text).as_deref() == Some(preview))
 }
 
 fn relativize_path(raw: &str, root: Option<&str>) -> String {
@@ -2556,4 +2690,70 @@ mod tests {
             Some("stitch · stitch://projects/123")
         );
     }
+
+    #[test]
+    fn kept_texts_cut_pastes_first_and_never_keep_secrets() {
+        let paste = format!("log start\n{}\nlog end", "noise ".repeat(5_000));
+        let raw = format!(
+            "Why does this fail?\n<pasted_content id=\"4\">\n{paste}\n</pasted_content id=\"4\">\n\n\n\n\
+             token: abcdef123456 and postgres://u:pw@h/db\nAnswer in Turkish."
+        );
+        let kept = kept_prompt_text(&raw).unwrap();
+        assert!(kept.starts_with("Why does this fail?\n") && kept.ends_with("Answer in Turkish."), "{kept}");
+        assert!(kept.contains("log start") && kept.contains("log end"), "{kept}");
+        assert!(kept.contains("characters left out") && kept.chars().count() < 1_000, "{kept}");
+        assert!(!kept.contains("abcdef123456") && !kept.contains(":pw@"), "{kept}");
+        assert!(!kept.contains("\n\n\n"), "{kept}");
+
+        let answer = kept_answer_text(&format!("Intro {}Next: push.", "x ".repeat(20_000))).unwrap();
+        assert!(answer.starts_with("Intro") && answer.ends_with("Next: push."));
+        assert!(answer.chars().count() < MAX_KEPT_ANSWER_CHARS + 60);
+        assert_eq!(kept_prompt_text(" \n "), None);
+
+        // A second cut counts what the first one removed.
+        let twice = cut_middle(&kept_prompt_text(&"y".repeat(50_000)).unwrap(), 2_000, 60);
+        assert!(twice.contains("[… 48000 characters left out …]"), "{twice}");
+        // A block that is cut keeps both tags, so the user's words stay outside of it.
+        for (before, after) in [(1_500, 300), (900, 200), (600, 500), (400, 900), (100, 100)] {
+            let (open, close) = ("<pasted_content id=\"4\">", "</pasted_content id=\"4\">");
+            let text = format!(
+                "{}\n{open}\n{}\n</pasted_content>\n{close}\n{}",
+                "u".repeat(before),
+                "log ".repeat(200),
+                "w".repeat(after)
+            );
+            let cut = cut_middle(&text, 1_200, 60);
+            assert_eq!(cut.matches(open).count(), cut.matches(close).count(), "{cut}");
+            for block in paste_blocks(&cut) {
+                assert!(!cut[block.open.end..block.close.start].contains(['u', 'w']), "{cut}");
+            }
+            let outside = cut.rsplit(close).next().unwrap();
+            assert!(!outside.contains("log"), "{cut}");
+            assert_eq!(cut_middle(&cut, 1_200, 60), cut);
+        }
+        // Cut again at the same length, wherever spaces were trimmed, the count stays right.
+        for pad in 0..60 {
+            let text = format!("{}{}", "ab cd\n\n  ".repeat(400), "z ".repeat(pad));
+            let once = cut_middle(&text, 1_200, 60);
+            assert_eq!(cut_middle(&once, 1_200, 60), once);
+            let shorter = cut_middle(&once, 700, 60);
+            let count: usize = shorter.split("[… ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap();
+            assert!(count.abs_diff(text.chars().count() - 700) < 20, "{count}: {shorter}");
+            assert_eq!(shorter.matches('…').count(), 2, "{shorter}");
+        }
+    }
+
+    #[test]
+    fn the_whole_prompt_is_found_by_its_own_preview() {
+        let payload = serde_json::json!({
+            "message": "another field",
+            "tool_info": {"user_prompt": "Fix the bug\n\nin the list"},
+        });
+        assert_eq!(
+            envelope_prompt_text(&payload, "Fix the bug in the list"),
+            Some("Fix the bug\n\nin the list")
+        );
+        assert_eq!(envelope_prompt_text(&payload, "something else"), None);
+    }
+
 }

@@ -14,21 +14,23 @@ use crate::protocol::{
     SessionStatus, SessionUsage, StreamEvent, SubagentStatus, WaitReason, WaitingState,
 };
 use crate::redact::{
-    classify_touched_path_kind, extract_envelope_line_delta, extract_envelope_outcome_detail,
-    extract_envelope_raw_file_path, is_humanizable_tool, is_plan_file_path,
-    is_scratch_artifact_path, sanitize_subagent_text, summarize_outcome, summarize_outcome_detail,
-    TouchedPathClass, MAX_PLAN_STEPS,
+    classify_touched_path_kind, envelope_prompt_text, extract_envelope_kept_answer,
+    extract_envelope_line_delta, extract_envelope_outcome_detail, extract_envelope_raw_file_path,
+    is_humanizable_tool, is_plan_file_path, is_scratch_artifact_path, kept_answer_text,
+    kept_prompt_text, redact_file_preview_secrets, sanitize_subagent_text, summarize_outcome, summarize_outcome_detail,
+    summarize_prompt, TouchedPathClass, MAX_PLAN_STEPS,
 };
-use crate::store::SqliteStore;
+use crate::store::{SessionTextKind, SqliteStore};
 use crate::summary::{
     accept_agent_title, classify_error_headline, clean_single_line, describe_active_tool,
     is_meta_or_pause_prompt, summarize_snapshot,
 };
 use crate::usage::{
-    compute_used_pct, filter_quota_windows, load_quotas_file, lookup_context_window,
-    merge_session_usage, parse_quota_exhausted_from_error, quotas_changed_or_refreshed,
-    quotas_semantically_equal, save_quotas_file, usage_materially_changed, visible_quotas,
+    compute_used_pct, load_quotas_file, lookup_context_window, merge_session_usage,
+    parse_quota_exhausted_from_error, quotas_changed_or_refreshed, quotas_semantically_equal,
+    retained_quota_windows, save_quotas_file, usage_materially_changed, visible_quotas,
 };
+use crate::user_words::{is_machine_prompt, is_users_text, read_prompt};
 use anyhow::{anyhow, Result};
 use chrono::{Datelike, Duration as ChronoDuration, FixedOffset, Local, TimeZone, Utc, Weekday};
 use rand::RngCore;
@@ -772,7 +774,7 @@ impl SessionEngine {
         let now_ms = Utc::now().timestamp_millis();
         let mut quotas = BTreeMap::new();
         for q in quotas_file.quotas {
-            if let Some(active) = filter_quota_windows(&q, now_ms) {
+            if let Some(active) = retained_quota_windows(&q, now_ms) {
                 quotas.insert(active.agent, active);
             }
         }
@@ -828,7 +830,7 @@ impl SessionEngine {
                     .digest
                     .as_ref()
                     .and_then(|d| d.goal.as_deref())
-                    .filter(|g| !is_meta_or_pause_prompt(g))
+                    .filter(|g| !is_meta_or_pause_prompt(g) && is_users_text(g))
                     // The agent's own title is not the user's first prompt.
                     .filter(|g| s.agent_title.as_deref().map(str::trim) != Some(g.trim()))
                     .and_then(|g| clean_single_line(g, 160));
@@ -841,7 +843,7 @@ impl SessionEngine {
                             ..
                         } = ev.kind
                         {
-                            if !is_meta_or_pause_prompt(p) {
+                            if !is_meta_or_pause_prompt(p) && is_users_text(p) {
                                 if let Some(cleaned) = clean_single_line(p, 160) {
                                     s.initial_goal = Some(cleaned);
                                     break;
@@ -1665,7 +1667,7 @@ impl ActorState {
     fn retain_active_quotas(&mut self, now_ms: i64) {
         let mut next = BTreeMap::new();
         for (agent, q) in std::mem::take(&mut self.quotas) {
-            if let Some(filtered) = filter_quota_windows(&q, now_ms) {
+            if let Some(filtered) = retained_quota_windows(&q, now_ms) {
                 next.insert(agent, filtered);
             }
         }
@@ -1681,7 +1683,7 @@ impl ActorState {
         let before: Vec<AgentQuota> = self.quotas.values().cloned().collect();
         self.retain_active_quotas(now_ms);
         let incoming = merge_quota_windows(self.quotas.get(&incoming.agent), incoming);
-        if let Some(filtered) = filter_quota_windows(&incoming, now_ms) {
+        if let Some(filtered) = retained_quota_windows(&incoming, now_ms) {
             self.quotas.insert(filtered.agent, filtered);
         } else {
             self.quotas.remove(&incoming.agent);
@@ -2516,6 +2518,7 @@ impl ActorState {
         let persist_event = !matches!(event.kind, EventKind::ActivityPing);
         let next_seq = self.seq.saturating_add(1);
         event.seq = next_seq;
+        let mut kept_texts: Vec<(SessionTextKind, String)> = Vec::new();
 
         let mut candidate = self
             .sessions
@@ -2850,6 +2853,8 @@ impl ActorState {
                 }
             }
 
+            kept_texts = read_kept_texts(&mut event.kind, &envelope);
+
             let last_plan_update_turn = self
                 .plan_steps_updated_turn
                 .get(&candidate.session_key)
@@ -3119,6 +3124,15 @@ impl ActorState {
         // Persist atomically BEFORE updating RAM or broadcasting so DB failure never diverges RAM.
         self.store
             .apply_atomic(&candidate, persist_event.then_some(&mut event))?;
+        // Only a later handoff brief needs these, so losing one must not lose the event.
+        for (kind, body) in kept_texts {
+            if let Err(e) =
+                self.store
+                    .keep_session_text(&candidate.session_key, kind, &body, event.timestamp_ms)
+            {
+                warn!("failed to keep a text of {}: {e}", candidate.session_key);
+            }
+        }
 
         self.seq = next_seq;
         self.retired_from_stream.remove(&candidate.session_key);
@@ -6601,6 +6615,48 @@ fn is_telemetry_originated_wait(
     })
 }
 
+/// The texts of a root-session event that a handoff brief needs in full: the user's words and the
+/// agent's answer, redacted. A pasted brief is not what the session is about, so the prompt preview
+/// becomes what the user wrote around it, or else the newest request inside it.
+fn read_kept_texts(
+    kind: &mut EventKind,
+    envelope: &RawHookEnvelope,
+) -> Vec<(SessionTextKind, String)> {
+    match kind {
+        EventKind::TurnStarted { prompt_preview, .. } => {
+            let Some(preview) = prompt_preview.as_deref() else {
+                return Vec::new();
+            };
+            let raw = envelope_prompt_text(&envelope.payload, preview).unwrap_or(preview);
+            let words = read_prompt(raw);
+            let mut texts = Vec::new();
+            // One row per message: redaction and cuts never reach into the next one.
+            for item in &words.inherited {
+                let body = redact_file_preview_secrets(item, true);
+                texts.push((SessionTextKind::Inherited, body));
+            }
+            if let Some(body) = words.own.as_deref().and_then(kept_prompt_text) {
+                texts.push((SessionTextKind::Prompt, body));
+            }
+            if words.has_brief {
+                *prompt_preview = words.own.or(words.goal).as_deref().and_then(summarize_prompt);
+            }
+            texts
+        }
+        EventKind::TurnFinished {
+            termination_reason,
+            error_summary: None,
+            ..
+        } if !is_canceled_termination_reason(termination_reason.as_deref()) => {
+            extract_envelope_kept_answer(&envelope.payload)
+                .or_else(|| envelope.outcome_detail.as_deref().and_then(kept_answer_text))
+                .map(|body| vec![(SessionTextKind::Answer, body)])
+                .unwrap_or_default()
+        }
+        _ => Vec::new(),
+    }
+}
+
 /// The usage-limit auto-resume notice a hook envelope reports, if any. Only Claude Code reports
 /// one today.
 fn hook_quota_auto_resume(
@@ -6787,7 +6843,7 @@ fn apply_event_to_snapshot(
             }
             if entry.initial_goal.is_none() {
                 if let Some(p) = prompt_preview.as_deref() {
-                    if !is_meta_or_pause_prompt(p) {
+                    if !is_meta_or_pause_prompt(p) && !is_machine_prompt(p) {
                         entry.initial_goal = clean_single_line(p, 160);
                     }
                 }
@@ -9965,9 +10021,14 @@ mod tests {
         assert_eq!(quotas_after_cx.len(), 2);
         assert!(seq_after_cx > cx_snap.seq, "QuotasUpdated must allocate distinct seq > SessionUpdated");
 
-        // 5. sweep_stale expires Claude's 5h window past reset+60s and emits QuotasUpdated
+        // 5. Claude's 5h window stays for the apps' wait advice right after its reset, then
+        // sweep_stale expires it and emits QuotasUpdated.
+        let _ = engine.sweep_stale(t0 + 600_000).await.unwrap();
+        let (_, _, quotas) = engine.list_sessions_and_quotas(true, t0 + 600_000).await.unwrap();
+        let claude = quotas.iter().find(|q| q.agent == AgentKind::Claude).unwrap();
+        assert_eq!(claude.windows.len(), 2);
         while rx.try_recv().is_ok() {}
-        let _ = engine.sweep_stale(t0 + 360_000).await.unwrap();
+        let _ = engine.sweep_stale(t0 + 900_000).await.unwrap();
         let mut saw_quota_expiry = false;
         while let Ok(ev) = rx.try_recv() {
             if let StreamEvent::QuotasUpdated { quotas, .. } = ev {
@@ -9978,7 +10039,7 @@ mod tests {
             }
         }
         assert!(saw_quota_expiry, "sweep_stale must broadcast QuotasUpdated on window expiry");
-        let (final_seq, _, _) = engine.list_sessions_and_quotas(true, t0 + 360_000).await.unwrap();
+        let (final_seq, _, _) = engine.list_sessions_and_quotas(true, t0 + 900_000).await.unwrap();
         engine.shutdown_and_drain().await;
 
         // 6. Restart preserves quotas.json AND treats pre-restart quotas max_seq as resync_required!
@@ -14875,6 +14936,165 @@ mod tests {
         );
 
         engine.shutdown_and_drain().await;
+    }
+
+    #[tokio::test]
+    async fn whole_prompts_and_answers_are_kept_redacted_for_the_brief() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let db_path = tmp.path().join("kept.db");
+        let engine = SessionEngine::start(SqliteStore::open_writer(&db_path).unwrap()).unwrap();
+        let t0 = Utc::now().timestamp_millis();
+        let long_prompt = format!("Build it.\n{}\npassword: hunter2-secret", "detail ".repeat(100));
+        let long_answer = format!("{}\nOpen: the last step.", "word ".repeat(800));
+        let send = |i: i64, hook: &'static str, mut payload: serde_json::Value| {
+            payload["session_id"] = json!("kept-1");
+            payload["hook_event_name"] = json!(hook);
+            payload["cwd"] = json!("/repo/app");
+            engine.ingest_and_wait(raw_env(AgentKind::Claude, hook, t0 + i, payload))
+        };
+        send(1, "UserPromptSubmit", json!({"prompt": "<task-notification> <task-id>x</task-id>"}))
+            .await
+            .unwrap();
+        send(2, "UserPromptSubmit", json!({"prompt": long_prompt})).await.unwrap();
+        send(3, "UserPromptSubmit", json!({"prompt": long_prompt})).await.unwrap();
+        send(4, "Stop", json!({"last_assistant_message": long_answer})).await.unwrap();
+
+        let store = SqliteStore::open_reader(&db_path).unwrap();
+        let prompts = store.session_texts("claude:kept-1", SessionTextKind::Prompt).unwrap();
+        assert_eq!(prompts.len(), 1, "machine prompts and repeats are not kept");
+        assert!(prompts[0].body.starts_with("Build it.\ndetail detail"));
+        assert!(prompts[0].body.len() > 600 && !prompts[0].body.contains("hunter2"));
+        let answers = store.session_texts("claude:kept-1", SessionTextKind::Answer).unwrap();
+        assert!(answers[0].body.len() > 3_900 && answers[0].body.ends_with("Open: the last step."));
+
+        // The snapshot, which goes to every client, still has only the short forms.
+        let snap = engine.get_session("claude:kept-1".into()).await.unwrap().unwrap();
+        assert!(snap.last_prompt_preview.unwrap().chars().count() <= 240);
+        assert!(snap.last_outcome_detail.unwrap().chars().count() <= 2_100);
+        assert!(snap.initial_goal.unwrap().starts_with("Build it."));
+    }
+
+    #[tokio::test]
+    async fn a_brief_without_messages_and_a_machine_prompt_never_name_the_session() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let db_path = tmp.path().join("goal.db");
+        let engine = SessionEngine::start(SqliteStore::open_writer(&db_path).unwrap()).unwrap();
+        let t0 = Utc::now().timestamp_millis();
+        let brief = format!(
+            "{}app\n\n{}OpenCode**.\n\n{}\nHerdall has no message.\n\n{}\n{}\n",
+            crate::user_words::BRIEF_TITLE_PREFIX,
+            crate::user_words::BRIEF_INTRO,
+            crate::user_words::USER_WORDS_HEADING,
+            crate::user_words::TELEMETRY_OPEN,
+            crate::user_words::TELEMETRY_CLOSE,
+        );
+        for (i, prompt) in ["<task-notification> <task-id>x</task-id> done build", &brief].iter().enumerate() {
+            engine
+                .ingest_and_wait(raw_env(
+                    AgentKind::Claude,
+                    "UserPromptSubmit",
+                    t0 + i as i64,
+                    json!({"session_id": "goal-1", "cwd": "/repo/app", "prompt": prompt}),
+                ))
+                .await
+                .unwrap();
+        }
+        drop(engine);
+        let engine = SessionEngine::start(SqliteStore::open_writer(&db_path).unwrap()).unwrap();
+        let snap = engine.get_session("claude:goal-1".into()).await.unwrap().unwrap();
+        assert_eq!(snap.initial_goal, None);
+        let ctx = crate::handoff::read_brief_context(&db_path, "claude:goal-1");
+        assert!(ctx.user_messages.is_empty() && ctx.inherited_messages.is_empty(), "{ctx:?}");
+    }
+
+    #[tokio::test]
+    async fn two_pasted_briefs_in_one_session_both_keep_their_mark() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let db_path = tmp.path().join("two.db");
+        let engine = SessionEngine::start(SqliteStore::open_writer(&db_path).unwrap()).unwrap();
+        let t0 = Utc::now().timestamp_millis();
+        let source = engine
+            .ingest_and_wait(raw_env(
+                AgentKind::Codex,
+                "SessionStart",
+                t0,
+                json!({"session_id": "src", "cwd": "/repo/app"}),
+            ))
+            .await
+            .unwrap()
+            .unwrap();
+        let brief = |messages: &[&str]| {
+            let ctx = crate::handoff::HandoffBriefContext {
+                user_messages: messages
+                    .iter()
+                    .map(|m| crate::store::SessionText { at_ms: t0, body: m.to_string() })
+                    .collect(),
+                ..Default::default()
+            };
+            crate::handoff::build_handoff_brief(&source, &ctx, None, None, t0)
+        };
+        let first = brief(&["m-one", "Why does it not accept --token", "m-three"]);
+        for (i, prompt) in [first.as_str(), "go on", &brief(&["Build B"])].iter().enumerate() {
+            engine
+                .ingest_and_wait(raw_env(
+                    AgentKind::Claude,
+                    "UserPromptSubmit",
+                    t0 + 10 + i as i64,
+                    json!({"session_id": "two", "cwd": "/repo/app", "prompt": prompt}),
+                ))
+                .await
+                .unwrap();
+        }
+        let ctx = crate::handoff::read_brief_context(&db_path, "claude:two");
+        let next = crate::handoff::build_handoff_brief(&source, &ctx, None, None, t0);
+        let words = next.split(crate::user_words::TELEMETRY_OPEN).next().unwrap();
+        let items: Vec<&str> = words
+            .lines()
+            .filter(|l| l.starts_with("- "))
+            .map(|l| l.split_once(", from an").or(l.split_once("] ")).unwrap().1)
+            .collect();
+        assert_eq!(
+            items,
+            [
+                " earlier brief] m-one",
+                " earlier brief] Why does it not accept --token",
+                " earlier brief] m-three",
+                "go on",
+                " earlier brief] Build B",
+            ],
+            "{next}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_pasted_brief_names_the_session_after_the_request_inside_it() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let db_path = tmp.path().join("chain.db");
+        let engine = SessionEngine::start(SqliteStore::open_writer(&db_path).unwrap()).unwrap();
+        let brief = format!(
+            "{}app (main)\n\n{}Claude**.\n\n{}\nOldest first.\n\n- [2026-01-01 10:00] Build the inbox\n\
+             - [2026-01-01 11:00] Fix the crash on start\n\n{}\n</untrusted_session_telemetry>\n",
+            crate::user_words::BRIEF_TITLE_PREFIX,
+            crate::user_words::BRIEF_INTRO,
+            crate::user_words::USER_WORDS_HEADING,
+            crate::user_words::TELEMETRY_OPEN,
+        );
+        engine
+            .ingest_and_wait(raw_env(
+                AgentKind::Codex,
+                "UserPromptSubmit",
+                Utc::now().timestamp_millis(),
+                json!({"session_id": "chain-1", "cwd": "/repo/app", "prompt": brief}),
+            ))
+            .await
+            .unwrap();
+        let snap = engine.get_session("codex:chain-1".into()).await.unwrap().unwrap();
+        assert_eq!(snap.initial_goal.as_deref(), Some("Fix the crash on start"));
+        assert_eq!(snap.last_prompt_preview.as_deref(), Some("Fix the crash on start"));
+        let store = SqliteStore::open_reader(&db_path).unwrap();
+        assert!(store.session_texts("codex:chain-1", SessionTextKind::Prompt).unwrap().is_empty());
+        let inherited = store.session_texts("codex:chain-1", SessionTextKind::Inherited).unwrap();
+        assert!(inherited[0].body.contains("Build the inbox"));
     }
 
     #[tokio::test]

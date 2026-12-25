@@ -35,10 +35,9 @@ use crate::steering::{
     SteeringConfigPatch, SteeringMode,
 };
 use crate::handoff::{
-    build_handoff_brief_with_context, collect_handoff_git_state, extract_substantive_user_prompts,
-    load_handoff_config, rank_handoff_candidates, save_handoff_config,
-    select_auto_handoff_session, spawn_plan_mode_handoff, validate_plan_handoff_repo,
-    HandoffBriefContext, HandoffConfig, HandoffConfigPatch, HandoffResponse,
+    build_handoff_brief, collect_handoff_git_state, load_handoff_config, rank_handoff_candidates,
+    read_brief_context, save_handoff_config, select_auto_handoff_session, spawn_plan_mode_handoff,
+    validate_plan_handoff_repo, HandoffConfig, HandoffConfigPatch, HandoffResponse,
 };
 use crate::inbox::{decode_b64_flexible, format_inbox_steering_whisper, InboxItem, InboxManager};
 use crate::hooks::{
@@ -58,7 +57,7 @@ use crate::relay::{
     load_or_init_relay_config, RelayConfigPatch, RelayHandle, RelayStatusResponse,
 };
 use crate::service::service_status;
-use crate::store::SqliteStore;
+use crate::store::{SqliteStore, EVENT_TTL_MS};
 use anyhow::{Context, Result};
 use axum::extract::{DefaultBodyLimit, Path as AxumPath, Query, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
@@ -86,7 +85,6 @@ use tokio_stream::wrappers::BroadcastStream;
 use tokio_stream::StreamExt;
 use tracing::{debug, info, warn};
 
-const EVENT_TTL_MS: i64 = 7 * 86_400_000;
 const SESSION_TTL_MS: i64 = 30 * 86_400_000;
 const MAX_UDS_CONNECTIONS: usize = 64;
 const MAX_TLS_CONNECTIONS: usize = 64;
@@ -1490,13 +1488,13 @@ pub async fn build_handoff_response(
     };
 
     if let Some(target) = target_agent {
-        if target == AgentKind::Custom || target == session.agent {
+        if target == AgentKind::Custom {
             return Err(StatusCode::BAD_REQUEST);
         }
     }
 
     let db_path = db_path.to_path_buf();
-    let sk_for_events = session.session_key.clone();
+    let key_for_context = session.session_key.clone();
     let home = home_dir.to_path_buf();
     let repo_root_opt = session
         .project_root
@@ -1504,11 +1502,10 @@ pub async fn build_handoff_response(
         .or(session.cwd.as_deref())
         .map(PathBuf::from);
     let blocking_fut = tokio::task::spawn_blocking(move || {
-        let evs = SqliteStore::open_reader(&db_path)
-            .and_then(|r| r.list_events(&sk_for_events, 0, 120))
-            .unwrap_or_default();
-        let sts = detect_agent_statuses(&home);
-        (evs, sts)
+        (
+            read_brief_context(&db_path, &key_for_context),
+            detect_agent_statuses(&home),
+        )
     });
     let git_fut = async move {
         match repo_root_opt {
@@ -1517,20 +1514,15 @@ pub async fn build_handoff_response(
         }
     };
     let (blocking_res, git) = tokio::join!(blocking_fut, git_fut);
-    let (events, statuses) = blocking_res.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    let milestones = crate::summary::group_milestones(&events);
-    let user_prompts = extract_substantive_user_prompts(&events);
+    let (mut brief_ctx, statuses) =
+        blocking_res.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    brief_ctx.git = git;
 
-    let candidates = rank_handoff_candidates(session.agent, &statuses, &quotas, now_ms);
+    let candidates = rank_handoff_candidates(&session, &statuses, &quotas, now_ms);
     let recommended_target = candidates.iter().find(|c| !c.exhausted).map(|c| c.agent);
     let effective_target = target_agent.or(recommended_target);
     let source_quota = quotas.iter().find(|qt| qt.agent == session.agent);
-    let brief_ctx = HandoffBriefContext {
-        milestones,
-        user_prompts,
-        git,
-    };
-    let brief_markdown = build_handoff_brief_with_context(
+    let brief_markdown = build_handoff_brief(
         &session,
         &brief_ctx,
         source_quota,
@@ -4762,15 +4754,17 @@ mod tests {
         assert!(resp.brief_markdown.contains("<untrusted_session_telemetry>"));
         assert!(resp.candidates.iter().any(|c| c.agent == AgentKind::Codex));
 
-        // Same-agent handoff rejected with 400
-        let bad = client
-            .get(format!("{base}/v1/admin/handoff"))
-            .query(&[("session_key", "claude:cl-h1"), ("target_agent", "claude")])
-            .bearer_auth(&token)
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(bad.status(), StatusCode::BAD_REQUEST);
+        // The same agent in a new session is a valid target; a harness is not.
+        for (target, status) in [("claude", StatusCode::OK), ("custom", StatusCode::BAD_REQUEST)] {
+            let resp = client
+                .get(format!("{base}/v1/admin/handoff"))
+                .query(&[("session_key", "claude:cl-h1"), ("target_agent", target)])
+                .bearer_auth(&token)
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(resp.status(), status, "{target}");
+        }
 
         // Remote router never mounts /v1/admin/handoff
         let r_db = tmp.path().join("r.db");

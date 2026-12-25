@@ -21,6 +21,10 @@ pub const TAIL_MAX_BYTES: usize = 512 * 1024;
 pub const TAIL_MAX_BUDGET: Duration = Duration::from_millis(10);
 
 pub const QUOTA_RESET_GRACE_MS: i64 = 60_000;
+/// How long a window is still sent to clients after its reset. Claude continues a stopped session a
+/// minute or two after the reset, and until then the apps' wait advice needs the reset time. Limit
+/// lists hide such a window themselves after `QUOTA_RESET_GRACE_MS`.
+pub const QUOTA_RETAIN_AFTER_RESET_MS: i64 = 10 * 60_000;
 pub const QUOTA_FRESHNESS_KEEPALIVE_MS: i64 = 10 * 60 * 1000;
 pub const QUOTA_SHORT_WINDOW_TTL_MS: i64 = 6 * 60 * 60 * 1000;
 pub const QUOTA_MAX_AGE_MS: i64 = 24 * 60 * 60 * 1000;
@@ -446,7 +450,17 @@ pub fn parse_resets_at_ms(val: &Value) -> Option<i64> {
     None
 }
 
+/// The windows that count for a decision or an alert right now.
 pub fn filter_quota_windows(quota: &AgentQuota, now_ms: i64) -> Option<AgentQuota> {
+    windows_with_grace(quota, now_ms, QUOTA_RESET_GRACE_MS)
+}
+
+/// The windows the daemon keeps and sends to clients (`QUOTA_RETAIN_AFTER_RESET_MS`).
+pub fn retained_quota_windows(quota: &AgentQuota, now_ms: i64) -> Option<AgentQuota> {
+    windows_with_grace(quota, now_ms, QUOTA_RETAIN_AFTER_RESET_MS)
+}
+
+fn windows_with_grace(quota: &AgentQuota, now_ms: i64, grace_ms: i64) -> Option<AgentQuota> {
     if now_ms - quota.updated_at_ms > QUOTA_MAX_AGE_MS {
         return None;
     }
@@ -455,7 +469,7 @@ pub fn filter_quota_windows(quota: &AgentQuota, now_ms: i64) -> Option<AgentQuot
         .iter()
         .filter(|w| {
             if let Some(reset) = w.resets_at_ms {
-                now_ms < reset + QUOTA_RESET_GRACE_MS
+                now_ms < reset + grace_ms
             } else {
                 let ttl = if w.label.eq_ignore_ascii_case("5h") {
                     QUOTA_SHORT_WINDOW_TTL_MS
@@ -499,7 +513,7 @@ pub fn quotas_changed_or_refreshed(prev: &[AgentQuota], next: &[AgentQuota]) -> 
 
 pub fn visible_quotas(map: &BTreeMap<AgentKind, AgentQuota>, now_ms: i64) -> Vec<AgentQuota> {
     map.values()
-        .filter_map(|q| filter_quota_windows(q, now_ms))
+        .filter_map(|q| retained_quota_windows(q, now_ms))
         .collect()
 }
 
@@ -1761,6 +1775,9 @@ mod tests {
         let kept2 = filter_quota_windows(&q, t0 + 10_000 + 60_000).unwrap();
         assert_eq!(kept2.windows.len(), 1);
         assert_eq!(kept2.windows[0].label, "7d");
+        // Clients still get it for ten minutes, for the wait advice.
+        assert_eq!(retained_quota_windows(&q, t0 + 10_000 + 599_000).unwrap().windows.len(), 2);
+        assert_eq!(retained_quota_windows(&q, t0 + 10_000 + 600_000).unwrap().windows.len(), 1);
 
         // Older than 24h -> whole quota drops
         assert!(filter_quota_windows(&q, t0 + QUOTA_MAX_AGE_MS + 1).is_none());

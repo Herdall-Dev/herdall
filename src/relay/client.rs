@@ -8,7 +8,8 @@ use crate::engine::SessionEngine;
 use crate::file_preview::{FilePreviewConfig, FilePreviewRequest, FilePreviewService};
 use crate::gate::{GateBroker, GateDecision};
 use crate::handoff::{
-    build_handoff_brief, spawn_plan_mode_handoff, validate_plan_handoff_repo, HandoffConfig,
+    build_handoff_brief, spawn_plan_mode_handoff, validate_plan_handoff_repo, HandoffBriefContext,
+    HandoffConfig,
 };
 use crate::inbox::{
     decode_b64_flexible, format_inbox_steering_whisper, InboxChunkInput, InboxManager,
@@ -2056,7 +2057,13 @@ async fn handle_c2h(
                                 .await
                                 .map(|r| r.brief_markdown)
                                 .unwrap_or_else(|_| {
-                                    build_handoff_brief(&sess, &[], None, Some(target), now_ms)
+                                    build_handoff_brief(
+                                        &sess,
+                                        &HandoffBriefContext::default(),
+                                        None,
+                                        Some(target),
+                                        now_ms,
+                                    )
                                 });
                                 let paths = ctx.paths.clone();
                                 match tokio::task::spawn_blocking(move || {

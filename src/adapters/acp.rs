@@ -7,8 +7,7 @@ use crate::protocol::{
 };
 use crate::redact::{
     extract_acp_plan_steps_update, extract_plan_steps_update, redact_secrets,
-    sanitize_tool_human_summary, truncate_utf8,
-};
+    sanitize_tool_human_summary, truncate_utf8, summarize_prompt};
 use serde_json::{json, Map, Value};
 
 fn extract_acp_parent_key(
@@ -149,7 +148,7 @@ fn parse_acp_value(val: &Value, now_ms: i64, env_hints: &EnvHints) -> AcpParsedF
                             .and_then(Value::as_str)
                     })
                 })
-                .map(|s| truncate_utf8(&redact_secrets(s.trim()), 160));
+                .and_then(summarize_prompt);
             EventKind::TurnStarted {
                 prompt_preview: preview,
                 invocation_num: None,
