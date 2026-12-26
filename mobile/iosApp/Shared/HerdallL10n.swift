@@ -308,7 +308,7 @@ enum L10n {
     static var limitsFooter: String {
         tr(
             "limits.footer",
-            defaultValue: "Other agents only report a limit once they hit it."
+            defaultValue: "Most other agents only report a limit once they hit it."
         )
     }
     static func limitsUntil(_ value: String) -> String {

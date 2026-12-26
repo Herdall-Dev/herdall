@@ -2358,13 +2358,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Other agents only report a limit once they hit it."
+            "value": "Most other agents only report a limit once they hit it."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diğer ajanlar sınırlarını ancak ulaşınca bildirir."
+            "value": "Diğer ajanların çoğu sınırını ancak ulaşınca bildirir."
           }
         }
       }

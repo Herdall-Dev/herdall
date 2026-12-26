@@ -219,7 +219,7 @@
     <string name="limits_resets_tomorrow">Yenilenme: yarın %1$s</string>
     <string name="limits_tomorrow">yarın</string>
     <string name="limits_resets_day">Yenilenme: %1$s %2$s</string>
-    <string name="limits_footer">Diğer ajanlar sınırlarını ancak ulaşınca bildirir.</string>
+    <string name="limits_footer">Diğer ajanların çoğu sınırını ancak ulaşınca bildirir.</string>
     <string name="limits_empty_title">Gösterilecek sınır yok</string>
     <string name="limits_empty_text">Claude ve Codex çalışırken ne kadar kaldığını bildirir.</string>
     <string name="week_title">Son 7 gün</string>

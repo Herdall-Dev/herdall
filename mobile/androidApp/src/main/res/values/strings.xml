@@ -219,7 +219,7 @@
     <string name="limits_resets_tomorrow">Resets tomorrow at %1$s</string>
     <string name="limits_tomorrow">tomorrow</string>
     <string name="limits_resets_day">Resets %1$s at %2$s</string>
-    <string name="limits_footer">Other agents only report a limit once they hit it.</string>
+    <string name="limits_footer">Most other agents only report a limit once they hit it.</string>
     <string name="limits_empty_title">No limits to show</string>
     <string name="limits_empty_text">Claude and Codex report what is left while they work.</string>
     <string name="week_title">Last 7 days</string>
