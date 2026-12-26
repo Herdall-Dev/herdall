@@ -7,7 +7,7 @@ extension MacAppModel {
     // MARK: - What is possible
 
     func capabilities(for session: SessionSnapshot) -> HostCapabilities {
-        .local(gate: access.gate, steering: access.steering, agent: session.agent)
+        .local(gate: access.gate, steering: access.steering, handoff: access.handoff, agent: session.agent)
     }
 
     /// "You can answer Claude from here", once per agent until the user has decided.

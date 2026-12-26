@@ -26,6 +26,26 @@ final class ServiceStateTests: XCTestCase {
         )
     }
 
+    func testReplyErrorsGoByTheirCode() {
+        func coded(_ code: String) -> String {
+            plainSentence(for: LocalClientError.httpError(409, "words for a log", code: code))
+        }
+        XCTAssertEqual(coded("text_too_long"), "This is too long. A reply can have 8,000 characters at most.")
+        XCTAssertEqual(coded("not_listening"), "This session does not take messages from Herdall right now. Reply in its window.")
+        XCTAssertEqual(
+            coded("reply_refused"),
+            "The agent did not take your reply. It is busy, asks something or was stopped. Look at its window."
+        )
+        let unconfirmed = "Your reply went out, but nobody confirmed it. Look at the session before you send it again."
+        XCTAssertEqual(coded("reply_unconfirmed"), unconfirmed)
+        XCTAssertEqual(plainSentence(for: LocalClientError.replyUnconfirmed), unconfirmed)
+        // Any other code: the words decide, as before.
+        XCTAssertEqual(
+            plainSentence(for: LocalClientError.httpError(409, "session is currently active", code: "session_active")),
+            "It is already busy again, so your reply was not sent."
+        )
+    }
+
     func testUnknownErrorsNeverShowServerInternals() {
         let unexpected = "Something went wrong in Herdall's background service. Try again."
         XCTAssertEqual(sentence(500, "database is locked (code 5)"), unexpected)

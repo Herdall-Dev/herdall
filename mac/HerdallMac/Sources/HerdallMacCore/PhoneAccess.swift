@@ -108,6 +108,8 @@ public struct SteeringPatch: Equatable, Sendable {
 public struct HandoffPatch: Equatable, Sendable {
     public var allowRemotePlanHandoff: Bool?
     public var allowRemoteIdleReply: Bool?
+    public var openReplyEnabled: Bool?
+    public var allowRemoteOpenReply: Bool?
     public var addRepoRoot: String?
     public var removeRepoRoot: String?
     public var addDeviceId: String?
@@ -116,6 +118,8 @@ public struct HandoffPatch: Equatable, Sendable {
     public init(
         allowRemotePlanHandoff: Bool? = nil,
         allowRemoteIdleReply: Bool? = nil,
+        openReplyEnabled: Bool? = nil,
+        allowRemoteOpenReply: Bool? = nil,
         addRepoRoot: String? = nil,
         removeRepoRoot: String? = nil,
         addDeviceId: String? = nil,
@@ -123,6 +127,8 @@ public struct HandoffPatch: Equatable, Sendable {
     ) {
         self.allowRemotePlanHandoff = allowRemotePlanHandoff
         self.allowRemoteIdleReply = allowRemoteIdleReply
+        self.openReplyEnabled = openReplyEnabled
+        self.allowRemoteOpenReply = allowRemoteOpenReply
         self.addRepoRoot = addRepoRoot
         self.removeRepoRoot = removeRepoRoot
         self.addDeviceId = addDeviceId
@@ -133,6 +139,8 @@ public struct HandoffPatch: Equatable, Sendable {
         HandoffConfig(
             allowRemotePlanHandoff: allowRemotePlanHandoff ?? config.allowRemotePlanHandoff,
             allowRemoteIdleReply: allowRemoteIdleReply ?? config.allowRemoteIdleReply,
+            openReplyEnabled: openReplyEnabled ?? config.openReplyEnabled,
+            allowRemoteOpenReply: allowRemoteOpenReply ?? config.allowRemoteOpenReply,
             allowedRepoRoots: config.allowedRepoRoots.changed(adding: addRepoRoot, removing: removeRepoRoot),
             approvedDeviceIds: config.approvedDeviceIds.changed(adding: addDeviceId, removing: removeDeviceId)
         )
@@ -163,6 +171,8 @@ public enum PhoneRight: String, CaseIterable, Hashable, Sendable {
     case notesNearby
     case notesAway
     case reply
+    /// Into a session that is still open. Has its own switch and is not part of any level.
+    case openReply
     case handoff
 
     static let answering: Set<PhoneRight> = [.answerNearby, .answerAway]
@@ -239,6 +249,7 @@ public struct AccessState: Equatable, Sendable {
         }
         if handoff.approvedDeviceIds.contains(deviceId) {
             if handoff.allowRemoteIdleReply { rights.insert(.reply) }
+            if handoff.openReplyEnabled && handoff.allowRemoteOpenReply { rights.insert(.openReply) }
             if handoff.allowRemotePlanHandoff { rights.insert(.handoff) }
         }
         return rights
@@ -252,7 +263,7 @@ public struct AccessState: Equatable, Sendable {
         let reply = rights.contains(.reply)
         if rights.isEmpty { return .watch }
         if answers && notes && reply { return .watchAnswerAndMessage }
-        if answers && !notes && !reply && !rights.contains(.handoff) { return .watchAndAnswer }
+        if rights.isSubset(of: PhoneRight.answering) { return .watchAndAnswer }
         return .custom
     }
 
@@ -263,9 +274,19 @@ public struct AccessState: Equatable, Sendable {
         if !rights.isDisjoint(with: PhoneRight.answering) { parts.append("answer") }
         if !rights.isDisjoint(with: PhoneRight.notes) { parts.append("send notes and pause") }
         if rights.contains(.reply) { parts.append("continue finished work") }
+        if rights.contains(.openReply) { parts.append("reply to open sessions") }
         if rights.contains(.handoff) { parts.append("start handoffs") }
         guard let last = parts.popLast() else { return "It can only watch." }
         return "It can \(parts.isEmpty ? last : parts.joined(separator: ", ") + " and " + last)."
+    }
+
+    /// What picking a level gives. The highest one joins the list that replies to open sessions use
+    /// too, so it says so while their switch for phones is on.
+    public func explanation(of level: PhoneLevel) -> String {
+        guard level == .watchAnswerAndMessage, handoff.openReplyEnabled, handoff.allowRemoteOpenReply else {
+            return level.explanation
+        }
+        return "Also send notes, pause an agent, continue finished work and reply to open sessions."
     }
 
     /// "Only on this network." when a phone's rights stop at Wi-Fi, or the other way round.

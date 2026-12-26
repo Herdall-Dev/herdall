@@ -56,6 +56,9 @@ final class MacAppModel {
     var setupStatus: SetupStatusResponse?
     var relayStatus: RelayStatusResponse?
     var access = AccessState()
+    var openReplyStatus: OpenReplyStatus?
+    /// The daemon is adding its part to the agents, which can take half a minute.
+    var isSettingUpOpenReplies = false
     /// Phones or switches a change would also wake; the settings ask before going on.
     var accessQuestion: AccessQuestion?
     var filePreviewConfig: FilePreviewConfig = FilePreviewConfig(mode: "off", allowRemote: false)

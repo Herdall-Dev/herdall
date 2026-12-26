@@ -26,7 +26,7 @@ struct InlineMessageField: View {
             .controlSize(.large)
             .disabled(model.progress[session.sessionKey] == .sending)
         } else if let reason = box.reason {
-            BoxReason(session: session, reason: reason)
+            BoxReason(session: session, reason: reason, canTurnOnReplies: box.canTurnOnOpenReplies)
         }
     }
 }
@@ -61,7 +61,7 @@ struct MessageBar: View {
             }
             .disabled(model.progress[session.sessionKey] == .sending)
         } else if let reason = box.reason {
-            BoxReason(session: session, reason: reason)
+            BoxReason(session: session, reason: reason, canTurnOnReplies: box.canTurnOnOpenReplies)
         }
     }
 }
@@ -70,6 +70,7 @@ struct MessageBar: View {
 private struct BoxReason: View {
     let session: SessionSnapshot
     let reason: String
+    let canTurnOnReplies: Bool
     @Environment(MacAppModel.self) private var model
 
     private var notesAreOff: Bool {
@@ -85,6 +86,15 @@ private struct BoxReason: View {
                 Spacer(minLength: 0)
                 Button("Turn on notes") { Task { await model.setNotesOnThisMac(true) } }
                     .disabled(model.setupBusy)
+            } else if canTurnOnReplies {
+                Spacer(minLength: 0)
+                if model.isSettingUpOpenReplies {
+                    ProgressView().controlSize(.small)
+                    Text("Setting up").foregroundStyle(Theme.quiet)
+                } else {
+                    Button("Turn on replies") { model.turnOnOpenReplies(for: session) }
+                        .disabled(model.setupBusy)
+                }
             }
         }
         .font(.callout)

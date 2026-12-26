@@ -91,7 +91,7 @@ public struct AnswerState: Hashable, Sendable {
 public enum MessageBoxKind: String, CaseIterable, Hashable, Sendable {
     /// Queue a note (`enqueueSteering` with `MessageBox.noteMode`).
     case runningNote
-    /// Continue a finished session (`replyIdleSession`).
+    /// Send the next message to a finished session, open or closed (`replyIdleSession`).
     case reply
     /// Free text answer to the open question (`decideGate` with `.allow` and `answers`).
     case answer
@@ -110,6 +110,8 @@ public struct MessageBox: Hashable, Sendable {
     public let noteMode: SteeringMode?
     /// What to say once a note is queued; set together with `noteMode`.
     public let noteConfirmation: String?
+    /// True on the computer itself when only its switch for replies to open sessions is missing.
+    public let canTurnOnOpenReplies: Bool
 
     public var isAvailable: Bool { kind != .unavailable }
 
@@ -118,39 +120,58 @@ public struct MessageBox: Hashable, Sendable {
         placeholder: String = "",
         reason: String? = nil,
         noteMode: SteeringMode? = nil,
-        noteConfirmation: String? = nil
+        noteConfirmation: String? = nil,
+        canTurnOnOpenReplies: Bool = false
     ) {
         self.kind = kind
         self.placeholder = placeholder
         self.reason = reason
         self.noteMode = noteMode
         self.noteConfirmation = noteConfirmation
+        self.canTurnOnOpenReplies = canTurnOnOpenReplies
     }
 }
 
 /// What this app may do. Phones get it from the computer; the Mac app builds it from the settings
-/// with `local(gate:steering:agent:)`.
+/// with `local(gate:steering:handoff:agent:)`.
 public struct HostCapabilities: Hashable, Sendable {
     public var canApprove: Bool
     public var canSteer: Bool
     public var idleReplyEnabled: Bool
+    /// The computer's switch for messages into open sessions.
+    public var openReplyEnabled: Bool
+    /// Whether this app may use it. The same as `openReplyEnabled` on the computer itself.
+    public var remoteOpenReplyEnabled: Bool
     /// True on the computer itself, where `PendingGateInfo.remoteAllowed` (about phones) does not apply.
     public var isLocal: Bool
 
-    public init(canApprove: Bool = false, canSteer: Bool = false, idleReplyEnabled: Bool = false, isLocal: Bool = false) {
+    public init(
+        canApprove: Bool = false,
+        canSteer: Bool = false,
+        idleReplyEnabled: Bool = false,
+        openReplyEnabled: Bool = false,
+        remoteOpenReplyEnabled: Bool = false,
+        isLocal: Bool = false
+    ) {
         self.canApprove = canApprove
         self.canSteer = canSteer
         self.idleReplyEnabled = idleReplyEnabled
+        self.openReplyEnabled = openReplyEnabled
+        self.remoteOpenReplyEnabled = remoteOpenReplyEnabled
         self.isLocal = isLocal
     }
 
-    /// The Mac app's own rights for one agent. Replies to finished sessions are always open on loopback.
-    public static func local(gate: GateConfig, steering: SteeringConfig, agent: AgentKind) -> HostCapabilities {
+    /// The Mac app's own rights for one agent. Continuing a closed session is always open on loopback.
+    public static func local(
+        gate: GateConfig, steering: SteeringConfig, handoff: HandoffConfig, agent: AgentKind
+    ) -> HostCapabilities {
         HostCapabilities(
             // `herdall acp` is an explicit opt-in bridge and is not part of `enabledAgents`.
             canApprove: gate.enabled && gate.allowLocalMac && (agent == .custom || gate.enabledAgents.contains(agent)),
             canSteer: steering.enabled && steering.allowLocalMac,
             idleReplyEnabled: true,
+            openReplyEnabled: handoff.openReplyEnabled,
+            remoteOpenReplyEnabled: handoff.openReplyEnabled,
             isLocal: true
         )
     }
@@ -934,7 +955,10 @@ struct InboxPresenter {
             noteMode: noteMode,
             noteConfirmation: confirmation
         )
-        func unavailable(_ reason: String) -> MessageBox { MessageBox(kind: .unavailable, reason: reason) }
+        let reply = MessageBox(kind: .reply, placeholder: strings.pick("Reply to \(agent)", "Yanıtını yaz"))
+        func unavailable(_ reason: String, canTurnOnOpenReplies: Bool = false) -> MessageBox {
+            MessageBox(kind: .unavailable, reason: reason, canTurnOnOpenReplies: canTurnOnOpenReplies)
+        }
 
         switch session.status {
         case .waitingInput:
@@ -970,7 +994,6 @@ struct InboxPresenter {
             return noteMode == nil ? unavailable(strings.notesOff(host: host)) : note
 
         case .error, .idle, .ended, .stale:
-            let canResume = session.supportsIdleCliResume && session.status != .stale
             if advice?.kind == .wait {
                 return unavailable(strings.pick(
                     "\(agent) hit its usage limit.", "\(agent) kullanım sınırına ulaştı."
@@ -982,11 +1005,39 @@ struct InboxPresenter {
                     "\(agent) kullanım sınırına ulaştı. Başka bir ajanla devam et."
                 ))
             }
-            if canResume && capabilities.idleReplyEnabled {
-                return MessageBox(kind: .reply, placeholder: strings.pick("Reply to \(agent)", "Yanıtını yaz"))
+            let isSwitchMissing = capabilities.isLocal && !capabilities.openReplyEnabled
+            switch session.replyRoute {
+            case nil, "closed":
+                break
+            case "open":
+                return capabilities.remoteOpenReplyEnabled
+                    ? reply
+                    : unavailable(strings.openRepliesOff(host: host), canTurnOnOpenReplies: isSwitchMissing)
+            case "setup":
+                return capabilities.openReplyEnabled
+                    ? unavailable(strings.pick(
+                        "This session does not take messages yet. Reply in its window, or open it again once.",
+                        "Bu oturum henüz mesaj almıyor. Penceresinden yanıtla ya da oturumu bir kez yeniden aç."
+                    ))
+                    : unavailable(
+                        strings.openReplyNeedsSwitch(agent: agent, host: host), canTurnOnOpenReplies: isSwitchMissing
+                    )
+            case "stopped":
+                return unavailable(strings.pick(
+                    "You stopped \(agent). Type in its window to go on.",
+                    "\(agent) durduruldu. Devam etmek için penceresine yaz."
+                ))
+            default:
+                return unavailable(strings.pick(
+                    "\(agent) is still open. Reply in its window.", "\(agent) hâlâ açık. Penceresinden yanıtla."
+                ))
             }
-            // A note still reaches an open session at its next step, as it always did.
-            if noteMode != nil && session.status != .ended { return note }
+            // Without a route (an older daemon) nobody knows whether a stale session is still open.
+            let isClosed = session.replyRoute != nil
+            let canResume = session.supportsIdleCliResume && (isClosed || session.status != .stale)
+            if canResume && capabilities.idleReplyEnabled { return reply }
+            // An older daemon still takes a note for the next step.
+            if !isClosed && noteMode != nil && session.status != .ended { return note }
             if canResume { return unavailable(strings.repliesOff(host: host)) }
             return unavailable(strings.cannotContinueHere(agent: agent, host: host))
         }
@@ -1214,6 +1265,33 @@ struct InboxStrings {
         return pick(
             "Replies from this device are off. You can switch them on in Herdall \(hostPlace(host)).",
             "Bu cihazdan yanıt gönderme kapalı. \(switchOnPlaceTr(host)) açabilirsin."
+        )
+    }
+
+    func openRepliesOff(host: String?) -> String {
+        guard let host else {
+            return pick(
+                "Replies to open sessions are off. You can switch them on in Settings.",
+                "Açık oturumlara yanıt kapalı. Ayarlar'dan açabilirsin."
+            )
+        }
+        return pick(
+            "Replies to open sessions are off for this phone. You can switch them on in Herdall \(hostPlace(host)).",
+            "Açık oturumlara yanıt bu telefon için kapalı. \(switchOnPlaceTr(host)) açabilirsin."
+        )
+    }
+
+    /// The session is open and the computer's switch is off.
+    func openReplyNeedsSwitch(agent: String, host: String?) -> String {
+        guard let host else {
+            return pick(
+                "\(agent) is still open. Herdall can send your reply there once that is switched on.",
+                "\(agent) hâlâ açık. Bu özellik açılınca Herdall yanıtını oraya gönderebilir."
+            )
+        }
+        return pick(
+            "\(agent) is still open. Herdall \(hostPlace(host)) can send your reply there once that is switched on.",
+            "\(agent) hâlâ açık. Bu özellik \(hostPlace(host)) açılınca Herdall yanıtını oraya gönderebilir."
         )
     }
 

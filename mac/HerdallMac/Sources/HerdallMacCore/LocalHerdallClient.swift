@@ -4,12 +4,16 @@ import Foundation
 public enum LocalClientError: Error {
     case missingToken
     case invalidResponse
-    case httpError(Int, String)
+    /// `code` is the daemon's stable name for the error, when it sent one.
+    case httpError(Int, String, code: String? = nil)
+    /// A reply was sent and the connection ended before the answer: it may have arrived.
+    case replyUnconfirmed
 }
 
 public final class LocalHerdallClient {
     public let herdallRoot: URL
     private let session: URLSession
+    private let slowSession: URLSession
     private let streamSession: URLSession
     private let decoder = JSONDecoder()
     private let encoder = JSONEncoder()
@@ -28,6 +32,13 @@ public final class LocalHerdallClient {
         cfg.timeoutIntervalForResource = 15
         cfg.connectionProxyDictionary = [:]
         self.session = URLSession(configuration: cfg)
+
+        // For calls that wait for an agent (up to 25 s) or set agents up (up to 30 s).
+        let slowCfg = URLSessionConfiguration.ephemeral
+        slowCfg.timeoutIntervalForRequest = 45
+        slowCfg.timeoutIntervalForResource = 45
+        slowCfg.connectionProxyDictionary = [:]
+        self.slowSession = URLSession(configuration: slowCfg)
 
         let sseCfg = URLSessionConfiguration.ephemeral
         sseCfg.timeoutIntervalForRequest = 45
@@ -74,12 +85,14 @@ public final class LocalHerdallClient {
         return req
     }
 
-    private func perform<T: Decodable>(_ req: URLRequest) async throws -> T {
-        let (data, resp) = try await session.data(for: req)
+    private func perform<T: Decodable>(_ req: URLRequest, isSlow: Bool = false) async throws -> T {
+        let (data, resp) = try await (isSlow ? slowSession : session).data(for: req)
         guard let http = resp as? HTTPURLResponse else { throw LocalClientError.invalidResponse }
         guard (200...299).contains(http.statusCode) else {
             let text = String(data: data, encoding: .utf8) ?? ""
-            throw LocalClientError.httpError(http.statusCode, text)
+            throw LocalClientError.httpError(
+                http.statusCode, text, code: http.value(forHTTPHeaderField: "x-herdall-error-code")
+            )
         }
         return try decoder.decode(T.self, from: data)
     }
@@ -265,12 +278,21 @@ public final class LocalHerdallClient {
         var dict: [String: Any] = [:]
         if let allowed = patch.allowRemotePlanHandoff { dict["allow_remote_plan_handoff"] = allowed }
         if let allowed = patch.allowRemoteIdleReply { dict["allow_remote_idle_reply"] = allowed }
+        if let enabled = patch.openReplyEnabled { dict["open_reply_enabled"] = enabled }
+        if let allowed = patch.allowRemoteOpenReply { dict["allow_remote_open_reply"] = allowed }
         if let addRepoRoot = patch.addRepoRoot { dict["add_repo_root"] = addRepoRoot }
         if let removeRepoRoot = patch.removeRepoRoot { dict["remove_repo_root"] = removeRepoRoot }
         if let addDeviceId = patch.addDeviceId { dict["add_device_id"] = addDeviceId }
         if let removeDeviceId = patch.removeDeviceId { dict["remove_device_id"] = removeDeviceId }
         let body = try JSONSerialization.data(withJSONObject: dict)
-        return try await perform(try makeRequest(path: "/v1/admin/handoff-config", method: "POST", body: body))
+        return try await perform(
+            try makeRequest(path: "/v1/admin/handoff-config", method: "POST", body: body),
+            isSlow: patch.openReplyEnabled != nil
+        )
+    }
+
+    public func fetchOpenReplyStatus() async throws -> OpenReplyStatus {
+        try await perform(try makeRequest(path: "/v1/admin/open-reply"))
     }
 
     public func launchPlanModeHandoff(sessionKey: String, targetAgent: AgentKind) async throws -> HandoffLaunchResponse {
@@ -282,11 +304,17 @@ public final class LocalHerdallClient {
         return try await perform(try makeRequest(path: "/v1/handoff/launch", method: "POST", body: body))
     }
 
-    /// Continues a finished Claude, Codex or Gemini session with `text`. The daemon refuses it while
-    /// the session runs or waits (HTTP 409); `SessionSnapshot.messageBox` says when to offer it.
+    /// Sends `text` into a finished session that is still open, or continues a closed one in a new run.
+    /// The daemon refuses it while the session runs or waits (HTTP 409); `SessionSnapshot.messageBox`
+    /// says when to offer it. A lost connection is no proof that nothing arrived.
     public func replyIdleSession(sessionKey: String, text: String) async throws -> SessionReplyResponse {
         let body = try JSONSerialization.data(withJSONObject: ["session_key": sessionKey, "text": text])
-        return try await perform(try makeRequest(path: "/v1/session/reply", method: "POST", body: body))
+        let request = try makeRequest(path: "/v1/session/reply", method: "POST", body: body)
+        do {
+            return try await perform(request, isSlow: true)
+        } catch let error as URLError where error.code == .timedOut || error.code == .networkConnectionLost {
+            throw LocalClientError.replyUnconfirmed
+        }
     }
 
     public func syncHooks(agents: [AgentKind], installBin: Bool = true) async throws -> AdminHooksSyncResponse {
@@ -295,7 +323,8 @@ public final class LocalHerdallClient {
             let install_bin: Bool
         }
         let body = try encoder.encode(Payload(agents: agents, install_bin: installBin))
-        return try await perform(try makeRequest(path: "/v1/admin/hooks/sync", method: "POST", body: body))
+        // With replies on, it also runs the agents' own plugin commands.
+        return try await perform(try makeRequest(path: "/v1/admin/hooks/sync", method: "POST", body: body), isSlow: true)
     }
 
     public func updateBridgeConfig(enabled: Bool, advertiseMdns: Bool = true) async throws -> AdminBridgeConfigResponse {

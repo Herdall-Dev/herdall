@@ -8,8 +8,10 @@ public func plainSentence(for error: Error) -> String {
     switch error {
     case LocalClientError.missingToken:
         return PlainError.notRunning
-    case LocalClientError.httpError(let status, let body):
-        return PlainError.sentence(status: status, body: body)
+    case LocalClientError.httpError(let status, let body, let code):
+        return code.flatMap { PlainError.coded[$0] } ?? PlainError.sentence(status: status, body: body)
+    case LocalClientError.replyUnconfirmed:
+        return PlainError.replyUnconfirmed
     case LocalClientError.invalidResponse, is DecodingError:
         return PlainError.unexpected
     case let error as URLError:
@@ -25,6 +27,18 @@ private enum PlainError {
     static let notRunning = "Herdall's background service is not running."
     static let unexpected = "Something went wrong in Herdall's background service. Try again."
 
+    static let replyUnconfirmed =
+        "Your reply went out, but nobody confirmed it. Look at the session before you send it again."
+
+    /// By the daemon's stable codes (`src/phone_error.rs`).
+    static let coded = [
+        "text_too_long": "This is too long. A reply can have 8,000 characters at most.",
+        "text_is_command": "Begin with a word. With this sign the agent would run it as a command.",
+        "not_listening": "This session does not take messages from Herdall right now. Reply in its window.",
+        "reply_refused": "The agent did not take your reply. It is busy, asks something or was stopped. Look at its window.",
+        "reply_unconfirmed": replyUnconfirmed,
+    ]
+
     /// Parts of the daemon's own messages (`src/server.rs`, `gate.rs`, `steering.rs`, `handoff.rs`, `relay/mod.rs`).
     private static let known: [(part: String, sentence: String)] = [
         ("already resolved or expired", "This request is no longer open. It was already answered or ran out of time."),
@@ -37,6 +51,7 @@ private enum PlainError {
         ("queued steering notes", "Too many notes are waiting already. Clear them first."),
         ("steering note is empty", "There is nothing to send."),
         ("reply prompt cannot be empty", "There is nothing to send."),
+        ("still on its way", "Your last reply to this session is still on its way. Wait a moment."),
         ("too many concurrent", "Too many agents were started from here already. Wait until one has finished."),
         ("is not in the Mac Baton Pass", "This folder is not in your list of work folders."),
         ("workspace directory", "The folder of this session is no longer there."),

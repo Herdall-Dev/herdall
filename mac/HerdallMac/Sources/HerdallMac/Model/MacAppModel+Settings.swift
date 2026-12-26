@@ -11,12 +11,14 @@ extension MacAppModel {
         async let fresh = try? client.readAccess()
         async let preview = try? client.fetchFilePreviewConfig()
         async let seconds = try? client.fetchLongTurnNotifySeconds()
+        async let openReply = try? client.fetchOpenReplyStatus()
         if let status = await status { setupStatus = status }
         if let devices = await devices { pairedDevices = devices.filter { $0.revokedAtMs == nil } }
         if let relay = await relay { relayStatus = relay }
         if let fresh = await fresh { access = fresh }
         if let preview = await preview { filePreviewConfig = preview }
         if let seconds = await seconds { longTurnSeconds = seconds }
+        if let openReply = await openReply { openReplyStatus = openReply }
     }
 
     /// What is left to do before this agent shows up; nil when it is ready.
@@ -64,7 +66,9 @@ extension MacAppModel {
         let others = phoneNames(plan.wouldAlsoGain)
         var message = "\(others.sentenceStart) was set up for this before. Switching it on would give it access again."
         if !plan.wouldLose.isEmpty {
-            message += " Leaving it out also takes away handoffs from \(phoneNames(plan.wouldLose))."
+            let rights = plan.wouldLose.reduce(into: Set<PhoneRight>()) { $0.formUnion(access.rights(of: $1)) }
+            let lost = [rights.contains(.handoff) ? "handoffs" : nil, rights.contains(.openReply) ? "replies to open sessions" : nil]
+            message += " Leaving it out also takes away \(lost.compactMap { $0 }.joined(separator: " and ")) from \(phoneNames(plan.wouldLose))."
         }
         return AccessQuestion(
             subject: .level(deviceId: plan.deviceId, plan.level),
@@ -120,18 +124,34 @@ extension MacAppModel {
     }
 
     private func switchQuestion(_ changes: [AccessChange], gaining: [String]) -> AccessQuestion {
-        AccessQuestion(
+        let next = access.applying(changes)
+        let isOpenReply = gaining.contains { next.rights(of: $0).subtracting(access.rights(of: $0)).contains(.openReply) }
+        return AccessQuestion(
             subject: .switches(changes),
             phoneIds: gaining,
             title: "Give phones more access?",
-            message: "This also lets \(phoneNames(gaining)) do more. You can change one phone at a time in Phones."
+            message: isOpenReply
+                ? "This also lets \(phoneNames(gaining)) reply to open sessions, as if you typed in that window."
+                : "This also lets \(phoneNames(gaining)) do more. You can change one phone at a time in Phones."
         )
     }
 
     private func send(_ changes: [AccessChange]) async throws {
-        defer { Task { if let fresh = try? await client.readAccess() { access = fresh } } }
+        let setsUpAgents = changes.contains {
+            if case .handoff(let patch) = $0 { return patch.openReplyEnabled != nil } else { return false }
+        }
+        if setsUpAgents { isSettingUpOpenReplies = true }
+        defer {
+            if setsUpAgents { isSettingUpOpenReplies = false }
+            Task { await refreshAccess() }
+        }
         for item in changes { try await client.send(item) }
         access = try await client.readAccess()
+    }
+
+    private func refreshAccess() async {
+        if let fresh = try? await client.readAccess() { access = fresh }
+        if let fresh = try? await client.fetchOpenReplyStatus() { openReplyStatus = fresh }
     }
 
     func addWorkFolder(_ path: String) async {
@@ -205,6 +225,25 @@ extension MacAppModel {
             let current = try await client.fetchSteeringConfig()
             let patch = on ? AnswerSetup.turnOnNotes(steering: current) : SteeringPatch(allowLocalMac: false)
             access.steering = try await client.updateSteeringConfig(patch)
+        }
+    }
+
+    /// "Turn on replies" next to a session that is still open. No phone gets anything by it.
+    func turnOnOpenReplies(for session: SessionSnapshot) {
+        guard !isSettingUpOpenReplies else { return }
+        let key = session.sessionKey
+        isSettingUpOpenReplies = true
+        if case .problem = progress[key] { progress[key] = nil }
+        Task {
+            do {
+                let current = try await client.fetchHandoffConfig()
+                access.handoff = try await client.updateHandoffConfig(AnswerSetup.turnOnOpenReplies(handoff: current))
+                show("Replies to open sessions are on.", for: key)
+            } catch {
+                showProblem(explain(error), for: key)
+            }
+            isSettingUpOpenReplies = false
+            await refreshAccess()
         }
     }
 

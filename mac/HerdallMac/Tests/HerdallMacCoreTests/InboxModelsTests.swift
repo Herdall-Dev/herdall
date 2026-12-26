@@ -355,19 +355,19 @@ final class InboxModelsTests: XCTestCase {
     func testTheMacAnswersWithItsOwnRightsNotThePhonesRights() throws {
         let on = GateConfig(enabled: true, allowLocalMac: true, enabledAgents: [.claude])
         let steering = SteeringConfig(enabled: true, allowLocalMac: true)
-        let claude = HostCapabilities.local(gate: on, steering: steering, agent: .claude)
+        let claude = HostCapabilities.local(gate: on, steering: steering, handoff: HandoffConfig(), agent: .claude)
         XCTAssertEqual(claude, HostCapabilities(canApprove: true, canSteer: true, idleReplyEnabled: true, isLocal: true))
         // `remote_allowed` is about phones; the Mac may answer although no phone may.
         let waiting = try asking(gate(remoteAllowed: false))
         XCTAssertEqual(waiting.answerState(capabilities: claude, hostName: nil, nowMs: now)?.capability, .answerHere)
-        XCTAssertFalse(HostCapabilities.local(gate: on, steering: steering, agent: .codex).canApprove)
-        XCTAssertTrue(HostCapabilities.local(gate: on, steering: steering, agent: .custom).canApprove)
+        XCTAssertFalse(HostCapabilities.local(gate: on, steering: steering, handoff: HandoffConfig(), agent: .codex).canApprove)
+        XCTAssertTrue(HostCapabilities.local(gate: on, steering: steering, handoff: HandoffConfig(), agent: .custom).canApprove)
         // Everything that answers is off by default.
-        let fresh = HostCapabilities.local(gate: GateConfig(), steering: SteeringConfig(), agent: .claude)
+        let fresh = HostCapabilities.local(gate: GateConfig(), steering: SteeringConfig(), handoff: HandoffConfig(), agent: .claude)
         XCTAssertFalse(fresh.canApprove)
         XCTAssertFalse(fresh.canSteer)
         let phoneOnly = GateConfig(enabled: true, allowLocalMac: false, enabledAgents: [.claude])
-        XCTAssertFalse(HostCapabilities.local(gate: phoneOnly, steering: steering, agent: .claude).canApprove)
+        XCTAssertFalse(HostCapabilities.local(gate: phoneOnly, steering: steering, handoff: HandoffConfig(), agent: .claude).canApprove)
     }
 
     func testWithoutAGateTheReasonDecides() throws {
@@ -482,6 +482,130 @@ final class InboxModelsTests: XCTestCase {
             box(try session("a", "error", agent: "opencode", ["last_error": "Usage limit reached"])).reason,
             "OpenCode hit its usage limit. Continue with another agent."
         )
+    }
+
+    private let openReplies = HostCapabilities(
+        canApprove: true, canSteer: true, idleReplyEnabled: true, openReplyEnabled: true, remoteOpenReplyEnabled: true
+    )
+
+    private func routed(_ route: String, _ status: String = "idle", agent: String = "claude") throws -> SessionSnapshot {
+        try session("a", status, agent: agent, ["reply_route": route])
+    }
+
+    func testAFinishedSessionTakesTheReplyWhereItsRouteLeads() throws {
+        func box(
+            _ session: SessionSnapshot, _ caps: HostCapabilities, _ host: String? = "studio-mac", _ locale: HerdallLocale = .en
+        ) -> MessageBox {
+            session.messageBox(capabilities: caps, hostName: host, nowMs: now, locale: locale)
+        }
+        // Any agent, also one that cannot be continued in a new run.
+        for status in ["idle", "error", "stale", "ended"] {
+            let open = box(try routed("open", status, agent: "opencode"), openReplies)
+            XCTAssertEqual(open.kind, .reply)
+            XCTAssertEqual(open.placeholder, "Reply to OpenCode")
+        }
+        // The right to continue closed sessions does not open this one.
+        XCTAssertEqual(
+            box(try routed("open"), allOn).reason,
+            "Replies to open sessions are off for this phone. You can switch them on in Herdall on studio-mac."
+        )
+        XCTAssertEqual(
+            box(try routed("setup"), allOn).reason,
+            "Claude is still open. Herdall on studio-mac can send your reply there once that is switched on."
+        )
+        XCTAssertEqual(
+            box(try routed("setup"), allOn, nil).reason,
+            "Claude is still open. Herdall can send your reply there once that is switched on."
+        )
+        XCTAssertEqual(
+            box(try routed("setup"), openReplies).reason,
+            "This session does not take messages yet. Reply in its window, or open it again once."
+        )
+        XCTAssertEqual(box(try routed("stopped"), openReplies).reason, "You stopped Claude. Type in its window to go on.")
+        for route in ["terminal", "something-new"] {
+            XCTAssertEqual(box(try routed(route), openReplies).reason, "Claude is still open. Reply in its window.")
+        }
+
+        XCTAssertEqual(
+            box(try routed("open"), allOn, "studio-mac", .tr).reason,
+            "Açık oturumlara yanıt bu telefon için kapalı. studio-mac üzerindeki Herdall'dan açabilirsin."
+        )
+        XCTAssertEqual(
+            box(try routed("setup"), allOn, "studio-mac", .tr).reason,
+            "Claude hâlâ açık. Bu özellik studio-mac üzerinde açılınca Herdall yanıtını oraya gönderebilir."
+        )
+        XCTAssertEqual(
+            box(try routed("setup"), openReplies, nil, .tr).reason,
+            "Bu oturum henüz mesaj almıyor. Penceresinden yanıtla ya da oturumu bir kez yeniden aç."
+        )
+        XCTAssertEqual(
+            box(try routed("stopped"), openReplies, nil, .tr).reason,
+            "Claude durduruldu. Devam etmek için penceresine yaz."
+        )
+        XCTAssertEqual(box(try routed("terminal"), openReplies, nil, .tr).reason, "Claude hâlâ açık. Penceresinden yanıtla.")
+    }
+
+    func testAClosedSessionContinuesInANewRunAlsoWhenItWentQuiet() throws {
+        func box(_ session: SessionSnapshot, _ caps: HostCapabilities) -> MessageBox {
+            session.messageBox(capabilities: caps, hostName: "studio-mac", nowMs: now)
+        }
+        for status in ["idle", "error", "stale", "ended"] {
+            XCTAssertEqual(box(try routed("closed", status), allOn).kind, .reply)
+        }
+        XCTAssertEqual(
+            box(try routed("closed"), HostCapabilities(canSteer: true)).reason,
+            "Replies from this device are off. You can switch them on in Herdall on studio-mac."
+        )
+        XCTAssertEqual(
+            box(try routed("closed", agent: "opencode"), openReplies).reason,
+            "OpenCode cannot continue from here. Use it on studio-mac."
+        )
+    }
+
+    func testAFinishedSessionWithARouteNeverOffersANote() throws {
+        let onlyNotes = HostCapabilities(canSteer: true)
+        for route in ["open", "setup", "stopped", "terminal", "closed", "something-new"] {
+            for status in ["idle", "error", "stale", "ended"] {
+                for (agent, caps) in [("claude", openReplies), ("opencode", openReplies), ("claude", onlyNotes), ("opencode", onlyNotes)] {
+                    let box = try routed(route, status, agent: agent).messageBox(capabilities: caps, hostName: nil, nowMs: now)
+                    XCTAssertNotEqual(box.kind, .runningNote)
+                    XCTAssertNil(box.noteMode)
+                }
+            }
+        }
+        // An older daemon sends no route: nothing changes.
+        XCTAssertEqual(try session("a", "stale").messageBox(capabilities: openReplies, hostName: nil, nowMs: now).kind, .runningNote)
+        // The usage limit is the more useful thing to say.
+        XCTAssertEqual(
+            try session("a", "error", ["last_error": "Usage limit reached", "reply_route": "open"])
+                .messageBox(capabilities: openReplies, hostName: nil, nowMs: now).reason,
+            "Claude hit its usage limit. Continue with another agent."
+        )
+    }
+
+    func testTheMacOffersItsOwnSwitchOnlyWhenThatIsAllThatIsMissing() throws {
+        func box(_ route: String, isOn: Bool) throws -> MessageBox {
+            let caps = HostCapabilities.local(
+                gate: GateConfig(), steering: SteeringConfig(), handoff: HandoffConfig(openReplyEnabled: isOn), agent: .claude
+            )
+            return try routed(route).messageBox(capabilities: caps, hostName: nil, nowMs: now)
+        }
+        XCTAssertTrue(try box("setup", isOn: false).canTurnOnOpenReplies)
+        XCTAssertEqual(
+            try box("setup", isOn: false).reason,
+            "Claude is still open. Herdall can send your reply there once that is switched on."
+        )
+        XCTAssertTrue(try box("open", isOn: false).canTurnOnOpenReplies)
+        XCTAssertEqual(
+            try box("open", isOn: false).reason, "Replies to open sessions are off. You can switch them on in Settings."
+        )
+        XCTAssertEqual(try box("open", isOn: true).kind, .reply)
+        XCTAssertFalse(try box("setup", isOn: true).canTurnOnOpenReplies)
+        for route in ["stopped", "terminal", "closed"] {
+            XCTAssertFalse(try box(route, isOn: false).canTurnOnOpenReplies)
+        }
+        // A phone cannot switch it on.
+        XCTAssertFalse(try routed("setup").messageBox(capabilities: allOn, hostName: "studio-mac", nowMs: now).canTurnOnOpenReplies)
     }
 
     func testMessageBoxWhileWaitingIsOnlyForASingleOpenQuestion() throws {

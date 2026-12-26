@@ -1023,4 +1023,45 @@ final class UiPolishModelsTests: XCTestCase {
         XCTAssertTrue(cfgEnabled.allowRemoteIdleReply)
         XCTAssertEqual(cfgEnabled.allowedRepoRoots, ["/tmp/repo"])
     }
+
+    func testOpenReplyFieldsDecodeAndDefaultToOff() throws {
+        func decode<T: Decodable>(_ json: String) throws -> T { try JSONDecoder().decode(T.self, from: Data(json.utf8)) }
+        let old: HandoffConfig = try decode("{}")
+        XCTAssertFalse(old.openReplyEnabled || old.allowRemoteOpenReply)
+        let config: HandoffConfig = try decode(#"{"open_reply_enabled":true,"allow_remote_open_reply":true}"#)
+        XCTAssertTrue(config.openReplyEnabled && config.allowRemoteOpenReply)
+
+        let health = #"{"ok":true,"version":"1","daemon_epoch":"e""#
+        let oldHealth: HealthResponse = try decode(health + "}")
+        XCTAssertFalse(oldHealth.openReplyEnabled || oldHealth.remoteOpenReplyEnabled)
+        let newHealth: HealthResponse = try decode(health + #","open_reply_enabled":true,"remote_open_reply_enabled":true}"#)
+        XCTAssertTrue(newHealth.openReplyEnabled && newHealth.remoteOpenReplyEnabled)
+
+        let session = #"{"session_key":"a","agent":"claude","status":"idle""#
+        let plain: SessionSnapshot = try decode(session + "}")
+        XCTAssertNil(plain.replyRoute)
+        let routed: SessionSnapshot = try decode(session + #","reply_route":"new_kind"}"#)
+        XCTAssertEqual(routed.replyRoute, "new_kind")
+        // A malformed value never drops the session.
+        let malformed: SessionSnapshot = try decode(session + #","reply_route":7}"#)
+        XCTAssertNil(malformed.replyRoute)
+    }
+
+    func testOpenReplyStatesInWords() throws {
+        let json = #"""
+        {"enabled":true,"agents":[
+          {"agent":"claude","state":"ready"},{"agent":"opencode","state":"restart"},{"agent":"cline","state":"off"},
+          {"agent":"codex","state":"failed","detail":"exit 1"},{"agent":"claude","state":"too_old","detail":"2.1.0"},
+          {"agent":"gemini","state":"not_installed"},{"agent":"brand-new","state":"brand-new"}
+        ]}
+        """#
+        let agents = try JSONDecoder().decode(OpenReplyStatus.self, from: Data(json.utf8)).agents
+        XCTAssertEqual(agents.map(\.stateText), [
+            "Ready", "Works in sessions you open from now on", "Off", "Could not be set up",
+            "Needs version 2.1.0 or newer", "Not found on this Mac", "Not ready",
+        ])
+        XCTAssertEqual(agents.map(\.needsAttention), [false, false, false, true, true, false, false])
+        XCTAssertEqual(agents.first?.name, "Claude")
+        XCTAssertEqual(agents.last?.name, "brand-new")
+    }
 }

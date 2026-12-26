@@ -61,6 +61,11 @@ public enum AnswerSetup {
             ? SteeringPatch(enabled: true, allowLocalMac: true)
             : SteeringPatch(enabled: true, allowLocalMac: true, allowRemoteLan: false, allowRemoteRelay: false)
     }
+
+    /// `POST /v1/admin/handoff-config` for replies to open sessions from this Mac. Same waking rule.
+    public static func turnOnOpenReplies(handoff: HandoffConfig) -> HandoffPatch {
+        HandoffPatch(openReplyEnabled: true, allowRemoteOpenReply: handoff.openReplyEnabled ? nil : false)
+    }
 }
 
 /// Words for the daemon's 30 minute rule ("Edit src/routes/*", "npm test*").

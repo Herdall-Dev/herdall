@@ -168,6 +168,20 @@ enum SampleData {
         ]
     )
 
+    /// Finished, with its window still open.
+    static func open(_ route: String) -> JSON {
+        docs.merging(["agent": "claude", "model": "claude-opus-4-5", "reply_route": route]) { _, new in new }
+    }
+
+    static let openReply: OpenReplyStatus = decode([
+        "enabled": true,
+        "agents": [
+            ["agent": "claude", "state": "ready"], ["agent": "opencode", "state": "restart"],
+            ["agent": "cline", "state": "too_old", "detail": "3.40"], ["agent": "codex", "state": "failed"],
+            ["agent": "gemini", "state": "terminal"], ["agent": "antigravity", "state": "not_installed"],
+        ],
+    ])
+
     static func sync(_ more: JSON = [:]) -> JSON {
         session(
             "sync", "codex", "mobile-core", "sync-queue", "Move sync to a queue", "running", minutesAgo: 22,

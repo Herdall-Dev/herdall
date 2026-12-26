@@ -151,6 +151,78 @@ final class PhoneAccessTests: XCTestCase {
         XCTAssertEqual(shared.wouldLose, [other])
     }
 
+    // MARK: Replies to open sessions: a switch of their own
+
+    private func openReplies(mac: Bool, phones: Bool, _ ids: [String]) -> AccessState {
+        AccessState(handoff: HandoffConfig(openReplyEnabled: mac, allowRemoteOpenReply: phones, approvedDeviceIds: ids))
+    }
+
+    func testOpenRepliesNeedBothSwitchesAndTheList() {
+        XCTAssertEqual(openReplies(mac: true, phones: true, [mine]).rights(of: mine), [.openReply])
+        XCTAssertEqual(openReplies(mac: true, phones: true, [mine]).rights(of: other), [])
+        XCTAssertEqual(openReplies(mac: true, phones: false, [mine]).rights(of: mine), [])
+        XCTAssertEqual(openReplies(mac: false, phones: true, [mine]).rights(of: mine), [])
+        XCTAssertEqual(openReplies(mac: true, phones: true, [mine]).rightsLine(of: mine), "It can reply to open sessions.")
+    }
+
+    func testNoLevelSwitchesOpenRepliesOn() {
+        for level in PhoneLevel.choices {
+            let next = after(AccessState().plan(for: mine, level: level), AccessState())
+            XCTAssertFalse(next.handoff.openReplyEnabled)
+            XCTAssertFalse(next.handoff.allowRemoteOpenReply)
+        }
+        // On for the Mac only: raising a phone does not open it for phones.
+        let macOnly = openReplies(mac: true, phones: false, [])
+        XCTAssertFalse(after(macOnly.plan(for: mine, level: .watchAnswerAndMessage), macOnly).rights(of: mine).contains(.openReply))
+    }
+
+    func testTheHighestLevelSaysWhenItBringsOpenReplies() {
+        let on = openReplies(mac: true, phones: true, [])
+        XCTAssertTrue(after(on.plan(for: mine, level: .watchAnswerAndMessage), on).rights(of: mine).contains(.openReply))
+        XCTAssertEqual(
+            on.explanation(of: .watchAnswerAndMessage),
+            "Also send notes, pause an agent, continue finished work and reply to open sessions."
+        )
+        XCTAssertEqual(on.explanation(of: .watchAndAnswer), PhoneLevel.watchAndAnswer.explanation)
+        for off in [openReplies(mac: true, phones: false, []), openReplies(mac: false, phones: true, [])] {
+            XCTAssertEqual(off.explanation(of: .watchAnswerAndMessage), PhoneLevel.watchAnswerAndMessage.explanation)
+        }
+    }
+
+    func testOpenRepliesKeepTheHighestLevelButNoLowerOne() {
+        var state = full([mine])
+        state.handoff = HandoffPatch(openReplyEnabled: true, allowRemoteOpenReply: true).applied(to: state.handoff)
+        XCTAssertTrue(state.rights(of: mine).contains(.openReply))
+        XCTAssertEqual(state.level(of: mine), .watchAnswerAndMessage)
+
+        // "Watch and answer" would hide that this phone can type into a session.
+        var answers = openReplies(mac: true, phones: true, [mine])
+        answers.gate = gate(true, lan: true, [mine])
+        XCTAssertEqual(answers.level(of: mine), .custom)
+        XCTAssertEqual(answers.rightsLine(of: mine), "It can answer and reply to open sessions.")
+        XCTAssertEqual(after(answers.plan(for: mine, level: .watchAndAnswer), answers).rights(of: mine), [.answerNearby])
+    }
+
+    func testEitherSwitchAsksWhenItGivesPhonesMore() {
+        let phones = [AccessChange.handoff(HandoffPatch(allowRemoteOpenReply: true))]
+        let mac = [AccessChange.handoff(HandoffPatch(openReplyEnabled: true))]
+        XCTAssertEqual(openReplies(mac: true, phones: false, [mine, other]).phonesGaining(from: phones), [mine, other])
+        XCTAssertEqual(openReplies(mac: true, phones: false, []).phonesGaining(from: phones), [])
+        // The switch for phones was left on: the Mac's own switch would wake them.
+        XCTAssertEqual(openReplies(mac: false, phones: true, [other]).phonesGaining(from: mac), [other])
+        XCTAssertEqual(openReplies(mac: false, phones: false, [other]).phonesGaining(from: mac), [])
+    }
+
+    func testTheButtonOnTheMacWakesNoPhone() {
+        let off = openReplies(mac: false, phones: true, [other])
+        let next = AnswerSetup.turnOnOpenReplies(handoff: off.handoff).applied(to: off.handoff)
+        XCTAssertTrue(next.openReplyEnabled)
+        XCTAssertTrue(AccessState(handoff: next).rights(of: other).isEmpty)
+        // What phones may do already stays.
+        let on = openReplies(mac: true, phones: true, [other]).handoff
+        XCTAssertEqual(AnswerSetup.turnOnOpenReplies(handoff: on).applied(to: on), on)
+    }
+
     // MARK: Trap 4: folders
 
     func testNoPlanEverAddsAFolder() {

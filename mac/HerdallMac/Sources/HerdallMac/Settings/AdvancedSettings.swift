@@ -11,6 +11,7 @@ struct AdvancedSettings: View {
         SettingsForm {
             answering
             notes
+            openReplies
             work
             preview
             nearby
@@ -84,6 +85,43 @@ struct AdvancedSettings: View {
             .disabled(!steering.enabled)
         } header: {
             Text("Notes")
+        }
+    }
+
+    // MARK: Replies to open sessions
+
+    private var openReplies: some View {
+        let handoff = model.access.handoff
+        return Section {
+            Toggle(isOn: .remote(handoff.openReplyEnabled) {
+                await model.changeSwitches([.handoff(HandoffPatch(openReplyEnabled: $0))])
+            }) {
+                Text("Reply to open sessions")
+                Text("When an agent has finished, your reply goes into the session you left open. Adds a small plugin to Claude, OpenCode and Cline.")
+                    .foregroundStyle(Theme.quiet)
+            }
+            if model.isSettingUpOpenReplies {
+                HStack(spacing: 7) {
+                    ProgressView().controlSize(.small)
+                    Text("Changing your agents. This can take half a minute.").foregroundStyle(Theme.quiet)
+                }
+            }
+            ForEach(model.openReplyStatus?.agents ?? []) { agent in
+                LabeledContent(agent.name) {
+                    Text(agent.stateText)
+                        .foregroundStyle(agent.needsAttention ? Theme.warningText : Theme.quiet)
+                }
+            }
+            Toggle(isOn: .remote(handoff.allowRemoteOpenReply) {
+                await model.changeSwitches([.handoff(HandoffPatch(allowRemoteOpenReply: $0))])
+            }) {
+                Text("Also from phones that may send messages")
+                Text("A reply counts as if you typed it in that window, with the permissions the session has.")
+                    .foregroundStyle(Theme.quiet)
+            }
+            .disabled(!handoff.openReplyEnabled)
+        } header: {
+            Text("Replies")
         }
     }
 

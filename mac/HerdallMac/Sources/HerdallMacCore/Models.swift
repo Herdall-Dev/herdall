@@ -1090,12 +1090,18 @@ public struct CatchUpDigest: Codable, Hashable, Sendable {
 public struct HandoffConfig: Codable, Hashable, Sendable {
     public let allowRemotePlanHandoff: Bool
     public let allowRemoteIdleReply: Bool
+    /// Messages into a session that is still open. The switch for this computer.
+    public let openReplyEnabled: Bool
+    /// The same for the phones in `approvedDeviceIds`. Has no effect while `openReplyEnabled` is off.
+    public let allowRemoteOpenReply: Bool
     public let allowedRepoRoots: [String]
     public let approvedDeviceIds: [String]
 
     enum CodingKeys: String, CodingKey {
         case allowRemotePlanHandoff = "allow_remote_plan_handoff"
         case allowRemoteIdleReply = "allow_remote_idle_reply"
+        case openReplyEnabled = "open_reply_enabled"
+        case allowRemoteOpenReply = "allow_remote_open_reply"
         case allowedRepoRoots = "allowed_repo_roots"
         case approvedDeviceIds = "approved_device_ids"
     }
@@ -1103,11 +1109,15 @@ public struct HandoffConfig: Codable, Hashable, Sendable {
     public init(
         allowRemotePlanHandoff: Bool = false,
         allowRemoteIdleReply: Bool = false,
+        openReplyEnabled: Bool = false,
+        allowRemoteOpenReply: Bool = false,
         allowedRepoRoots: [String] = [],
         approvedDeviceIds: [String] = []
     ) {
         self.allowRemotePlanHandoff = allowRemotePlanHandoff
         self.allowRemoteIdleReply = allowRemoteIdleReply
+        self.openReplyEnabled = openReplyEnabled
+        self.allowRemoteOpenReply = allowRemoteOpenReply
         self.allowedRepoRoots = allowedRepoRoots
         self.approvedDeviceIds = approvedDeviceIds
     }
@@ -1116,9 +1126,45 @@ public struct HandoffConfig: Codable, Hashable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.allowRemotePlanHandoff = try c.decodeIfPresent(Bool.self, forKey: .allowRemotePlanHandoff) ?? false
         self.allowRemoteIdleReply = try c.decodeIfPresent(Bool.self, forKey: .allowRemoteIdleReply) ?? false
+        self.openReplyEnabled = try c.decodeIfPresent(Bool.self, forKey: .openReplyEnabled) ?? false
+        self.allowRemoteOpenReply = try c.decodeIfPresent(Bool.self, forKey: .allowRemoteOpenReply) ?? false
         self.allowedRepoRoots = try c.decodeIfPresent([String].self, forKey: .allowedRepoRoots) ?? []
         self.approvedDeviceIds = try c.decodeIfPresent([String].self, forKey: .approvedDeviceIds) ?? []
     }
+}
+
+/// `GET /v1/admin/open-reply`: which agents take a message in a session that is still open.
+public struct OpenReplyStatus: Decodable, Equatable, Sendable {
+    public let enabled: Bool
+    public let agents: [OpenReplyAgent]
+}
+
+public struct OpenReplyAgent: Decodable, Equatable, Identifiable, Sendable {
+    /// Plain strings, so an agent or a state this app does not know yet still gets its row.
+    public let agent: String
+    public let state: String
+    /// The version needed for `too_old`; otherwise the daemon's own words, which are not for the screen.
+    public let detail: String?
+
+    public var id: String { agent }
+    public var name: String { AgentKind(rawValue: agent)?.plainName ?? agent }
+
+    /// The state in words.
+    public var stateText: String {
+        switch state {
+        case "ready": return "Ready"
+        case "restart": return "Works in sessions you open from now on"
+        case "terminal": return "Works in tmux and Rex"
+        case "off": return "Off"
+        case "failed": return "Could not be set up"
+        case "too_old": return detail.map { "Needs version \($0) or newer" } ?? "Needs a newer version"
+        case "not_installed": return "Not found on this Mac"
+        default: return "Not ready"
+        }
+    }
+
+    /// The user has to do something before it works.
+    public var needsAttention: Bool { state == "failed" || state == "too_old" }
 }
 
 public struct FilePreviewConfig: Codable, Equatable, Hashable, Sendable {
@@ -1156,6 +1202,9 @@ public struct HealthResponse: Codable, Equatable, Sendable {
     public let inboxEnabled: Bool
     public let remoteHandoffEnabled: Bool
     public let remoteIdleReplyEnabled: Bool
+    /// Messages into open sessions: the computer's switch, and whether this caller may use it.
+    public let openReplyEnabled: Bool
+    public let remoteOpenReplyEnabled: Bool
     public let filePreviewMode: String?
     public let filePreviewRemoteEnabled: Bool?
     /// Finished turns are announced from this length on; 0 is off, nil an older daemon (then 60).
@@ -1176,6 +1225,8 @@ public struct HealthResponse: Codable, Equatable, Sendable {
         case inboxEnabled = "inbox_enabled"
         case remoteHandoffEnabled = "remote_handoff_enabled"
         case remoteIdleReplyEnabled = "remote_idle_reply_enabled"
+        case openReplyEnabled = "open_reply_enabled"
+        case remoteOpenReplyEnabled = "remote_open_reply_enabled"
         case filePreviewMode = "file_preview_mode"
         case filePreviewRemoteEnabled = "file_preview_remote_enabled"
         case longTurnNotifySecs = "long_turn_notify_secs"
@@ -1197,6 +1248,8 @@ public struct HealthResponse: Codable, Equatable, Sendable {
         self.inboxEnabled = try c.decodeIfPresent(Bool.self, forKey: .inboxEnabled) ?? false
         self.remoteHandoffEnabled = try c.decodeIfPresent(Bool.self, forKey: .remoteHandoffEnabled) ?? false
         self.remoteIdleReplyEnabled = try c.decodeIfPresent(Bool.self, forKey: .remoteIdleReplyEnabled) ?? false
+        self.openReplyEnabled = try c.decodeIfPresent(Bool.self, forKey: .openReplyEnabled) ?? false
+        self.remoteOpenReplyEnabled = try c.decodeIfPresent(Bool.self, forKey: .remoteOpenReplyEnabled) ?? false
         self.filePreviewMode = try c.decodeIfPresent(String.self, forKey: .filePreviewMode)
         self.filePreviewRemoteEnabled = try c.decodeIfPresent(Bool.self, forKey: .filePreviewRemoteEnabled)
         self.longTurnNotifySecs = try c.decodeIfPresent(Int.self, forKey: .longTurnNotifySecs)
@@ -1221,6 +1274,8 @@ public struct SessionReplyResponse: Codable, Hashable, Sendable {
     public let ok: Bool
     public let agent: AgentKind?
     public let launched: String?
+    /// "open_session" or "new_run"; nil from an older daemon.
+    public let delivery: String?
 }
 
 public struct WaitingState: Codable, Hashable, Sendable {
@@ -1925,6 +1980,9 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
     public let repoRoot: String?
     /// Active RAM-only low-risk session allow rules (never persisted; never High risk).
     public let activeAllowRules: [ActiveAllowRuleInfo]
+    /// Where a message to this finished session goes: "open", "setup", "stopped", "terminal" or "closed".
+    /// Open-ended; nil while it works or waits, and from an older daemon.
+    public let replyRoute: String?
 
     enum CodingKeys: String, CodingKey {
         case sessionKey = "session_key"
@@ -1964,6 +2022,7 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
         case lineTotals = "line_totals"
         case repoRoot = "repo_root"
         case activeAllowRules = "active_allow_rules"
+        case replyRoute = "reply_route"
     }
 
     public init(from decoder: Decoder) throws {
@@ -2030,6 +2089,7 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
         let repoRoot: String? = try? c.decodeIfPresent(String.self, forKey: .repoRoot)
         self.repoRoot = nonBlank(repoRoot)
         self.activeAllowRules = (try? c.decodeIfPresent([ActiveAllowRuleInfo].self, forKey: .activeAllowRules)) ?? []
+        self.replyRoute = try? c.decodeIfPresent(String.self, forKey: .replyRoute)
     }
 
     /// Non-expired active low-risk allow rules sorted by soonest expiry then pattern.

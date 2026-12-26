@@ -135,6 +135,14 @@ enum Harness {
         )
     }
 
+    private static func openReply(_ name: String, route: String, isOn: Bool, _ change: @escaping (MacAppModel) -> Void = { _ in }) -> Scenario {
+        panel("open-reply-\(name)", [SampleData.open(route), SampleData.sync()], open: "docs") { model in
+            model.openedKeys = ["docs"]
+            model.access.handoff = HandoffConfig(openReplyEnabled: isOn)
+            change(model)
+        }
+    }
+
     /// Claude's 5-hour limit is used up and resets in about two hours.
     private static func waitsForLimit(_ model: MacAppModel) {
         let sessions = [SampleData.failedClaude, SampleData.sync()].filter {
@@ -172,6 +180,17 @@ enum Harness {
             panel("subagents", [SampleData.evals], open: "evals"),
             panel("notices", [SampleData.noisySync, SampleData.evals], open: "sync"),
             panel("notes-off", [SampleData.sync()], open: "sync") { $0.access.steering = SteeringConfig() },
+            openReply("ready", route: "open", isOn: true),
+            openReply("off", route: "setup", isOn: false),
+            openReply("setting-up", route: "setup", isOn: false) { $0.isSettingUpOpenReplies = true },
+            openReply("not-loaded", route: "setup", isOn: true),
+            openReply("stopped", route: "stopped", isOn: true),
+            openReply("window-only", route: "terminal", isOn: true),
+            openReply("problem", route: "open", isOn: true) { model in
+                let error = LocalClientError.httpError(504, "", code: "reply_unconfirmed")
+                model.progress["docs"] = .problem(plainSentence(for: error), at: model.missionState.sessions["docs"]!.moment)
+            },
+            window("small-open-reply-off", "docs", [SampleData.open("setup")], small: true),
             panel("quiet", [SampleData.docs, SampleData.sync(), SampleData.evals], open: nil) { model in
                 model.openedKeys = ["docs"]
                 model.settleOpened()
@@ -258,7 +277,11 @@ enum Harness {
             settings(.agents, height: 760),
             settings(.alerts),
             settings(.general, height: 860),
-            settings(.advanced, height: 1900),
+            settings(.advanced, height: 2100),
+            settings(.advanced, "open-reply", height: 2300) { model in
+                model.access.handoff = HandoffConfig(openReplyEnabled: true, approvedDeviceIds: ["p1"])
+                model.openReplyStatus = SampleData.openReply
+            },
             Scenario(name: "activity-log", size: CGSize(width: 600, height: 460), view: {
                 let model = makeModel()
                 model.store.applyRawJson(SampleData.activityLog)
