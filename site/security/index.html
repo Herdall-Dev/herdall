@@ -138,6 +138,16 @@
       <h2>What stays on your computer</h2>
       <p>For the handoff brief, Herdall keeps your messages to an agent and the agent’s last answers in <code>~/.herdall/</code> for up to 7 days. Known kinds of secrets are stripped first. The <a href="/privacy">privacy policy</a> has the details.</p>
 
+      <h2>Replies into open sessions</h2>
+      <p>Off by default. When you turn it on, a message you type in Herdall goes into the agent session you left open. You find the switch in the Mac app’s Settings, under Advanced, in Replies. Phones need a second switch there.</p>
+      <ul>
+        <li>A reply counts as if you typed it in that window, with the permissions the session has. So only allow it for a phone you trust.</li>
+        <li>Herdall only sends text you wrote for that one message. It never sends a note or a handoff brief this way.</li>
+        <li>The text goes to the agent as you wrote it. Secrets in it aren’t removed.</li>
+        <li>Gemini CLI and Antigravity CLI have no other way in, and neither does Grok Build without its shared leader. So Herdall may paste the text into their tmux or Rex pane. It reads that pane first and only presses Enter if your message stands alone in the input box.</li>
+        <li>If the agent is busy or asks something, the reply is refused. Nothing is sent again by itself.</li>
+      </ul>
+
       <h2>If you lose your phone</h2>
       <p>On your Mac, open Settings, then Phones, pick the phone and click <strong>Remove this phone</strong>. Or find its ID with <code>herdall devices list</code> and run <code>herdall devices revoke &lt;id&gt;</code>. Its access and push registration are removed right away. If the relay is on, your computer also sends it a signed notice, so the phone stays locked out while your computer is asleep.</p>
 
@@ -212,7 +222,7 @@ herdall relay url https://your-relay.example.com</code></pre>
       <p class="closing-note">Apple Silicon, macOS 14 or later. <a class="tap" href="/docs/linux-vps">Install on Linux</a></p>
     </section>
     <footer class="site-footer wrap">
-      <span>Herdall 1.0.0, 26 December 2026. MIT licensed.</span>
+      <span>Herdall 1.1.0, 26 December 2026. MIT licensed.</span>
       <nav class="footer-nav" aria-label="Footer">
         <a href="/agents">Agents</a>
         <a href="/compare">Compare</a>

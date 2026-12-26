@@ -7,19 +7,19 @@
   <meta name="theme-color" content="#e4eae7">
   <meta name="apple-itunes-app" content="app-id=6845359298">
   <title>Changelog &amp; Release Notes | Herdall</title>
-  <meta name="description" content="What changed in each Herdall release, from 0.2.0 to 1.0.0, for the Mac app, the Linux build, the relay and the phone apps.">
+  <meta name="description" content="What changed in each Herdall release, from 0.2.0 to 1.1.0, for the Mac app, the Linux build, the relay and the phone apps.">
   <link rel="canonical" href="https://herdall.dev/changelog">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Herdall">
   <meta property="og:title" content="Changelog &amp; Release Notes | Herdall">
-  <meta property="og:description" content="What changed in each Herdall release, from 0.2.0 to 1.0.0, for the Mac app, the Linux build, the relay and the phone apps.">
+  <meta property="og:description" content="What changed in each Herdall release, from 0.2.0 to 1.1.0, for the Mac app, the Linux build, the relay and the phone apps.">
   <meta property="og:url" content="https://herdall.dev/changelog">
   <meta property="og:image" content="https://herdall.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Changelog &amp; Release Notes | Herdall">
-  <meta name="twitter:description" content="What changed in each Herdall release, from 0.2.0 to 1.0.0, for the Mac app, the Linux build, the relay and the phone apps.">
+  <meta name="twitter:description" content="What changed in each Herdall release, from 0.2.0 to 1.1.0, for the Mac app, the Linux build, the relay and the phone apps.">
   <meta name="twitter:image" content="https://herdall.dev/og-image.png">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
@@ -54,7 +54,7 @@
         "@id": "https://herdall.dev/changelog#article",
         "headline": "Changelog",
         "name": "Changelog & Release Notes | Herdall",
-        "description": "What changed in each Herdall release, from 0.2.0 to 1.0.0, for the Mac app, the Linux build, the relay and the phone apps.",
+        "description": "What changed in each Herdall release, from 0.2.0 to 1.1.0, for the Mac app, the Linux build, the relay and the phone apps.",
         "url": "https://herdall.dev/changelog",
         "datePublished": "2026-12-18",
         "dateModified": "2026-12-26",
@@ -102,9 +102,22 @@
 
       <h1 id="main-content" tabindex="-1">Changelog</h1>
       <p class="page-lead">What changed in each release, for the Mac app, the Linux build, the relay and the phone apps.</p>
-      <p class="meta-note">Latest release: 1.0.0, December 26, 2026</p>
+      <p class="meta-note">Latest release: 1.1.0, December 26, 2026</p>
 
       
+      <section class="changelog-entry">
+        <div class="changelog-head">
+          <h2>v1.1.0 &mdash; Reply Into the Session You Left Open</h2>
+          <span class="pill">Dec 26, 2026</span>
+        </div>
+        <ul>
+          <li><strong>Your Reply Lands in the Open Session:</strong> When an agent has finished, type your next message in Herdall. It goes into the session that’s still open on your computer, as if you typed it there.</li>
+          <li><strong>Off Until You Turn It On:</strong> The switch is in the Mac app’s Settings, under Advanced, in Replies. Phones need a second switch there, and the phone has to be set to <strong>Watch, answer and send messages</strong>. On Linux there’s no switch for it yet.</li>
+          <li><strong>Which Agents:</strong> Claude Code 2.1.336 or later, Codex 0.149 or later, OpenCode and the Cline CLI. Gemini CLI 0.39 or later, Antigravity CLI and Grok Build work in tmux or Rex. Cursor, Windsurf, the Antigravity app and Cline in VS Code can’t take replies.</li>
+          <li><strong>Closed Sessions:</strong> If the session is closed, Herdall can still continue it in a new run, with Claude Code, Codex and Gemini CLI.</li>
+        </ul>
+        <p>The iPhone app 1.1.0 needs Apple’s review first. Until it’s through, the App Store has 1.0.0, which can’t tell whether a session is still open.</p>
+      </section>
       <section class="changelog-entry">
         <div class="changelog-head">
           <h2>v1.0.0 &mdash; One List for Every Agent</h2>
@@ -119,7 +132,6 @@
           <li><strong>Low-Limit Alerts:</strong> Your Mac and phone tell you when 25% or less of a 5-hour or weekly limit is left.</li>
           <li><strong>Images on Your Phone:</strong> With file preview on, PNG, JPEG, GIF and WebP files up to 5 MB open on the phone.</li>
         </ul>
-        <p>The iPhone app 1.0.0 needs Apple’s review first. Until it’s through, the App Store has 0.8.1, without the new list and image previews.</p>
       </section>
       <section class="changelog-entry">
         <div class="changelog-head">
@@ -255,7 +267,7 @@
       <p class="closing-note">Apple Silicon, macOS 14 or later. <a class="tap" href="/docs/linux-vps">Install on Linux</a></p>
     </section>
     <footer class="site-footer wrap">
-      <span>Herdall 1.0.0, 26 December 2026. MIT licensed.</span>
+      <span>Herdall 1.1.0, 26 December 2026. MIT licensed.</span>
       <nav class="footer-nav" aria-label="Footer">
         <a href="/agents">Agents</a>
         <a href="/compare">Compare</a>

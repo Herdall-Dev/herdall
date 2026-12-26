@@ -21,6 +21,7 @@ All coding-agent observation happens locally inside the `herdall` daemon on your
 4. On local Wi-Fi (or your own Tailscale tailnet), updates stream **directly** from your Mac to your paired phone over certificate-pinned **TLS 1.3** authenticated with a revocable **256-bit device token**, without touching any external server.
 5. **File preview (off by default):** When you turn it on and open a file or diff from a session on your phone, the daemon reads that file on your host, blocks sensitive paths, redacts secrets, limits it to 96 KB, and sends it only to your paired phone. Images (PNG, JPEG, GIF, WebP, up to 5 MB) are sent as they are, because Herdall cannot find secrets inside a picture. Opening files on a phone needs a second setting, on your own network as well as through the relay. Through the relay they are end-to-end encrypted.
 6. **Remote approvals (off by default):** An approval request for an edit shows a short redacted excerpt of the proposed change on your paired phone. The excerpt is kept in `~/.herdall/` on your host until the request is resolved.
+7. **Replies into open sessions (off by default):** When you turn this on, a message you type in Herdall after an agent has finished goes into the session that is still open on your computer. From your phone it travels over the same encrypted connection as everything else. The agent takes it as if you had typed it there, and the agent's provider receives it like any other prompt. Herdall passes it on as you wrote it and does not remove secrets from it. Phones need a second setting. To know whether a session is still open, Herdall keeps its process number, the time that process started and, for Codex, the path of its data folder in `~/.herdall/`. It keeps these even when replies are off, and deletes them together with the session.
 
 ## 3. Optional Remote E2EE Relay (`relay.herdall.dev`)
 
@@ -54,7 +55,7 @@ When you opt in to notifications so alerts arrive while your phone is locked or 
 - **Microphone & On-Device Speech Recognition (iOS & Android — Optional):** Requested only if you tap the microphone button to dictate a reason for denying, a note, a reply, or a screenshot caption. Recognition runs strictly **on-device** (`SFSpeechRecognizer.requiresOnDeviceRecognition = true` on iOS; `SpeechRecognizer.createOnDeviceSpeechRecognizer` on Android 12+); if offline speech models are unavailable, dictation fails closed and audio is never recorded, stored, or sent to any cloud server.
 - **Local Network / Bonjour (`_herdall._tcp`):** Used strictly to discover and upgrade to direct local Wi-Fi streaming with your paired Mac.
 - **Notifications:** Requested only after pairing to show attention, approval, error, completion, and low-limit alerts.
-- **macOS Agent Configs:** Modified only when explicitly enabled; automatic backups are stored in `~/.herdall/backups`.
+- **macOS Agent Configs:** Modified only when explicitly enabled; automatic backups are stored in `~/.herdall/backups`. If you turn on replies to open sessions, Herdall also adds a small plugin to Claude Code and Cline, and a part to its own OpenCode plugin. Claude Code installs its plugin with its own command, without a Herdall backup. All of that is removed when you turn replies off.
 
 ## 7. Sample Data
 

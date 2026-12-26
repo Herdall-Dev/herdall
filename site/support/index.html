@@ -63,7 +63,15 @@
             "name": "How do I answer permission prompts from my phone?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "It’s off by default. On your Mac, open Settings -> Phones and set This phone can to Watch and answer. Then open Settings -> Agents and turn on your agents under Answer from Herdall. You answer inside the app. The Lock Screen never shows an Allow button. If you don’t answer within a minute, you answer on your computer as usual. With Claude Code and Codex you can add more time, up to nine minutes. Antigravity, Cline and Windsurf are view only."
+              "text": "It’s off by default. On your Mac, open Settings -> Phones and set This phone can to Watch and answer. Then open Settings -> Agents and turn on your agents under Answer from Herdall. You answer inside the app. The Lock Screen never shows an Allow button. If you don’t answer within a minute, you answer on your computer as usual. With Claude Code and Codex you can add more time, up to nine minutes. You can’t answer Antigravity, Cline and Windsurf from Herdall. You answer those where they run."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I reply to an agent that has finished?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "On your Mac, open Settings -> Advanced and turn on Reply to open sessions under Replies. For your phone, also turn on Also from phones that may send messages, and set the phone to Watch, answer and send messages under Phones. Your reply then goes into the session you left open, as if you typed it there. Open OpenCode and Cline sessions again once, so they load the plugin. If you stopped Claude Code or Codex with Esc, type in its window to go on."
             }
           },
           {
@@ -215,7 +223,7 @@ herdall pair</code></pre>
         <li><a href="https://groups.google.com/g/herdall-android-testers">Join the tester group</a>. You get in right away, and other members can’t see your email.</li>
         <li><a href="https://play.google.com/apps/testing/dev.herdall.android">Opt in on Google Play</a> with the same Google account, then <a href="https://play.google.com/store/apps/details?id=dev.herdall.android">install Herdall</a>.</li>
       </ol>
-      <p>Don’t want to use Google Play? <a href="https://github.com/Herdall-Dev/herdall-releases/releases/download/v1.0.0/Herdall-1.0.0.apk">Download the signed APK</a> (Android 10 or later). It doesn’t update itself, and moving between it and the Google Play version may mean deleting the app and pairing again.</p>
+      <p>Don’t want to use Google Play? <a href="https://github.com/Herdall-Dev/herdall-releases/releases/download/v1.1.0/Herdall-1.1.0.apk">Download the signed APK</a> (Android 10 or later). It doesn’t update itself, and moving between it and the Google Play version may mean deleting the app and pairing again.</p>
 
       <section class="accordion" aria-labelledby="faq-heading">
         <h2 id="faq-heading">Common questions</h2>
@@ -260,8 +268,27 @@ herdall pair</code></pre>
             <p>
               You answer inside the app. The Lock Screen never shows an Allow button. If you
               don’t answer within a minute, you answer on your computer as usual. With Claude
-              Code and Codex you can add more time, up to nine minutes. Antigravity, Cline and
-              Windsurf are view only.
+              Code and Codex you can add more time, up to nine minutes. You can’t answer
+              Antigravity, Cline and Windsurf from Herdall. You answer those where they run.
+            </p>
+          </div>
+        </details>
+
+        <details>
+          <summary>How do I reply to an agent that has finished?</summary>
+          <div class="faq-body">
+            <p>
+              On your Mac, open <strong>Settings &rarr; Advanced</strong> and turn on
+              <strong>Reply to open sessions</strong> under <strong>Replies</strong>. For your
+              phone, also turn on <strong>Also from phones that may send messages</strong>, and set
+              the phone to <strong>Watch, answer and send messages</strong> under
+              <strong>Phones</strong>. Your reply then goes into the session you left open, as if
+              you typed it there.
+            </p>
+            <p>
+              Open OpenCode and Cline sessions again once, so they load the plugin. If you stopped
+              Claude Code or Codex with Esc, type in its window to go on.
+              <a href="/agents">What works with each agent</a>
             </p>
           </div>
         </details>
@@ -400,7 +427,7 @@ herdall pair</code></pre>
   <div class="closing">
     <!-- site-footer -->
     <footer class="site-footer wrap">
-      <span>Herdall 1.0.0, 26 December 2026. MIT licensed.</span>
+      <span>Herdall 1.1.0, 26 December 2026. MIT licensed.</span>
       <nav class="footer-nav" aria-label="Footer">
         <a href="/agents">Agents</a>
         <a href="/compare">Compare</a>

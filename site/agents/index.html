@@ -98,43 +98,43 @@
     <section class="wrap" aria-label="Support by agent">
       <div class="scroll-x" role="region" aria-label="Support table" tabindex="0">
         <table class="agents-table">
-          <thead><tr><th scope="col">Agent</th><th scope="col">Live limits</th><th scope="col">Context use</th><th scope="col">Hand-off</th><th scope="col">Answer from Herdall</th></tr></thead>
+          <thead><tr><th scope="col">Agent</th><th scope="col">Live limits</th><th scope="col">Context use</th><th scope="col">Hand-off</th><th scope="col">Answer requests</th><th scope="col">Reply when it’s done</th></tr></thead>
           <tbody>
             <tr>
               <th scope="row"><a href="/agents/claude-code">Claude Code</a><code>~/.claude/settings.json</code></th>
-              <td class="yes">5-hour, weekly, spend</td><td class="yes">Yes</td><td class="yes">Brief, or launch read-only</td><td class="yes">Yes</td>
+              <td class="yes">5-hour, weekly, spend</td><td class="yes">Yes</td><td class="yes">Brief, or launch read-only</td><td class="yes">Yes</td><td class="yes">Yes, from 2.1.336</td>
             </tr>
             <tr>
               <th scope="row"><a href="/agents/codex-cli">Codex CLI</a><code>~/.codex/hooks.json</code></th>
-              <td class="yes">5-hour, weekly, spend</td><td class="yes">Yes</td><td class="yes">Brief, or launch read-only</td><td class="yes">Yes</td>
+              <td class="yes">5-hour, weekly, spend</td><td class="yes">Yes</td><td class="yes">Brief, or launch read-only</td><td class="yes">Yes</td><td class="yes">Yes, from 0.149</td>
             </tr>
             <tr>
               <th scope="row"><a href="/agents/antigravity">Antigravity</a><code>~/.gemini/config/hooks.json</code><code>~/.gemini/antigravity-cli/settings.json</code></th>
-              <td class="yes">5-hour, weekly</td><td class="yes">Yes</td><td class="yes">Brief, or start in plan mode on a Mac</td><td>View only</td>
+              <td class="yes">5-hour, weekly</td><td class="yes">Yes</td><td class="yes">Brief, or start in plan mode on a Mac</td><td>No</td><td>CLI in tmux or Rex</td>
             </tr>
             <tr>
               <th scope="row"><a href="/agents/gemini-cli">Gemini CLI</a><code>~/.gemini/settings.json</code></th>
-              <td>When it hits one</td><td>No</td><td class="yes">Brief, or launch read-only</td><td class="yes">Yes, may ask again</td>
+              <td>When it hits one</td><td>No</td><td class="yes">Brief, or launch read-only</td><td class="yes">Yes, may ask again</td><td>From 0.39, in tmux or Rex</td>
             </tr>
             <tr>
               <th scope="row"><a href="/agents/opencode">OpenCode</a><code>~/.config/opencode/plugins/herdall.js</code></th>
-              <td>When it hits one</td><td>Yes, or tokens only</td><td>Brief only</td><td class="yes">Yes, either place</td>
+              <td>When it hits one</td><td>Yes, or tokens only</td><td>Brief only</td><td class="yes">Yes, either place</td><td class="yes">Yes</td>
             </tr>
             <tr>
               <th scope="row"><a href="/agents/cursor">Cursor</a><code>~/.cursor/hooks.json</code></th>
-              <td>Sometimes, at the end</td><td>No</td><td>Brief only</td><td class="yes">Yes, may ask again</td>
+              <td>Sometimes, at the end</td><td>No</td><td>Brief only</td><td class="yes">Yes, may ask again</td><td>No</td>
             </tr>
             <tr>
               <th scope="row"><a href="/agents/cursor">Grok Build</a><code>~/.grok/hooks/herdall.json</code></th>
-              <td>When it hits one</td><td>No</td><td>Brief only</td><td class="yes">Yes, may ask again</td>
+              <td>When it hits one</td><td>No</td><td>Brief only</td><td class="yes">Yes, may ask again</td><td>In tmux or Rex, or with --leader</td>
             </tr>
             <tr>
               <th scope="row"><a href="/agents/cline">Cline</a><code>~/.cline/hooks</code><code>~/Documents/Cline/Hooks</code></th>
-              <td>When it hits one, CLI only</td><td>No</td><td>Brief only</td><td>View only</td>
+              <td>When it hits one, CLI only</td><td>No</td><td>Brief only</td><td>No</td><td>CLI only</td>
             </tr>
             <tr>
               <th scope="row"><a href="/agents/windsurf">Windsurf</a><code>~/.codeium/windsurf/hooks.json</code></th>
-              <td>No</td><td>No</td><td>Brief only</td><td>View only</td>
+              <td>No</td><td>No</td><td>Brief only</td><td>No</td><td>No</td>
             </tr>
           </tbody>
         </table>
@@ -143,6 +143,10 @@
     <section class="wrap section">
       <h2 class="display">Good to know before you start.</h2>
       <div class="rows">
+        <div class="row">
+          <h3 class="row-head">Replies</h3>
+          <div class="row-body"><p>When an agent has finished, your reply can go into the session you left open. It’s off until you turn it on in the Mac app’s Settings, under Advanced. Claude Code, OpenCode and Cline get a small plugin for it. Open OpenCode and Cline sessions again once, so they load it.</p></div>
+        </div>
         <div class="row">
           <h3 class="row-head">Codex</h3>
           <div class="row-body"><p>Codex skips new hooks until you trust them. Type <code>/hooks</code> once and trust Herdall’s.</p></div>
@@ -179,7 +183,7 @@
       <p class="closing-note">Apple Silicon, macOS 14 or later. <a class="tap" href="/docs/linux-vps">Install on Linux</a></p>
     </section>
     <footer class="site-footer wrap">
-      <span>Herdall 1.0.0, 26 December 2026. MIT licensed.</span>
+      <span>Herdall 1.1.0, 26 December 2026. MIT licensed.</span>
       <nav class="footer-nav" aria-label="Footer">
         <a href="/agents">Agents</a>
         <a href="/compare">Compare</a>

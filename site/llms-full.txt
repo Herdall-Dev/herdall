@@ -1,32 +1,32 @@
 # Herdall reference
 
 Website: https://herdall.dev
-Release: 1.0.0 (December 26, 2026), MIT licensed
+Release: 1.1.0 (December 26, 2026), MIT licensed
 Source: https://github.com/Herdall-Dev/herdall
 Downloads: https://github.com/Herdall-Dev/herdall-releases/releases/latest
 Support: support@herdall.dev. Security reports: security@herdall.dev
 
 ## What it is
 
-Herdall watches coding agents in the terminals you already use, on a Mac or a Linux server. The Mac menu bar, `herdall watch` and a paired phone show which agent is waiting for you, which is done and which is close to a usage limit. It listens to the hooks the agents already have, so nothing is wrapped and you start agents as before. MIT licensed, no account, no analytics. Current release: 1.0.0 (December 26, 2026).
+Herdall watches coding agents in the terminals you already use, on a Mac or a Linux server. The Mac menu bar, `herdall watch` and a paired phone show which agent is waiting for you, which is done and which is close to a usage limit. It listens to the hooks the agents already have, so nothing is wrapped and you start agents as before. MIT licensed, no account, no analytics. Current release: 1.1.0 (December 26, 2026).
 
-By default it only watches. Answering permission prompts, sending notes to an agent and launching one from a phone are extras, and all start off.
+By default it only watches. Answering permission prompts, sending notes to an agent, replying into a session you left open and launching one from a phone are extras, and all start off.
 
 Herdall does not run your agents and does not show their full terminal output. You get the status, the plan steps, what the agent is asking for and its last message.
 
 ## What works with each agent
 
-| Agent | Live limits | Context use | Handoff | Answer from Herdall |
+| Agent | Live limits | Context use | Handoff | Answer requests |
 |---|---|---|---|---|
 | Claude Code | 5-hour, weekly, spend | Yes | Brief, or launch read-only | Yes |
 | Codex CLI | 5-hour, weekly, spend | Yes | Brief, or launch read-only | Yes |
-| Antigravity | 5-hour, weekly | Yes | Brief, or start in plan mode on a Mac | View only |
+| Antigravity | 5-hour, weekly | Yes | Brief, or start in plan mode on a Mac | No |
 | Gemini CLI | When it hits one | No | Brief, or launch read-only | Yes, may ask again |
 | OpenCode | When it hits one | Yes, or tokens only | Brief only | Yes, either place |
 | Cursor | Sometimes, at the end | No | Brief only | Yes, may ask again |
 | Grok Build | When it hits one | No | Brief only | Yes, may ask again |
-| Cline | When it hits one, CLI only | No | Brief only | View only |
-| Windsurf | No | No | Brief only | View only |
+| Cline | When it hits one, CLI only | No | Brief only | No |
+| Windsurf | No | No | Brief only | No |
 
 - Codex skips new hooks until you trust them: type `/hooks` once and trust Herdall's.
 - Gemini CLI, Cursor and Grok Build may ask again after you allow something. Deny does block the tool.
@@ -42,6 +42,17 @@ The handoff brief (Baton Pass; the apps say Hand off) holds the user's own messa
 ## Answering from the phone
 
 Off by default, and turned on for each phone. Allow exists only in the app, never on the Lock Screen or in the Dynamic Island. High-risk commands take a second step. Herdall waits one minute by default. With Claude Code and Codex, that can be extended up to nine minutes. If nobody answers, you answer in the terminal as usual. Details: https://herdall.dev/guides/remote-approve-claude-code-from-phone
+
+## Replying to an agent that has finished
+
+Off by default. When it's on, a message typed in Herdall goes into the session that is still open, as if the user typed it in that window, with the permissions the session has. The main switch is in the Mac app's Settings, under Advanced, in Replies. Phones need a second switch there and the level "Watch, answer and send messages".
+
+- Works with Claude Code 2.1.336 or later, Codex 0.149 or later, OpenCode and the Cline CLI. Claude Code, OpenCode and Cline get a small plugin for it.
+- Gemini CLI 0.39 or later, Antigravity CLI and Grok Build: in tmux or Rex. Grok Build also with its shared leader (`grok --leader`).
+- Not possible: Cursor, Windsurf, the Antigravity app and Cline in VS Code.
+- If the agent is busy or asks something, the reply is refused. Nothing is sent again by itself.
+- If the session is closed, Herdall can continue it in a new run with Claude Code, Codex and Gemini CLI.
+- The switches are only in the Mac app. There is no command for them on Linux.
 
 ## Privacy and security
 

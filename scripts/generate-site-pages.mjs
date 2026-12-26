@@ -11,7 +11,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_DIR = path.resolve(__dirname, '..', 'site');
 const ORIGIN = 'https://herdall.dev';
 const LASTMOD = '2026-12-26';
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const RELEASE_DATE = '26 December 2026';
 const BREW_COMMAND = 'brew install --cask herdall-dev/tap/herdall';
 
@@ -304,6 +304,7 @@ const AGENT_DEFINITIONS = [
       ['Tell sessions apart', 'Each shows its title, project and what it’s doing. Open one to see its pull request and lines changed. In the Mac window you can group them by project.'],
       ['Errors look different from Esc', 'A turn that dies on an API error sends an alert. Pressing Esc doesn’t.'],
       ['Send a note or pause a turn', 'Also off by default. A note reaches Claude after its current tool call or at the end of the turn.'],
+      ['Reply when it’s done', 'Your next message goes into the session you left open, as if you typed it there. Off until you turn it on in the Mac app, with a second switch for phones. Needs Claude Code 2.1.336 or later.'],
     ],
     setupCode: `brew install --cask herdall-dev/tap/herdall
 herdall setup --pair`,
@@ -454,7 +455,7 @@ herdall setup --pair`,
       },
       {
         q: 'What doesn’t work in OpenCode 2.x?',
-        a: 'Permission prompts work. Questions show up in Herdall, but you answer them in OpenCode. Notes and pauses from Herdall don’t reach 2.x.',
+        a: 'Permission prompts work. Questions show up in Herdall, but you answer them in OpenCode. Notes and pauses from Herdall don’t reach 2.x. A reply does once OpenCode has finished, if you turn on replies in the Mac app.',
       },
     ],
   },
@@ -491,7 +492,7 @@ herdall setup --pair`,
     description:
       'See what Cline is doing in VS Code or the CLI, get told when it asks a question or finishes, and spot runs that keep failing. You answer in Cline.',
     h1: 'Know when Cline has a question',
-    lead: 'Herdall follows Cline in VS Code and in the CLI, and tells you when it asks something or finishes. You answer in Cline, because its hooks don’t wait long enough for a reply from your phone.',
+    lead: 'Herdall follows Cline in VS Code and in the CLI, and tells you when it asks something or finishes. You answer its questions in Cline, because its hooks don’t wait long enough for an answer from your phone. Once the Cline CLI has finished, you can send it the next message from Herdall, if you turn that on.',
     hookSummary: 'Small scripts in ~/Documents/Cline/Hooks, or in ~/.cline/hooks if you don’t have a Documents/Cline folder.',
     highlights: [
       ['Questions and results', 'You see Cline’s question, the files it touched and a short summary when it’s done.'],
@@ -511,18 +512,19 @@ herdall setup --pair`,
 ];
 // What each agent's hooks allow. `true` marks full support; keep in step with src/gate.rs, src/usage.rs and src/handoff.rs.
 const AGENT_SUPPORT = [
-  { name: 'Claude Code', slug: 'claude-code', files: ['~/.claude/settings.json'], cells: [['5-hour, weekly, spend', true], ['Yes', true], ['Brief, or launch read-only', true], ['Yes', true]] },
-  { name: 'Codex CLI', slug: 'codex-cli', files: ['~/.codex/hooks.json'], cells: [['5-hour, weekly, spend', true], ['Yes', true], ['Brief, or launch read-only', true], ['Yes', true]] },
-  { name: 'Antigravity', slug: 'antigravity', files: ['~/.gemini/config/hooks.json', '~/.gemini/antigravity-cli/settings.json'], cells: [['5-hour, weekly', true], ['Yes', true], ['Brief, or start in plan mode on a Mac', true], ['View only', false]] },
-  { name: 'Gemini CLI', slug: 'gemini-cli', files: ['~/.gemini/settings.json'], cells: [['When it hits one', false], ['No', false], ['Brief, or launch read-only', true], ['Yes, may ask again', true]] },
-  { name: 'OpenCode', slug: 'opencode', files: ['~/.config/opencode/plugins/herdall.js'], cells: [['When it hits one', false], ['Yes, or tokens only', false], ['Brief only', false], ['Yes, either place', true]] },
-  { name: 'Cursor', slug: 'cursor', files: ['~/.cursor/hooks.json'], cells: [['Sometimes, at the end', false], ['No', false], ['Brief only', false], ['Yes, may ask again', true]] },
-  { name: 'Grok Build', slug: 'cursor', files: ['~/.grok/hooks/herdall.json'], cells: [['When it hits one', false], ['No', false], ['Brief only', false], ['Yes, may ask again', true]] },
-  { name: 'Cline', slug: 'cline', files: ['~/.cline/hooks', '~/Documents/Cline/Hooks'], cells: [['When it hits one, CLI only', false], ['No', false], ['Brief only', false], ['View only', false]] },
-  { name: 'Windsurf', slug: 'windsurf', files: ['~/.codeium/windsurf/hooks.json'], cells: [['No', false], ['No', false], ['Brief only', false], ['View only', false]] },
+  { name: 'Claude Code', slug: 'claude-code', files: ['~/.claude/settings.json'], cells: [['5-hour, weekly, spend', true], ['Yes', true], ['Brief, or launch read-only', true], ['Yes', true], ['Yes, from 2.1.336', true]] },
+  { name: 'Codex CLI', slug: 'codex-cli', files: ['~/.codex/hooks.json'], cells: [['5-hour, weekly, spend', true], ['Yes', true], ['Brief, or launch read-only', true], ['Yes', true], ['Yes, from 0.149', true]] },
+  { name: 'Antigravity', slug: 'antigravity', files: ['~/.gemini/config/hooks.json', '~/.gemini/antigravity-cli/settings.json'], cells: [['5-hour, weekly', true], ['Yes', true], ['Brief, or start in plan mode on a Mac', true], ['No', false], ['CLI in tmux or Rex', false]] },
+  { name: 'Gemini CLI', slug: 'gemini-cli', files: ['~/.gemini/settings.json'], cells: [['When it hits one', false], ['No', false], ['Brief, or launch read-only', true], ['Yes, may ask again', true], ['From 0.39, in tmux or Rex', false]] },
+  { name: 'OpenCode', slug: 'opencode', files: ['~/.config/opencode/plugins/herdall.js'], cells: [['When it hits one', false], ['Yes, or tokens only', false], ['Brief only', false], ['Yes, either place', true], ['Yes', true]] },
+  { name: 'Cursor', slug: 'cursor', files: ['~/.cursor/hooks.json'], cells: [['Sometimes, at the end', false], ['No', false], ['Brief only', false], ['Yes, may ask again', true], ['No', false]] },
+  { name: 'Grok Build', slug: 'cursor', files: ['~/.grok/hooks/herdall.json'], cells: [['When it hits one', false], ['No', false], ['Brief only', false], ['Yes, may ask again', true], ['In tmux or Rex, or with --leader', false]] },
+  { name: 'Cline', slug: 'cline', files: ['~/.cline/hooks', '~/Documents/Cline/Hooks'], cells: [['When it hits one, CLI only', false], ['No', false], ['Brief only', false], ['No', false], ['CLI only', false]] },
+  { name: 'Windsurf', slug: 'windsurf', files: ['~/.codeium/windsurf/hooks.json'], cells: [['No', false], ['No', false], ['Brief only', false], ['No', false], ['No', false]] },
 ];
 
 const AGENT_NOTES = [
+  ['Replies', 'When an agent has finished, your reply can go into the session you left open. It’s off until you turn it on in the Mac app’s Settings, under Advanced. Claude Code, OpenCode and Cline get a small plugin for it. Open OpenCode and Cline sessions again once, so they load it.'],
   ['Codex', 'Codex skips new hooks until you trust them. Type <code>/hooks</code> once and trust Herdall’s.'],
   ['Gemini CLI', 'If you allow something in Herdall, Gemini may still ask in the terminal. Deny blocks the tool. In a folder Gemini doesn’t trust, its hooks stay silent.'],
   ['Cursor and Grok Build', 'Allow means “not blocked”. They may still run their own check. Deny blocks the tool.'],
@@ -550,7 +552,7 @@ function renderAgentsMain() {
     <section class="wrap" aria-label="Support by agent">
       <div class="scroll-x" role="region" aria-label="Support table" tabindex="0">
         <table class="agents-table">
-          <thead><tr><th scope="col">Agent</th><th scope="col">Live limits</th><th scope="col">Context use</th><th scope="col">Hand-off</th><th scope="col">Answer from Herdall</th></tr></thead>
+          <thead><tr><th scope="col">Agent</th><th scope="col">Live limits</th><th scope="col">Context use</th><th scope="col">Hand-off</th><th scope="col">Answer requests</th><th scope="col">Reply when it’s done</th></tr></thead>
           <tbody>
 ${rows}
           </tbody>
@@ -573,7 +575,7 @@ const PAGES = [
     description:
       'How Herdall compares with Claude Code Remote Control, Mac notch apps, ntfy or Telegram hooks, and tmux over SSH, and when one of those is the better pick.',
     h1: 'Herdall and the alternatives',
-    metaNote: 'Updated December 26, 2026 · Herdall 1.0.0',
+    metaNote: 'Updated December 26, 2026 · Herdall 1.1.0',
     lead: 'If you only use Claude Code and you’re happy going through Anthropic’s cloud, start with its own <code>/remote-control</code>. Herdall is for when you run several agents, keep some of them on a server, or need to move a task to another agent when a limit hits.',
     navActive: 'compare',
     breadcrumbs: [{ name: 'Compare', route: '/compare' }],
@@ -685,7 +687,7 @@ const PAGES = [
       <h2>What Herdall doesn’t do</h2>
       <ul>
         <li>It doesn’t run your agents or show their full terminal output. You get the status, the plan steps, what it’s asking for and its last message.</li>
-        <li>It can’t answer for Antigravity, Windsurf or Cline. Those are view only.</li>
+        <li>It can’t answer permission prompts or questions from Antigravity, Windsurf or Cline. You answer those where they run.</li>
         <li>On Linux, you can only turn on answering for Claude Code. The other agents need the Mac app.</li>
         <li>It doesn’t run on Windows or Intel Macs. You need Apple Silicon or Linux.</li>
       </ul>
@@ -721,7 +723,7 @@ const PAGES = [
     description:
       'When Claude Code hits its 5-hour or weekly limit mid-task, Herdall writes a brief with your own messages, the plan and the git state, so another agent can pick it up.',
     h1: 'Claude hit its limit. Hand it off.',
-    metaNote: 'Updated December 26, 2026 · Herdall 1.0.0',
+    metaNote: 'Updated December 26, 2026 · Herdall 1.1.0',
     lead: 'Herdall writes a handoff brief from its records: your own messages, the agent’s last answers, the plan, the checks it ran and the state of the repo. The agent that ran out doesn’t have to write anything. You give the brief to Codex, Gemini CLI or whatever you have left. We call it Baton Pass. In the apps it’s <strong>Hand off</strong>.',
     navActive: 'features',
     breadcrumbs: [
@@ -830,7 +832,7 @@ herdall handoff --to codex --copy`,
     description:
       'Install Herdall on a Linux server or VPS to see Claude Code, Codex and other agents from any SSH session or your phone. You don’t open a port.',
     h1: 'Run Herdall on a Linux server',
-    metaNote: 'Updated December 26, 2026 · Herdall 1.0.0 · x86_64 and arm64',
+    metaNote: 'Updated December 26, 2026 · Herdall 1.1.0 · x86_64 and arm64',
     lead: 'Herdall runs on Linux without a desktop. It only connects out, so you don’t open a port. There’s no app window: you get <code>herdall watch</code> in any SSH session, and your phone if you pair it.',
     navActive: 'guides',
     breadcrumbs: [
@@ -947,6 +949,16 @@ herdall devices list`,
       <h2>What stays on your computer</h2>
       <p>For the handoff brief, Herdall keeps your messages to an agent and the agent’s last answers in <code>~/.herdall/</code> for up to 7 days. Known kinds of secrets are stripped first. The <a href="/privacy">privacy policy</a> has the details.</p>
 
+      <h2>Replies into open sessions</h2>
+      <p>Off by default. When you turn it on, a message you type in Herdall goes into the agent session you left open. You find the switch in the Mac app’s Settings, under Advanced, in Replies. Phones need a second switch there.</p>
+      <ul>
+        <li>A reply counts as if you typed it in that window, with the permissions the session has. So only allow it for a phone you trust.</li>
+        <li>Herdall only sends text you wrote for that one message. It never sends a note or a handoff brief this way.</li>
+        <li>The text goes to the agent as you wrote it. Secrets in it aren’t removed.</li>
+        <li>Gemini CLI and Antigravity CLI have no other way in, and neither does Grok Build without its shared leader. So Herdall may paste the text into their tmux or Rex pane. It reads that pane first and only presses Enter if your message stands alone in the input box.</li>
+        <li>If the agent is busy or asks something, the reply is refused. Nothing is sent again by itself.</li>
+      </ul>
+
       <h2>If you lose your phone</h2>
       <p>On your Mac, open Settings, then Phones, pick the phone and click <strong>Remove this phone</strong>. Or find its ID with <code>herdall devices list</code> and run <code>herdall devices revoke &lt;id&gt;</code>. Its access and push registration are removed right away. If the relay is on, your computer also sends it a signed notice, so the phone stays locked out while your computer is asleep.</p>
 
@@ -1002,13 +1014,26 @@ herdall relay url https://your-relay.example.com`,
     route: '/changelog',
     title: 'Changelog & Release Notes | Herdall',
     description:
-      'What changed in each Herdall release, from 0.2.0 to 1.0.0, for the Mac app, the Linux build, the relay and the phone apps.',
+      'What changed in each Herdall release, from 0.2.0 to 1.1.0, for the Mac app, the Linux build, the relay and the phone apps.',
     h1: 'Changelog',
-    metaNote: 'Latest release: 1.0.0, December 26, 2026',
+    metaNote: 'Latest release: 1.1.0, December 26, 2026',
     lead: 'What changed in each release, for the Mac app, the Linux build, the relay and the phone apps.',
     navActive: 'changelog',
     breadcrumbs: [{ name: 'Changelog', route: '/changelog' }],
     bodyHtml: `
+      <section class="changelog-entry">
+        <div class="changelog-head">
+          <h2>v1.1.0 &mdash; Reply Into the Session You Left Open</h2>
+          <span class="pill">Dec 26, 2026</span>
+        </div>
+        <ul>
+          <li><strong>Your Reply Lands in the Open Session:</strong> When an agent has finished, type your next message in Herdall. It goes into the session that’s still open on your computer, as if you typed it there.</li>
+          <li><strong>Off Until You Turn It On:</strong> The switch is in the Mac app’s Settings, under Advanced, in Replies. Phones need a second switch there, and the phone has to be set to <strong>Watch, answer and send messages</strong>. On Linux there’s no switch for it yet.</li>
+          <li><strong>Which Agents:</strong> Claude Code 2.1.336 or later, Codex 0.149 or later, OpenCode and the Cline CLI. Gemini CLI 0.39 or later, Antigravity CLI and Grok Build work in tmux or Rex. Cursor, Windsurf, the Antigravity app and Cline in VS Code can’t take replies.</li>
+          <li><strong>Closed Sessions:</strong> If the session is closed, Herdall can still continue it in a new run, with Claude Code, Codex and Gemini CLI.</li>
+        </ul>
+        <p>The iPhone app 1.1.0 needs Apple’s review first. Until it’s through, the App Store has 1.0.0, which can’t tell whether a session is still open.</p>
+      </section>
       <section class="changelog-entry">
         <div class="changelog-head">
           <h2>v1.0.0 &mdash; One List for Every Agent</h2>
@@ -1023,7 +1048,6 @@ herdall relay url https://your-relay.example.com`,
           <li><strong>Low-Limit Alerts:</strong> Your Mac and phone tell you when 25% or less of a 5-hour or weekly limit is left.</li>
           <li><strong>Images on Your Phone:</strong> With file preview on, PNG, JPEG, GIF and WebP files up to 5 MB open on the phone.</li>
         </ul>
-        <p>The iPhone app 1.0.0 needs Apple’s review first. Until it’s through, the App Store has 0.8.1, without the new list and image previews.</p>
       </section>
       <section class="changelog-entry">
         <div class="changelog-head">
@@ -1147,7 +1171,7 @@ herdall relay url https://your-relay.example.com`,
     title: agent.title,
     description: agent.description,
     h1: agent.h1,
-    metaNote: `Updated December 26, 2026 for Herdall 1.0.0`,
+    metaNote: `Updated December 26, 2026 for Herdall 1.1.0`,
     lead: agent.lead,
     navActive: 'agents',
     breadcrumbs: [
@@ -1190,7 +1214,7 @@ herdall relay url https://your-relay.example.com`,
     description:
       'Short guides: hand off Claude Code at the 5-hour limit, follow runs on your iPhone, approve tool calls from your phone, and watch agents on a Linux VPS.',
     h1: 'Guides',
-    metaNote: 'Updated December 26, 2026 for Herdall 1.0.0',
+    metaNote: 'Updated December 26, 2026 for Herdall 1.1.0',
     lead: 'How to handle a usage limit, follow a run from your phone, and answer an agent when you’re away from the desk.',
     navActive: 'guides',
     datePublished: '2026-12-22',
@@ -1573,7 +1597,7 @@ herdall gate allow-device <device-id>`,
         <li><strong>Codex</strong> waits for Herdall before showing its own prompt. Press Esc in the terminal and the turn is canceled.</li>
         <li><strong>OpenCode</strong> can be answered in either place too. A reason you add to a Deny may not reach it.</li>
         <li><strong>Gemini CLI, Cursor and Grok Build</strong> may ask again after you allow something. Deny does block the tool.</li>
-        <li><strong>Antigravity, Cline and Windsurf</strong> are view only. You answer those where they run.</li>
+        <li><strong>Antigravity, Cline and Windsurf</strong> don’t let Herdall answer their prompts. You answer those where they run.</li>
       </ul>
 
       <h2>Why not a Telegram or ntfy bot?</h2>
