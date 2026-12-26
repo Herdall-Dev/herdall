@@ -19,6 +19,7 @@ pub mod dispatch;
 pub mod grok;
 pub mod host;
 pub mod terminal;
+pub mod window;
 
 use crate::phone_error;
 use crate::protocol::{AgentKind, RawHookEnvelope};

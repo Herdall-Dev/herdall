@@ -16,8 +16,12 @@ pub struct SessionHost {
     pub rex_block: Option<String>,
     /// The `CODEX_HOME` the session's file lies in.
     pub codex_home: Option<String>,
+    /// The file Gemini keeps this conversation in.
+    pub chat_file: Option<String>,
+    /// Gemini's conversations in other processes, by their own id.
+    /// Only set by `SessionEngine::list_reply_hosts`, like `is_behind`.
+    pub elsewhere: Vec<(String, SessionHost)>,
     /// Another conversation of the same process spoke after this one, so the window shows that one.
-    /// Only set by `SessionEngine::list_reply_hosts`.
     pub is_behind: bool,
 }
 
@@ -26,9 +30,10 @@ impl SessionHost {
     pub fn from_hook(envelope: &RawHookEnvelope) -> Option<Self> {
         let hints = &envelope.env_hints;
         let process = hints.agent_proc?;
-        let codex_home = (envelope.agent == AgentKind::Codex)
-            .then(|| envelope.payload.get("transcript_path")?.as_str()?.rsplit_once("/sessions/"))
-            .flatten()
+        let transcript = envelope.payload.get("transcript_path").and_then(|v| v.as_str());
+        let codex_home = transcript
+            .filter(|_| envelope.agent == AgentKind::Codex)
+            .and_then(|path| path.rsplit_once("/sessions/"))
             .map(|(home, _)| home.to_string())
             .filter(|home| home.starts_with('/'));
         Some(Self {
@@ -37,7 +42,10 @@ impl SessionHost {
             tmux_pane: hints.tmux_pane.clone(),
             rex_block: hints.rex_block.clone(),
             codex_home,
-            is_behind: false,
+            chat_file: transcript
+                .filter(|path| envelope.agent == AgentKind::Gemini && path.starts_with('/'))
+                .map(str::to_string),
+            ..Self::default()
         })
     }
 }
@@ -80,6 +88,10 @@ impl HostProbe {
         let kind = kind_of_command(&command);
         self.lock().insert(key, kind);
         kind
+    }
+
+    pub fn is_alive(&self, host: &SessionHost) -> bool {
+        host.process.is_some_and(|p| self.state(p) != HostState::Gone)
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<(u32, u64), HostState>> {

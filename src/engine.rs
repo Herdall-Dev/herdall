@@ -4,7 +4,6 @@ use crate::adapters::{
 };
 use crate::git::{is_macos_tcc_protected, read_git_branch, read_git_info};
 use crate::open_reply::host::SessionHost;
-use crate::open_reply::terminal::LastTexts;
 use crate::protocol::{
     make_session_key, ActiveSubagent, ActiveTool, ActivityPhase, AdvisoryKind, AdvisorySeverity,
     AgentKind, AgentQuota, AgentSurface, CanonicalEvent, DailyFlightDay,
@@ -220,10 +219,6 @@ enum ActorCmd {
         session_key: String,
         route: Option<String>,
         reply: oneshot::Sender<()>,
-    },
-    LastTexts {
-        session_key: String,
-        reply: oneshot::Sender<LastTexts>,
     },
     ListReplyHosts {
         only: Option<String>,
@@ -1206,16 +1201,6 @@ impl SessionEngine {
         rx.await.map_err(|_| anyhow!("session actor dropped reply"))
     }
 
-    /// The newest kept message and answer of a session.
-    pub async fn last_texts(&self, session_key: &str) -> Result<LastTexts> {
-        let (tx, rx) = oneshot::channel();
-        self.cmd_tx
-            .send(ActorCmd::LastTexts { session_key: session_key.to_string(), reply: tx })
-            .await
-            .map_err(|_| anyhow!("session actor closed"))?;
-        rx.await.map_err(|_| anyhow!("session actor dropped reply"))
-    }
-
     /// The finished sessions (or `only` one, in any state) with the place each one runs in.
     pub async fn list_reply_hosts(
         &self,
@@ -1650,16 +1635,6 @@ impl ActorState {
             } => {
                 self.handle_set_reply_route(session_key, route);
                 let _ = reply.send(());
-            }
-            ActorCmd::LastTexts { session_key, reply } => {
-                let last = |kind| {
-                    let texts = self.store.session_texts(&session_key, kind).unwrap_or_default();
-                    texts.into_iter().next_back().map(|t| t.body)
-                };
-                let _ = reply.send(LastTexts {
-                    prompt: last(SessionTextKind::Prompt),
-                    answer: last(SessionTextKind::Answer),
-                });
             }
             ActorCmd::ListReplyHosts { only, reply } => {
                 let _ = reply.send(self.list_reply_hosts(only));
@@ -5740,7 +5715,10 @@ impl ActorState {
         let Some(mut candidate) = self.sessions.get(&session_key).cloned() else {
             return;
         };
-        if candidate.reply_route == route || self.retired_from_stream.contains(&session_key) {
+        if candidate.reply_route == route
+            || self.retired_from_stream.contains(&session_key)
+            || !self.is_session_visible(&candidate, chrono::Utc::now().timestamp_millis())
+        {
             return;
         }
         let next_seq = self.seq.saturating_add(1);
@@ -5757,6 +5735,7 @@ impl ActorState {
     }
 
     fn list_reply_hosts(&self, only: Option<String>) -> Vec<(SessionSnapshot, SessionHost)> {
+        let now_ms = chrono::Utc::now().timestamp_millis();
         // The last conversation of each process; subagents have none of their own.
         let mut newest: HashMap<(u32, u64), (i64, &str)> = HashMap::new();
         for (key, host) in &self.session_hosts {
@@ -5776,6 +5755,14 @@ impl ActorState {
                 .process
                 .and_then(|p| newest.get(&(p.pid, p.start_time_usec)))
                 .is_some_and(|(_, newest)| *newest != key);
+            if host.chat_file.is_some() {
+                host.elsewhere = self
+                    .session_hosts
+                    .iter()
+                    .filter(|(_, other)| other.process.is_some() && other.process != host.process)
+                    .filter_map(|(key, other)| Some((key.strip_prefix("gemini:")?.to_string(), other.clone())))
+                    .collect();
+            }
             host
         };
         match only {
@@ -5793,6 +5780,8 @@ impl ActorState {
                         // An ended session needs no route, unless it still shows an old one.
                         && (s.status != SessionStatus::Ended || s.reply_route.is_some())
                         && !self.retired_from_stream.contains(*key)
+                        // Old and dismissed sessions must not come back to the apps for this.
+                        && self.is_session_visible(s, now_ms)
                 })
                 .map(|(key, s)| (s.clone(), host(key)))
                 .collect(),

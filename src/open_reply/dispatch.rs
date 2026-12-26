@@ -1,7 +1,7 @@
 //! Where a reply goes, and sending it there. The one path for the computer, LAN and relay.
 
 use super::host::{HostState, SessionHost};
-use super::{clean_reply_text, codex, grok, not_listening, refused, route, terminal, unconfirmed};
+use super::{clean_reply_text, codex, grok, not_listening, refused, route, terminal, unconfirmed, window};
 use super::{ChannelStatus, OpenReplies};
 use crate::engine::SessionEngine;
 use crate::handoff::{self, HandoffConfig};
@@ -106,7 +106,7 @@ struct Facts<'a> {
     /// None when no hook ever told the session's process.
     process: Option<HostState>,
     has_pane: bool,
-    /// `SessionHost::is_behind`
+    /// The window shows another conversation (`window::shows`).
     is_behind: bool,
     /// `OpenReplies::mark_unloaded`
     is_unloaded: bool,
@@ -241,11 +241,18 @@ impl ReplyDesk {
                 .into_iter()
                 .map(|(session, host)| {
                     let process = host.process.map(|p| desk.replies.hosts.state(p));
+                    let has_pane = is_on && terminal::Pane::of(&host).is_some();
+                    let is_behind = has_pane
+                        && process == Some(HostState::Own)
+                        && terminal::is_supported(session.agent)
+                        && handoff::extract_native_session_id(session.agent, &session.session_key).map_or(true, |id| {
+                            !window::shows(session.agent, &id, &host, |other| desk.replies.hosts.is_alive(other))
+                        });
                     let route = route_of(&Facts {
                         channel: desk.replies.channel_status(&session.session_key),
                         process,
                         has_pane: terminal::Pane::of(&host).is_some(),
-                        is_behind: host.is_behind,
+                        is_behind,
                         is_unloaded: desk.replies.is_unloaded(&session.session_key),
                         is_on,
                         installed,
@@ -393,9 +400,12 @@ impl ReplyDesk {
                 };
                 let mut seen = self.replies.watch_prompt(key, text);
                 let (home, sent) = (self.home_dir.clone(), text.to_string());
-                let last = self.engine.last_texts(key).await?;
-                tokio::task::spawn_blocking(move || terminal::paste(&pane, process, &home, &last, &sent))
-                    .await??;
+                let (host, hosts, agent) = (host.clone(), self.replies.hosts.clone(), session.agent);
+                tokio::task::spawn_blocking(move || {
+                    let is_shown = || window::shows(agent, &id, &host, |other| hosts.is_alive(other));
+                    terminal::paste(&pane, process, &home, is_shown, &sent)
+                })
+                .await??;
                 tokio::select! {
                     was_seen = seen.within(PASTE_CONFIRM_TIMEOUT) => {
                         if was_seen { Ok(()) } else { unconfirmed() }
@@ -618,6 +628,37 @@ mod tests {
         assert_eq!(code(&Caller::Computer).await, phone_error::NOT_LISTENING);
     }
 
+    #[tokio::test]
+    async fn sessions_that_left_the_apps_do_not_come_back_for_their_route() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let paths = HerdallPaths::from_root(tmp.path().join(".herdall"));
+        paths.ensure_dirs().unwrap();
+        let store = crate::store::SqliteStore::open_writer(&paths.db_path()).unwrap();
+        let engine = SessionEngine::start(store).unwrap();
+        let now = chrono::Utc::now().timestamp_millis();
+        for (id, at) in [("old", now - 3 * 86_400_000), ("new", now)] {
+            for (event, prompt) in [("BeforeAgent", "x"), ("AfterAgent", "")] {
+                let hook: RawHookEnvelope = serde_json::from_value(serde_json::json!({
+                    "agent": "gemini", "event_hint": event, "received_at_ms": at,
+                    "payload": {"session_id": id, "cwd": "/tmp", "prompt": prompt, "prompt_response": "Done"}
+                }))
+                .unwrap();
+                engine.ingest(hook).await.unwrap();
+            }
+        }
+        let listed = engine.list_reply_hosts(None).await.unwrap();
+        let keys: Vec<&str> = listed.iter().map(|(s, _)| s.session_key.as_str()).collect();
+        assert_eq!(keys, ["gemini:new"]);
+        let mut events = engine.subscribe();
+        for key in ["gemini:old", "gemini:new"] {
+            engine.set_reply_route(key.into(), Some(TERMINAL.into())).await.unwrap();
+        }
+        let Ok(StreamEvent::SessionUpdated { session, .. }) = events.recv().await else {
+            panic!("no update");
+        };
+        assert_eq!(session.session_key, "gemini:new");
+    }
+
     /// In a real pane of a private tmux server; skipped without tmux or python3.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_pasted_reply_ends_with_or_without_the_agents_hook() {
@@ -637,7 +678,8 @@ while True:
         let script = tmp.path().join("agent.py");
         std::fs::write(&script, AGENT).unwrap();
         let run = format!("exec python3 {}", script.display());
-        let has_python = std::process::Command::new("python3").arg("--version").output().is_ok();
+        let python = std::process::Command::new("python3").arg("--version").output();
+        let has_python = python.is_ok_and(|out| out.status.success());
         let started = tmux(&["new-session", "-d", "-P", "-F", "#{pane_pid} #{pane_id}", "-x", "80", "-y", "20", &run]);
         let Some(started) = started.ok().filter(|out| has_python && out.status.success()) else {
             eprintln!("skipping: tmux or python3 is not installed");
@@ -646,9 +688,15 @@ while True:
         let started = String::from_utf8(started.stdout).unwrap();
         let (pid, pane) = started.trim().split_once(' ').unwrap();
         let screen = || String::from_utf8(tmux(&["capture-pane", "-p", "-t", pane]).unwrap().stdout).unwrap();
-        while !screen().contains("\n>") {
+        for _ in 0..200 {
+            if screen().contains("\n>") {
+                break;
+            }
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
+        assert!(screen().contains("\n>"), "the agent did not start: {}", screen());
+        let chat = tmp.path().join("session-1-s.jsonl");
+        std::fs::write(&chat, "{}").unwrap();
 
         let paths = HerdallPaths::from_root(tmp.path().join(".herdall"));
         paths.ensure_dirs().unwrap();
@@ -662,7 +710,8 @@ while True:
         desk.handoff_cfg.lock().unwrap().open_reply_enabled = true;
         let pid: u32 = pid.parse().unwrap();
         let start = crate::emit::process_start_time(pid).unwrap();
-        let hook = |event: &str, payload: serde_json::Value| -> RawHookEnvelope {
+        let hook = |event: &str, mut payload: serde_json::Value| -> RawHookEnvelope {
+            payload["transcript_path"] = chat.to_string_lossy().into();
             serde_json::from_value(serde_json::json!({
                 "agent": "gemini", "event_hint": event, "received_at_ms": 1, "payload": payload,
                 "env_hints": {"agent_proc": {"pid": pid, "start_time_usec": start}, "tmux_socket": socket, "tmux_pane": pane}

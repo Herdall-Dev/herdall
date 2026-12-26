@@ -7,9 +7,6 @@
 //! What the guard relies on (measured with Gemini CLI 0.34 and 0.74, Antigravity CLI 1.6 and Grok
 //! 1.0): in an empty input box the cursor stands two columns right of the prompt mark, placeholder
 //! or not, and after a paste it stands behind the pasted text.
-//!
-//! A pane belongs to a window, not to a conversation. Antigravity and Grok tell nobody about
-//! `/new` or `/resume`, so the pane itself has to show the end of the conversation that is answered.
 
 use super::host::{ps, SessionHost};
 use super::{not_listening, refused, unconfirmed};
@@ -17,7 +14,6 @@ use crate::protocol::{AgentKind, ProcessIdentity};
 use anyhow::{anyhow, Context, Result};
 use regex::Regex;
 use serde_json::{json, Value};
-use std::collections::HashSet;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -28,11 +24,6 @@ const LOOKS_AFTER_PASTE: usize = 20;
 const LOOK_EVERY: Duration = Duration::from_millis(100);
 /// So many characters of the message's end have to stand right before the cursor.
 const TAIL_CHARS: usize = 30;
-/// So many lines at the end of an answer are looked for on the screen.
-const LAST_LINES: usize = 40;
-/// So many letters of them have to be there, or a whole answer of at least the second length.
-const PART_OF_ANSWER_LETTERS: usize = 60;
-const WHOLE_ANSWER_LETTERS: usize = 30;
 /// A computer that slept in between must not press Enter for a message the user has given up on.
 const PASTE_WITHIN: Duration = Duration::from_secs(10);
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(4);
@@ -66,20 +57,14 @@ impl Pane {
     }
 }
 
-/// The newest texts Herdall knows of a conversation, to find it again on a screen.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct LastTexts {
-    pub prompt: Option<String>,
-    pub answer: Option<String>,
-}
-
-/// Puts `text` into the agent's input box and presses Enter. Blocking. Ok means only that Enter was
+/// Puts `text` into the agent's input box and presses Enter, while the window shows the right
+/// conversation (`is_shown`). Blocking. Ok means only that Enter was
 /// pressed; the agent's prompt hook is the proof.
 pub fn paste(
     pane: &Pane,
     process: ProcessIdentity,
     home: &Path,
-    last: &LastTexts,
+    is_shown: impl Fn() -> bool,
     text: &str,
 ) -> Result<()> {
     let deadline = SystemTime::now() + PASTE_WITHIN;
@@ -88,7 +73,7 @@ pub fn paste(
         Pane::Rex { block } => Rex::new(home, block).map(|rex| Box::new(rex) as _),
     };
     match opened {
-        Ok(terminal) => paste_into(terminal.as_ref(), process, last, text, deadline),
+        Ok(terminal) => paste_into(terminal.as_ref(), process, &is_shown, text, deadline),
         Err(e) => out_of_reach(e),
     }
 }
@@ -102,7 +87,7 @@ fn out_of_reach<T>(error: anyhow::Error) -> Result<T> {
 fn paste_into(
     terminal: &dyn Terminal,
     process: ProcessIdentity,
-    last: &LastTexts,
+    is_shown: &dyn Fn() -> bool,
     text: &str,
     deadline: SystemTime,
 ) -> Result<()> {
@@ -115,7 +100,7 @@ fn paste_into(
         Ok((true, screen)) if !screen.has_empty_box() => {
             return refused("its input box is not empty, or a question is open")
         }
-        Ok((true, screen)) if !screen.shows(last) => {
+        Ok((true, _)) if !is_shown() => {
             return refused("its window does not show this conversation")
         }
         Ok((true, _)) if is_late() => return refused("its terminal took too long"),
@@ -136,8 +121,8 @@ fn paste_into(
     if !arrived().unwrap_or(false) {
         return refused("the text did not arrive in its input box");
     }
-    if is_late() {
-        return refused("its terminal took too long");
+    if is_late() || !is_shown() {
+        return refused("its terminal took too long, or its window moved on");
     }
     terminal.press_enter().or_else(|_| unconfirmed())
 }
@@ -169,33 +154,6 @@ impl Screen {
         static MARK: OnceLock<Regex> = OnceLock::new();
         MARK.get_or_init(|| Regex::new(r"^[\s│┃]*[>❯] $").expect("valid mark"))
             .is_match(&before)
-    }
-
-    /// The end of the conversation's last answer stands on the screen. Only letters and digits
-    /// count: Markdown signs, frames and line breaks differ between the text and its drawing.
-    ///
-    /// "Would you like me to proceed?" ends many conversations, so a part of an answer has to be
-    /// long, and a short answer needs the user's message with it.
-    fn shows(&self, last: &LastTexts) -> bool {
-        let letters = |s: &str| -> String { s.chars().filter(|c| c.is_alphanumeric()).collect() };
-        // Grok writes the time at the end of a message's first row.
-        static CLOCK: OnceLock<Regex> = OnceLock::new();
-        let clock = CLOCK.get_or_init(|| Regex::new(r"\s\d{1,2}:\d\d(?: [AP]M)?[\s│┃█]*$").expect("valid clock"));
-        let as_drawn: String = self.rows.iter().map(|r| letters(r)).collect();
-        let no_clock: String = self.rows.iter().map(|r| letters(&clock.replace(r, ""))).collect();
-        let is_shown = |part: &str| !part.is_empty() && (as_drawn.contains(part) || no_clock.contains(part));
-        let count = |s: &str| s.chars().count();
-
-        let answer = last.answer.as_deref().unwrap_or_default();
-        let whole = letters(answer);
-        if is_shown(&whole) && count(&whole) >= WHOLE_ANSWER_LETTERS {
-            return true;
-        }
-        let lines: HashSet<String> = answer.lines().rev().take(LAST_LINES).map(letters).collect();
-        let found: usize = lines.iter().filter(|l| is_shown(l)).map(|l| count(l)).sum();
-        let prompt = letters(last.prompt.as_deref().unwrap_or_default());
-        let prompt_end: String = prompt.chars().skip(count(&prompt).saturating_sub(TAIL_CHARS)).collect();
-        found >= PART_OF_ANSWER_LETTERS || (is_shown(&whole) && is_shown(&prompt_end))
     }
 
     /// The box was empty before the paste, so it holds only our text when that text's end stands
@@ -447,7 +405,7 @@ fn find_string(value: &Value, key: &str) -> Option<String> {
     }
 }
 
-fn output(mut command: Command, stdin: Option<&str>) -> Result<String> {
+pub(super) fn output(mut command: Command, stdin: Option<&str>) -> Result<String> {
     let mut child = command
         .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
@@ -510,35 +468,6 @@ mod tests {
         assert!(!screen(&[], (3, 2)).has_empty_box());
     }
 
-    #[test]
-    fn a_pane_that_shows_another_conversation_is_told_apart() {
-        let last = |prompt: &str, answer: &str| LastTexts {
-            prompt: Some(prompt.into()),
-            answer: Some(answer.into()),
-        };
-        let shown = screen(
-            &["  > evet", "  ✦ Eski dosyaları buldum:", "    │ a.rs │ b.rs │", "  Hepsini **siler", "  miyim**, onaylıyor musun?", "", "> "],
-            (6, 2),
-        );
-        let answer = "Uzun cevap.\n\nEski dosyaları buldum:\n\n[bak](http://x.y/z)\n\nHepsini siler miyim, onaylıyor musun?";
-        // Parts that are drawn differently do not matter while enough of it is there.
-        assert!(!shown.shows(&last("evet", answer)));
-        let long = screen(&["Dün başlattığım temizlikte üç eski dosya daha buldum.", "Hepsini siler miyim, onaylıyor musun?", "> "], (2, 2));
-        assert!(long.shows(&last("x", "[bak](http://x.y/z)\nDün başlattığım **temizlikte** üç eski dosya daha buldum.\n\nHepsini siler miyim, onaylıyor musun?")));
-        // The same closing words in another conversation of this window prove nothing.
-        let other = screen(&["> devam", "I will drop the production database.", "Files changed:", "Would you like me to proceed?", "> "], (4, 2));
-        assert!(!other.shows(&last("devam", "I will rename the helper function.\n\nFiles changed:\n\nWould you like me to proceed?")));
-        let time = ["> when does it run?", "  The next backup is scheduled for 14:30", "> "];
-        assert!(screen(&time, (2, 2)).shows(&last("when does it run?", "The next backup is scheduled for 14:30")));
-        assert!(!shown.shows(&last("evet", "Veritabanını taşıdım, devam edeyim mi?")));
-        assert!(!shown.shows(&last("evet", "Tamam.")));
-        assert!(screen(&["> evet", "Tamam.", "> "], (2, 2)).shows(&last("evet", "Tamam.")));
-        assert!(!screen(&["> evet", "> "], (1, 2)).shows(&last("evet", "")));
-        assert!(!shown.shows(&LastTexts::default()));
-        let grok = ["     Hepsini sileyim mi, yoksa yalnız eski        6:28 AM │", "     olanları mı?", "  ❯ "];
-        assert!(screen(&grok, (2, 4)).shows(&last("x", "Hepsini sileyim mi, yoksa yalnız eski olanları mı?")));
-    }
-
     /// A pane whose agent shows `rows` and an empty box, and takes every paste.
     struct Fake {
         rows: Vec<String>,
@@ -571,18 +500,13 @@ mod tests {
     fn nothing_is_typed_into_another_conversation_or_after_the_time_is_over() {
         let pid = std::process::id();
         let me = ProcessIdentity { pid, start_time_usec: crate::emit::process_start_time(pid).unwrap() };
-        let last = LastTexts { prompt: None, answer: Some("Bu üç dosyanın hepsini şimdi siler miyim?".into()) };
         let soon = SystemTime::now() + Duration::from_secs(60);
         let past = SystemTime::now() - Duration::from_secs(1);
-        for (row, deadline, is_sent) in [
-            ("Bu üç dosyanın hepsini şimdi siler miyim?", soon, true),
-            ("Yeni konuşma", soon, false),
-            ("Bu üç dosyanın hepsini şimdi siler miyim?", past, false),
-        ] {
-            let pane = Fake { rows: vec![row.into()], pasted: Default::default(), entered: Default::default() };
-            let result = paste_into(&pane, me, &last, "Onaylıyorum", deadline);
-            assert_eq!((result.is_ok(), pane.entered.get()), (is_sent, is_sent), "{row}");
-            assert_eq!(pane.pasted.borrow().is_empty(), !is_sent, "{row}");
+        for (is_shown, deadline, is_sent) in [(true, soon, true), (false, soon, false), (true, past, false)] {
+            let pane = Fake { rows: vec!["Siler miyim?".into()], pasted: Default::default(), entered: Default::default() };
+            let result = paste_into(&pane, me, &|| is_shown, "Onaylıyorum", deadline);
+            assert_eq!((result.is_ok(), pane.entered.get()), (is_sent, is_sent), "{is_shown}");
+            assert_eq!(pane.pasted.borrow().is_empty(), !is_sent, "{is_shown}");
         }
     }
 

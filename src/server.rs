@@ -2713,11 +2713,8 @@ fn reply_status(code: &str) -> StatusCode {
     match code {
         phone_error::NOT_ALLOWED | phone_error::FOLDER_NOT_ALLOWED => StatusCode::FORBIDDEN,
         phone_error::SESSION_NOT_FOUND => StatusCode::NOT_FOUND,
-        phone_error::SESSION_ACTIVE
-        | phone_error::NOT_LISTENING
-        | phone_error::TEXT_IS_COMMAND
-        | phone_error::REPLY_REFUSED
-        | phone_error::REPLY_UNCONFIRMED => StatusCode::CONFLICT,
+        // Apps before 1.1.0 read every 409 as "works again, send a note", so nothing else gets it.
+        phone_error::SESSION_ACTIVE | phone_error::REPLY_UNCONFIRMED => StatusCode::CONFLICT,
         phone_error::TOO_BUSY => StatusCode::TOO_MANY_REQUESTS,
         _ => StatusCode::BAD_REQUEST,
     }

@@ -80,7 +80,7 @@ async fn a_reply_becomes_the_next_turn_of_the_open_session() {
 
     // The plugin still listens in a window that was open when replies were switched off.
     route_is("setup").await;
-    refused("Onaylıyorum", 409, "not_listening").await;
+    refused("Onaylıyorum", 400, "not_listening").await;
 
     let config: Value = client
         .post(format!("{base}/v1/admin/handoff-config"))
@@ -97,7 +97,7 @@ async fn a_reply_becomes_the_next_turn_of_the_open_session() {
     refused(&"a".repeat(8_001), 400, "text_too_long").await;
     // Long letters count as one each: the text arrives, and only its length decides.
     refused(&"🎉".repeat(8_001), 400, "text_too_long").await;
-    refused("/compact", 409, "text_is_command").await;
+    refused("/compact", 400, "text_is_command").await;
 
     // Delivered means: the agent said that the turn began. A second message does not get in beside it.
     let first = tokio::spawn(reply("Onaylıyorum\n\"devam\""));
@@ -112,13 +112,13 @@ async fn a_reply_becomes_the_next_turn_of_the_open_session() {
 
     writeln!(to_daemon, r#"{{"type":"state","session_id":"s1","status":"idle","stopped":true}}"#).unwrap();
     route_is("stopped").await;
-    refused("Devam", 409, "reply_refused").await;
+    refused("Devam", 400, "reply_refused").await;
 
     // The window closes. The hook's process (this test) is alive, so the session is not "closed".
     drop(to_daemon);
     assert!(plugin.wait().unwrap().success());
     route_is("setup").await;
-    refused("Devam", 409, "not_listening").await;
+    refused("Devam", 400, "not_listening").await;
     drop(server);
 }
 
