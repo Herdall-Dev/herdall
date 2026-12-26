@@ -187,6 +187,15 @@ impl ReplyDesk {
         self.config().open_reply_enabled
     }
 
+    /// At start: an update brings new plugins, the binary may have moved, and a removal that
+    /// failed is tried again.
+    pub fn needs_sync(&self) -> bool {
+        self.is_on()
+            || [AgentKind::Claude, AgentKind::Cline]
+                .into_iter()
+                .any(|agent| reply_plugins::is_left(&self.home_dir, &self.paths, agent))
+    }
+
     /// The session's hooks come from a server that several windows share.
     pub async fn is_shared_host(&self, session_key: &str) -> bool {
         let found = self.engine.list_reply_hosts(Some(session_key.to_string())).await;
@@ -400,9 +409,18 @@ impl ReplyDesk {
                 };
                 let mut seen = self.replies.watch_prompt(key, text);
                 let (home, sent) = (self.home_dir.clone(), text.to_string());
-                let (host, hosts, agent) = (host.clone(), self.replies.hosts.clone(), session.agent);
+                let (engine, key) = (self.engine.clone(), session.session_key.clone());
+                let (hosts, agent) = (self.replies.hosts.clone(), session.agent);
+                let runtime = tokio::runtime::Handle::current();
                 tokio::task::spawn_blocking(move || {
-                    let is_shown = || window::shows(agent, &id, &host, |other| hosts.is_alive(other));
+                    // Asked anew each time: the user may move on while the paste is under way.
+                    let is_shown = || {
+                        let found = runtime.block_on(engine.list_reply_hosts(Some(key.clone())));
+                        found.ok().and_then(|mut f| f.pop()).is_some_and(|(_, now)| {
+                            now.process == Some(process)
+                                && window::shows(agent, &id, &now, |other| hosts.is_alive(other))
+                        })
+                    };
                     terminal::paste(&pane, process, &home, is_shown, &sent)
                 })
                 .await??;

@@ -6,7 +6,7 @@
 //!
 //! What the guard relies on (measured with Gemini CLI 0.34 and 0.74, Antigravity CLI 1.6 and Grok
 //! 1.0): in an empty input box the cursor stands two columns right of the prompt mark, placeholder
-//! or not, and after a paste it stands behind the pasted text.
+//! or not, and after a paste it stands behind the pasted text. (Gemini gets no paste before 0.39: `window`.)
 
 use super::host::{ps, SessionHost};
 use super::{not_listening, refused, unconfirmed};
@@ -121,7 +121,7 @@ fn paste_into(
     if !arrived().unwrap_or(false) {
         return refused("the text did not arrive in its input box");
     }
-    if is_late() || !is_shown() {
+    if !is_shown() || is_late() {
         return refused("its terminal took too long, or its window moved on");
     }
     terminal.press_enter().or_else(|_| unconfirmed())

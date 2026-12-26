@@ -170,6 +170,15 @@ pub(super) fn remove(home: &Path, paths: &HerdallPaths, agent: AgentKind) -> Res
     }
 }
 
+/// A plugin file of ours is there. Claude's folder goes only after Claude Code dropped the plugin.
+pub fn is_left(home: &Path, paths: &HerdallPaths, agent: AgentKind) -> bool {
+    match agent {
+        AgentKind::Claude => claude_marketplace_dir(paths).exists(),
+        AgentKind::Cline => is_our_cline_plugin(&cline_plugin_path(home)),
+        _ => false,
+    }
+}
+
 fn knows_claude_plugin(home: &Path) -> bool {
     fs::read(home.join(".claude/plugins/installed_plugins.json"))
         .ok()

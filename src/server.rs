@@ -4040,8 +4040,7 @@ pub async fn start_daemon_server_with_home(
         });
 
         let routes_task = tokio::spawn(reply_desk.clone().keep_routes(stop_watch_rx.clone()));
-        if reply_desk.is_on() {
-            // An update brings new plugins, and the binary may have moved.
+        if reply_desk.needs_sync() {
             let desk = reply_desk.clone();
             tokio::spawn(async move { desk.sync_plugins().await });
         }

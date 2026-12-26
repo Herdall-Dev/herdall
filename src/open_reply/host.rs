@@ -18,8 +18,10 @@ pub struct SessionHost {
     pub codex_home: Option<String>,
     /// The file Gemini keeps this conversation in.
     pub chat_file: Option<String>,
+    // The rest is only set by `SessionEngine::list_reply_hosts`.
+    pub last_event_at_ms: i64,
+    pub is_working: bool,
     /// Gemini's conversations in other processes, by their own id.
-    /// Only set by `SessionEngine::list_reply_hosts`, like `is_behind`.
     pub elsewhere: Vec<(String, SessionHost)>,
     /// Another conversation of the same process spoke after this one, so the window shows that one.
     pub is_behind: bool,

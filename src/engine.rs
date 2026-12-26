@@ -5749,8 +5749,15 @@ impl ActorState {
             let place = newest.entry((process.pid, process.start_time_usec)).or_insert(entry);
             *place = entry.max(*place);
         }
+        let timed = |key: &str, mut host: SessionHost| {
+            if let Some(session) = self.sessions.get(key) {
+                host.last_event_at_ms = session.last_event_at_ms;
+                host.is_working = matches!(session.status, SessionStatus::Running | SessionStatus::WaitingInput);
+            }
+            host
+        };
         let host = |key: &str| {
-            let mut host = self.session_hosts.get(key).cloned().unwrap_or_default();
+            let mut host = timed(key, self.session_hosts.get(key).cloned().unwrap_or_default());
             host.is_behind = host
                 .process
                 .and_then(|p| newest.get(&(p.pid, p.start_time_usec)))
@@ -5760,7 +5767,9 @@ impl ActorState {
                     .session_hosts
                     .iter()
                     .filter(|(_, other)| other.process.is_some() && other.process != host.process)
-                    .filter_map(|(key, other)| Some((key.strip_prefix("gemini:")?.to_string(), other.clone())))
+                    .filter_map(|(key, other)| {
+                        Some((key.strip_prefix("gemini:")?.to_string(), timed(key, other.clone())))
+                    })
                     .collect();
             }
             host

@@ -816,7 +816,19 @@ fn run_non_emit(command: Commands) -> Result<i32> {
                     r.note
                 );
             }
-            Ok(0)
+            let mut code = 0;
+            for &agent in opts.agents.iter().filter(|_| !dry_run) {
+                if herdall::hooks::reply_plugins::is_left(&opts.home_dir, &opts.herdall_paths, agent) {
+                    code = 1;
+                    eprintln!("[WARN] the Herdall reply plugin of {} could not be removed completely", agent.as_str());
+                    if agent == AgentKind::Claude {
+                        eprintln!(
+                            "       Before you delete ~/.herdall, run: claude plugin uninstall herdall-reply@herdall-local; claude plugin marketplace remove herdall-local"
+                        );
+                    }
+                }
+            }
+            Ok(code)
         }
         Commands::ReplyChannel { agent } => {
             let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;

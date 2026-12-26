@@ -108,8 +108,7 @@ if (mode === "cline") {
   const idle = await until(isState("root", "idle"));
   if (idle.task_id !== "conv_1") throw new Error("no task id: " + JSON.stringify(idle));
   say("m1", "root", 'Onaylıyorum\n"tırnak"');
-  await until(isState("root", "busy"));
-  await sleep(100);
+  for (let i = 0; i < 200 && !calls.length; i++) await sleep(25);
   def.hooks.beforeRun({ snapshot: { parentAgentId: "a", messages: [] } });
   def.hooks.beforeRun(run('Onaylıyorum\n"tırnak"'));
   await until(isResult("m1", "started"));
