@@ -84,6 +84,12 @@ enum Commands {
         #[arg(long)]
         agent: AgentKind,
     },
+    /// Line channel between an agent's Herdall plugin and the daemon (started by the plugin)
+    #[command(hide = true)]
+    ReplyChannel {
+        #[arg(long)]
+        agent: AgentKind,
+    },
     /// Run the local collector daemon (UDS + loopback HTTP/SSE + SQLite WAL)
     Daemon {
         #[arg(long, default_value_t = DEFAULT_PORT)]
@@ -811,6 +817,18 @@ fn run_non_emit(command: Commands) -> Result<i32> {
                 );
             }
             Ok(0)
+        }
+        Commands::ReplyChannel { agent } => {
+            let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+            let socket = paths.socket_path();
+            let done = rt.block_on(herdall::open_reply::channel::run_client(
+                &socket,
+                agent,
+                tokio::io::stdin(),
+                tokio::io::stdout(),
+            ));
+            // Not a normal return: the runtime would wait for the read of stdin to end.
+            std::process::exit(i32::from(done.is_err()))
         }
         Commands::Daemon {
             port,

@@ -14,6 +14,7 @@ pub mod handoff;
 pub mod hooks;
 pub mod inbox;
 pub mod mcp;
+pub mod open_reply;
 pub mod paths;
 pub mod phone_error;
 pub mod protocol;

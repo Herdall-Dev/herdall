@@ -1531,7 +1531,7 @@ fn opencode_plugin_is_one_dual_shaped_file_for_v1_and_v2() {
         assert!(src.contains(guard), "missing setup guard {guard}");
     }
     assert!(src.contains("void (async () => {\n    for await (const ev of ctx.event.subscribe({ signal: ac.signal }))"));
-    assert!(src.contains("return () => ac.abort();"));
+    assert!(src.contains("ac.abort();\n    replies?.dispose();"));
     assert!(src.contains("await ctx.permission.reply({"));
 
     // The V2 stream carries prompts, assistant text, tool input/output and shell commands: only

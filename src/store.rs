@@ -1,4 +1,4 @@
-use crate::protocol::{CanonicalEvent, PairedDeviceInfo, SessionPref, SessionSnapshot};
+use crate::protocol::{CanonicalEvent, PairedDeviceInfo, ProcessIdentity, SessionPref, SessionSnapshot};
 use anyhow::{Context, Result};
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -94,6 +94,13 @@ CREATE INDEX IF NOT EXISTS idx_session_texts_session
 
 CREATE INDEX IF NOT EXISTS idx_session_texts_created_at
     ON session_texts(created_at_ms);
+
+CREATE TABLE IF NOT EXISTS session_processes (
+    session_key TEXT PRIMARY KEY,
+    pid INTEGER NOT NULL,
+    start_time_usec INTEGER NOT NULL,
+    codex_home TEXT
+);
 "#;
 
 /// Events and the kept texts are deleted after this time.
@@ -993,6 +1000,10 @@ impl SqliteStore {
             params![session_key],
         )?;
         tx.execute(
+            "DELETE FROM session_processes WHERE session_key = ?1",
+            params![session_key],
+        )?;
+        tx.execute(
             "DELETE FROM sessions WHERE session_key = ?1",
             params![session_key],
         )?;
@@ -1027,6 +1038,7 @@ impl SqliteStore {
                 params![gk],
             )?;
             tx.execute("DELETE FROM session_texts WHERE session_key = ?1", params![gk])?;
+            tx.execute("DELETE FROM session_processes WHERE session_key = ?1", params![gk])?;
             tx.execute("DELETE FROM sessions WHERE session_key = ?1", params![gk])?;
         }
         tx.execute(
@@ -1138,6 +1150,41 @@ impl SqliteStore {
             }
         }
         Ok(out)
+    }
+
+    /// Remembers which process a session runs in, so that after a daemon restart an open session is
+    /// still told apart from a closed one, and which Codex folder it belongs to. No terminal hints
+    /// in SQLite.
+    pub fn keep_session_process(
+        &mut self,
+        session_key: &str,
+        process: ProcessIdentity,
+        codex_home: Option<&str>,
+    ) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO session_processes (session_key, pid, start_time_usec, codex_home) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(session_key) DO UPDATE SET
+                pid = excluded.pid, start_time_usec = excluded.start_time_usec, codex_home = excluded.codex_home",
+            params![session_key, process.pid, process.start_time_usec as i64, codex_home],
+        )?;
+        Ok(())
+    }
+
+    pub fn session_processes(&self) -> Result<Vec<(String, ProcessIdentity, Option<String>)>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT session_key, pid, start_time_usec, codex_home FROM session_processes")?;
+        let rows = stmt.query_map([], |row| {
+            Ok((
+                row.get(0)?,
+                ProcessIdentity {
+                    pid: row.get(1)?,
+                    start_time_usec: row.get::<_, i64>(2)? as u64,
+                },
+                row.get(3)?,
+            ))
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// Keeps one redacted text of a session. A repeat of the newest text of that kind is ignored:
@@ -1271,6 +1318,10 @@ impl SqliteStore {
                 "DELETE FROM sessions WHERE status IN ('ended', 'stale', 'error') AND last_event_at_ms < ?1",
                 params![sess_cutoff],
             )?;
+            tx.execute(
+                "DELETE FROM session_processes WHERE session_key NOT IN (SELECT session_key FROM sessions)",
+                [],
+            )?;
         }
 
         tx.commit()?;
@@ -1344,6 +1395,7 @@ mod tests {
             line_totals: None,
             repo_root: None,
             active_allow_rules: Vec::new(),
+            reply_route: None,
         }
     }
 

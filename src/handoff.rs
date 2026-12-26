@@ -121,6 +121,12 @@ pub struct HandoffConfig {
     pub allow_remote_plan_handoff: bool,
     #[serde(default)]
     pub allow_remote_idle_reply: bool,
+    /// Replies go into sessions that are open on this computer (`open_reply`).
+    #[serde(default)]
+    pub open_reply_enabled: bool,
+    /// Phones may do that too. Its own right: the agent takes such a reply as the user's word.
+    #[serde(default)]
+    pub allow_remote_open_reply: bool,
     #[serde(default)]
     pub allowed_repo_roots: BTreeSet<String>,
     #[serde(default)]
@@ -135,8 +141,18 @@ impl HandoffConfig {
             && self.approved_device_ids.contains(device_id)
     }
 
+    /// False while no folder is allowed, like `can_device_launch_plan`.
     pub fn can_device_idle_reply(&self, device_id: &str) -> bool {
-        self.allow_remote_idle_reply && self.approved_device_ids.contains(device_id)
+        self.allow_remote_idle_reply
+            && !self.allowed_repo_roots.is_empty()
+            && self.approved_device_ids.contains(device_id)
+    }
+
+    /// Needs no allowed folder: it starts no program.
+    pub fn can_device_open_reply(&self, device_id: &str) -> bool {
+        self.open_reply_enabled
+            && self.allow_remote_open_reply
+            && self.approved_device_ids.contains(device_id)
     }
 }
 
@@ -144,6 +160,8 @@ impl HandoffConfig {
 pub struct HandoffConfigPatch {
     pub allow_remote_plan_handoff: Option<bool>,
     pub allow_remote_idle_reply: Option<bool>,
+    pub open_reply_enabled: Option<bool>,
+    pub allow_remote_open_reply: Option<bool>,
     pub add_repo_root: Option<String>,
     pub remove_repo_root: Option<String>,
     pub add_device_id: Option<String>,
@@ -271,12 +289,9 @@ pub fn extract_native_session_id(agent: AgentKind, session_key: &str) -> Result<
     Ok(trimmed.to_string())
 }
 
-/// Sanitizes an idle-session reply prompt using Herdall's steering sanitizer (BiDi/control strip + 500-char cap).
+/// A reply is the user's next request: a long one is refused, never cut.
 pub fn sanitize_idle_reply_prompt(raw: &str) -> Result<String> {
-    crate::steering::sanitize_steering_text(raw)
-        .ok_or_else(|| {
-            PhoneError::new(phone_error::EMPTY_TEXT, "reply prompt cannot be empty").into()
-        })
+    crate::open_reply::clean_reply_text(raw)
 }
 
 /// Builds a strictly allowlisted Tier-1 CLI argv spec for resuming an idle session with a user reply.
@@ -335,6 +350,9 @@ pub fn build_idle_resume_command_spec(
     }
 }
 
+/// How long a new run is watched before it counts as started.
+const EARLY_EXIT_WINDOW: std::time::Duration = std::time::Duration::from_secs(3);
+
 /// Spawns a detached CLI session resume inside `repo_root` with bounded concurrency and a 10-minute
 /// watchdog reaper (reusing `HandoffSlotGuard`).
 pub fn spawn_idle_session_reply(
@@ -364,6 +382,21 @@ pub fn spawn_idle_session_reply(
         )
     })?;
     let pid = child.id();
+    // A resume that cannot work ends at once, and the user must not read that it was delivered.
+    let watched_until = std::time::Instant::now() + EARLY_EXIT_WINDOW;
+    while std::time::Instant::now() < watched_until {
+        match child.try_wait() {
+            Ok(Some(status)) if !status.success() => {
+                return Err(PhoneError::new(
+                    phone_error::START_FAILED,
+                    format!("{} ended at once ({status})", agent.as_str()),
+                )
+                .into());
+            }
+            Ok(Some(_)) => return Ok(format!("pid:{pid}")),
+            _ => std::thread::sleep(std::time::Duration::from_millis(100)),
+        }
+    }
     let _ = std::thread::Builder::new()
         .name(format!("herdall-reply-reap-{pid}"))
         .spawn(move || {
@@ -1546,6 +1579,7 @@ mod tests {
             line_totals: None,
             repo_root: None,
             active_allow_rules: Vec::new(),
+            reply_route: None,
         }
     }
 
@@ -2083,6 +2117,7 @@ mod tests {
             line_totals: None,
             repo_root: None,
             active_allow_rules: Vec::new(),
+            reply_route: None,
         };
         let mut stuck = normal.clone();
         stuck.session_key = "cline:stuck".into();
@@ -2183,7 +2218,24 @@ mod tests {
         assert!(!cfg.can_device_idle_reply("dev-1"));
 
         cfg.approved_device_ids.insert("dev-1".into());
+        assert!(!cfg.can_device_idle_reply("dev-1"), "no folder is allowed yet");
+        cfg.allowed_repo_roots.insert("/tmp".into());
         assert!(cfg.can_device_idle_reply("dev-1"));
         assert!(!cfg.can_device_idle_reply("dev-2"));
+    }
+
+    #[test]
+    fn a_reply_into_an_open_session_is_its_own_right() {
+        let mut cfg = HandoffConfig {
+            allow_remote_idle_reply: true,
+            approved_device_ids: ["dev-1".to_string()].into(),
+            allowed_repo_roots: ["/tmp".to_string()].into(),
+            ..Default::default()
+        };
+        assert!(!cfg.can_device_open_reply("dev-1"));
+        cfg.allow_remote_open_reply = true;
+        assert!(!cfg.can_device_open_reply("dev-1"), "the main switch is off");
+        cfg.open_reply_enabled = true;
+        assert!(cfg.can_device_open_reply("dev-1") && !cfg.can_device_open_reply("dev-2"));
     }
 }

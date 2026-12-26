@@ -24,6 +24,15 @@ pub const SESSION_ACTIVE: &str = "session_active";
 pub const AGENT_UNSUPPORTED: &str = "agent_unsupported";
 pub const TOO_MANY_NOTES: &str = "too_many_notes";
 pub const EMPTY_TEXT: &str = "empty_text";
+pub const TEXT_TOO_LONG: &str = "text_too_long";
+/// The text begins with a sign that would run it as a command of the agent.
+pub const TEXT_IS_COMMAND: &str = "text_is_command";
+/// The session is open, but nothing there takes messages from Herdall.
+pub const NOT_LISTENING: &str = "not_listening";
+/// The agent did not take the message, for example because it was stopped with Esc.
+pub const REPLY_REFUSED: &str = "reply_refused";
+/// The message went out and nobody said what became of it. Never sent again by itself.
+pub const REPLY_UNCONFIRMED: &str = "reply_unconfirmed";
 pub const TOO_BUSY: &str = "too_busy";
 pub const FOLDER_NOT_ALLOWED: &str = "folder_not_allowed";
 pub const FOLDER_MISSING: &str = "folder_missing";

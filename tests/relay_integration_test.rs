@@ -102,6 +102,7 @@ fn projector_set_detail_session_emits_delete_surface_and_resets() {
         line_totals: None,
         repo_root: None,
         active_allow_rules: Vec::new(),
+        reply_route: None,
     };
     let _ = proj.init_detail_surface(&snap, vec![]);
     let del = proj.set_detail_session(None).expect("expected deleteSurface");
@@ -187,6 +188,12 @@ async fn relay_client_e2ee_pairing_streaming_actions_push_tokens_and_revocation_
     ));
     let ctx = RelayClientContext {
         engine: engine.clone(),
+        replies: herdall::open_reply::dispatch::ReplyDesk::new(
+            engine.clone(),
+            handoff_cfg.clone(),
+            tmp.path().to_path_buf(),
+            paths.clone(),
+        ),
         pairing: pairing.clone(),
         relay: relay.clone(),
         gate: std::sync::Arc::new(herdall::gate::GateBroker::new(
@@ -1534,6 +1541,12 @@ async fn relay_file_preview_caps_rpc_revocation_and_nonblocking_ping_pong() {
 
     let ctx = RelayClientContext {
         engine: engine.clone(),
+        replies: herdall::open_reply::dispatch::ReplyDesk::new(
+            engine.clone(),
+            Default::default(),
+            tmp.path().to_path_buf(),
+            paths.clone(),
+        ),
         pairing: pairing.clone(),
         relay: relay.clone(),
         gate: Arc::new(herdall::gate::GateBroker::new(
@@ -1968,6 +1981,12 @@ async fn relay_gate_extend_requires_relay_approval_and_kicks_a_revoked_device() 
 
     let ctx = RelayClientContext {
         engine: engine.clone(),
+        replies: herdall::open_reply::dispatch::ReplyDesk::new(
+            engine.clone(),
+            Default::default(),
+            tmp.path().to_path_buf(),
+            paths.clone(),
+        ),
         pairing: pairing.clone(),
         relay: relay.clone(),
         gate: gate.clone(),

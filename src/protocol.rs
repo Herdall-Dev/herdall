@@ -135,6 +135,8 @@ pub struct EnvHints {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub zellij_session: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rex_block: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_proc: Option<ProcessIdentity>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ancestor_procs: Vec<ProcessIdentity>,
@@ -516,6 +518,8 @@ pub enum UdsRequest {
     Hook(RawHookEnvelope),
     Gate(RawHookEnvelope),
     PollSteering(UdsPollSteeringPayload),
+    /// Opens a long-lived channel of JSON lines in both directions (`open_reply::channel`).
+    ReplyChannel { agent: AgentKind },
     Ping,
 }
 
@@ -1212,6 +1216,10 @@ pub struct SessionSnapshot {
     /// Active RAM-only low-risk session allow rules (never persisted; never High risk).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub active_allow_rules: Vec<ActiveAllowRuleInfo>,
+    /// Where a message to this finished session goes: `open_reply::route`, open-ended. Kept as it
+    /// is while the agent works. Not restored from SQLite.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reply_route: Option<String>,
 }
 
 /// Active RAM-only low-risk session allow rule exposed for mobile/desktop audit and 1-tap revoke.
@@ -1404,6 +1412,12 @@ pub struct HealthResponse {
     pub remote_handoff_enabled: bool,
     #[serde(default)]
     pub remote_idle_reply_enabled: bool,
+    /// Replies go into open sessions (`HandoffConfig.open_reply_enabled`).
+    #[serde(default)]
+    pub open_reply_enabled: bool,
+    /// The caller may use that; for the computer itself the same as `open_reply_enabled`.
+    #[serde(default)]
+    pub remote_open_reply_enabled: bool,
     #[serde(default)]
     pub file_preview_mode: String,
     #[serde(default)]
@@ -1500,9 +1514,7 @@ mod tests {
                 assert!(env.env_hints.has_tmux);
                 assert_eq!(env.payload["conversationId"], json!("conv-1"));
             }
-            UdsRequest::Ping | UdsRequest::Gate(_) | UdsRequest::PollSteering(_) => {
-                panic!("expected Hook variant")
-            }
+            _ => panic!("expected Hook variant"),
         }
 
         let ping_json = serde_json::to_string(&UdsPingWire::default()).unwrap();
@@ -1581,6 +1593,7 @@ mod tests {
             line_totals: None,
             repo_root: None,
             active_allow_rules: Vec::new(),
+            reply_route: None,
         };
         assert_eq!(snap.display_badge(), "RUN");
 
@@ -1635,6 +1648,8 @@ mod tests {
             inbox_enabled: false,
             remote_handoff_enabled: false,
             remote_idle_reply_enabled: false,
+            open_reply_enabled: false,
+            remote_open_reply_enabled: false,
             file_preview_mode: "off".into(),
             file_preview_remote_enabled: false,
             long_turn_notify_secs: None,
@@ -1703,7 +1718,7 @@ mod tests {
                     Some("## Summary\n- All checks passed")
                 );
             }
-            UdsRequest::Ping | UdsRequest::Gate(_) | UdsRequest::PollSteering(_) => {
+            _ => {
                 panic!("expected Hook")
             }
         }

@@ -676,6 +676,7 @@ mod tests {
             line_totals: None,
             repo_root: None,
             active_allow_rules: Vec::new(),
+            reply_route: None,
         }
     }
 

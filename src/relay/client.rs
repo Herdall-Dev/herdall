@@ -15,6 +15,7 @@ use crate::inbox::{
     decode_b64_flexible, format_inbox_steering_whisper, InboxChunkInput, InboxManager,
 };
 use crate::paths::HerdallPaths;
+use crate::open_reply::dispatch::{Caller, ReplyDesk};
 use crate::phone_error;
 use crate::steering::{SteeringBroker, SteeringMode};
 use crate::protocol::{
@@ -63,6 +64,7 @@ pub struct RelayClientContext {
     pub gate: Arc<GateBroker>,
     pub apns: Arc<ApnsDispatcher>,
     pub steering: Arc<SteeringBroker>,
+    pub replies: ReplyDesk,
     pub inbox: Arc<InboxManager>,
     pub handoff_cfg: Arc<std::sync::Mutex<HandoffConfig>>,
     pub file_preview_cfg: Arc<std::sync::Mutex<FilePreviewConfig>>,
@@ -2159,128 +2161,44 @@ async fn handle_c2h(
                     .await;
             }
 
-            let h_cfg = ctx
-                .handoff_cfg
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .clone();
-            let reply = if !h_cfg.can_device_idle_reply(device_id) {
-                json!({
+            // An open session takes seconds to confirm: never on the connection's own loop.
+            let Ok(permit) = fp_res_tx.clone().try_reserve_owned() else {
+                let reply = json!({
                     "t": "session_reply_res",
                     "call_id": call_id,
                     "ok": false,
-                    "error": "remote idle session reply is not enabled for this device",
-                    "error_code": phone_error::NOT_ALLOWED,
-                })
-            } else {
-                match ctx.engine.get_session(session_key.clone()).await.ok().flatten() {
-                    Some(sess) => {
-                        if matches!(
-                            sess.status,
-                            crate::protocol::SessionStatus::Running
-                                | crate::protocol::SessionStatus::WaitingInput
-                        ) {
-                            json!({
-                                "t": "session_reply_res",
-                                "call_id": call_id,
-                                "ok": false,
-                                "error": "session is currently active; use Steering instead",
-                                "error_code": phone_error::SESSION_ACTIVE,
-                            })
-                        } else if !crate::handoff::supports_idle_cli_resume(sess.agent) {
-                            json!({
-                                "t": "session_reply_res",
-                                "call_id": call_id,
-                                "ok": false,
-                                "error": format!(
-                                    "idle session reply only supports Tier-1 CLI agents (claude, codex, gemini); got {}",
-                                    sess.agent.as_str()
-                                ),
-                                "error_code": phone_error::AGENT_UNSUPPORTED,
-                            })
-                        } else {
-                            let repo_raw = sess
-                                .project_root
-                                .as_deref()
-                                .or(sess.cwd.as_deref())
-                                .unwrap_or("");
-                            match validate_plan_handoff_repo(&h_cfg, repo_raw) {
-                                Ok(repo_root) => {
-                                    match (
-                                        crate::handoff::extract_native_session_id(
-                                            sess.agent,
-                                            &sess.session_key,
-                                        ),
-                                        crate::handoff::sanitize_idle_reply_prompt(&raw_text),
-                                    ) {
-                                        (Ok(native_id), Ok(clean_text)) => {
-                                            let agent = sess.agent;
-                                            match tokio::task::spawn_blocking(move || {
-                                                crate::handoff::spawn_idle_session_reply(
-                                                    agent,
-                                                    &native_id,
-                                                    &repo_root,
-                                                    &clean_text,
-                                                )
-                                            })
-                                            .await
-                                            {
-                                                Ok(Ok(launched)) => json!({
-                                                    "t": "session_reply_res",
-                                                    "call_id": call_id,
-                                                    "ok": true,
-                                                    "agent": agent,
-                                                    "launched": launched,
-                                                    "error": Value::Null,
-                                                }),
-                                                Ok(Err(e)) => json!({
-                                                    "t": "session_reply_res",
-                                                    "call_id": call_id,
-                                                    "ok": false,
-                                                    "error": e.to_string(),
-                                                    "error_code": phone_error::code_of(&e),
-                                                }),
-                                                Err(e) => json!({
-                                                    "t": "session_reply_res",
-                                                    "call_id": call_id,
-                                                    "ok": false,
-                                                    "error": e.to_string(),
-                                                    "error_code": phone_error::FAILED,
-                                                }),
-                                            }
-                                        }
-                                        (Err(e), _) | (_, Err(e)) => json!({
-                                            "t": "session_reply_res",
-                                            "call_id": call_id,
-                                            "ok": false,
-                                            "error": e.to_string(),
-                                            "error_code": phone_error::code_of(&e),
-                                        }),
-                                    }
-                                }
-                                Err(e) => json!({
-                                    "t": "session_reply_res",
-                                    "call_id": call_id,
-                                    "ok": false,
-                                    "error": e.to_string(),
-                                    "error_code": phone_error::code_of(&e),
-                                }),
-                            }
-                        }
-                    }
-                    None => json!({
+                    "error": "too_many_requests",
+                    "error_code": phone_error::TOO_BUSY,
+                });
+                if let Some(sess) = active_clients.get_mut(conn_id) {
+                    return send_encrypted_inner(ws_tx, conn_id, sess, &reply).await;
+                }
+                return true;
+            };
+            let desk = ctx.replies.clone();
+            let (conn_id, device_id) = (conn_id.to_string(), device_id.to_string());
+            tokio::spawn(async move {
+                let caller = Caller::Phone(device_id.clone());
+                let reply = match desk.reply(&caller, &session_key, &raw_text).await {
+                    Ok(done) => json!({
+                        "t": "session_reply_res",
+                        "call_id": call_id,
+                        "ok": true,
+                        "agent": done.agent,
+                        "launched": done.launched,
+                        "delivery": done.delivery,
+                        "error": Value::Null,
+                    }),
+                    Err(e) => json!({
                         "t": "session_reply_res",
                         "call_id": call_id,
                         "ok": false,
-                        "error": "session not found",
-                        "error_code": phone_error::SESSION_NOT_FOUND,
+                        "error": e.to_string(),
+                        "error_code": phone_error::code_of(&e),
                     }),
-                }
-            };
-
-            if let Some(sess) = active_clients.get_mut(conn_id) {
-                return send_encrypted_inner(ws_tx, conn_id, sess, &reply).await;
-            }
+                };
+                permit.send((conn_id, device_id, reply));
+            });
             true
         }
         "push_tokens" => {
@@ -2607,6 +2525,8 @@ async fn handle_inner_hello(
         "inbox_enabled": true,
         "remote_handoff_enabled": remote_handoff_enabled,
         "remote_idle_reply_enabled": remote_idle_reply_enabled,
+        "open_reply_enabled": h_cfg_auth.open_reply_enabled,
+        "remote_open_reply_enabled": h_cfg_auth.can_device_open_reply(device_id),
         "file_preview_mode": file_preview_mode,
         "long_turn_notify_secs": ctx.apns.current_long_turn_secs(),
         "alert_host_tag": ctx.apns.alert_host_tag(),
@@ -2767,6 +2687,7 @@ mod tests {
             line_totals: None,
             repo_root: None,
             active_allow_rules: Vec::new(),
+            reply_route: None,
         }
     }
 

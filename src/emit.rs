@@ -348,6 +348,7 @@ where
         kitty_window_id: env_var_trimmed_from(&get_env, "KITTY_WINDOW_ID", 32),
         wezterm_pane: env_var_trimmed_from(&get_env, "WEZTERM_PANE", 32),
         zellij_session: env_var_trimmed_from(&get_env, "ZELLIJ_SESSION_NAME", 128),
+        rex_block: env_var_trimmed_from(&get_env, "REX_BLOCK", 128),
         agent_proc: None,
         ancestor_procs: Vec::new(),
     }
@@ -482,6 +483,11 @@ fn read_proc_info(pid: u32) -> Option<ProcInfo> {
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn read_proc_info(_pid: u32) -> Option<ProcInfo> {
     None
+}
+
+/// When a process began, in the units of `ProcessIdentity`; None when there is no such process.
+pub(crate) fn process_start_time(pid: u32) -> Option<u64> {
+    read_proc_info(pid).map(|p| p.start_time_usec)
 }
 
 fn walk_process_lineage<F>(
@@ -644,7 +650,7 @@ fn read_stdin_bounded(timeout: Duration, max_bytes: usize) -> Vec<u8> {
     out
 }
 
-fn clean_compact_str(s: &str) -> String {
+pub(crate) fn clean_compact_str(s: &str) -> String {
     truncate_utf8(&redact_secrets(s), SMALL_STRING_CAP)
 }
 

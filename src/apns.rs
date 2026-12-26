@@ -3413,6 +3413,7 @@ mod tests {
             line_totals: None,
             repo_root: None,
             active_allow_rules: Vec::new(),
+            reply_route: None,
         };
 
         let state =
@@ -3552,6 +3553,7 @@ mod tests {
             line_totals: None,
             repo_root: None,
             active_allow_rules: Vec::new(),
+            reply_route: None,
         };
 
         // Long idle turn >= 60s fires Done push with formatted duration
@@ -3718,6 +3720,7 @@ mod tests {
             line_totals: None,
             repo_root: None,
             active_allow_rules: Vec::new(),
+            reply_route: None,
         };
 
         let la = project_live_surface_for_apns(&[s.clone()], "Mac", None, now_ms).unwrap();
@@ -3868,6 +3871,7 @@ mod tests {
             line_totals: None,
             repo_root: None,
             active_allow_rules: Vec::new(),
+            reply_route: None,
         };
 
         // 1. Completion alert title uses "Done (<dur>)" and strips "Ready · " from body; omits category!
@@ -4131,6 +4135,7 @@ mod tests {
             line_totals: None,
             repo_root: None,
             active_allow_rules: Vec::new(),
+            reply_route: None,
         };
 
         // 1. Single active running session with 2/8 (1 done + 1 skipped, 1 active)
@@ -4303,6 +4308,7 @@ mod tests {
             line_totals: None,
             repo_root: None,
             active_allow_rules: Vec::new(),
+            reply_route: None,
         };
 
         // Direct APNs non-privacy attention alert sets mutable-content: 1 + agent/surface/harness_name + gate fields
@@ -4452,6 +4458,7 @@ mod tests {
             line_totals: None,
             repo_root: None,
             active_allow_rules: Vec::new(),
+            reply_route: None,
         };
         let direct_json = build_alert_payload_with_privacy(&s, false).to_string();
         assert!(!direct_json.contains(secret_prose));

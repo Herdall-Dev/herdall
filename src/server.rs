@@ -44,6 +44,8 @@ use crate::hooks::{
     detect_agent_statuses, install_hooks, resolve_binary_path, sync_agent_hooks, AgentSetupStatus,
     HookActionOptions, HookActionReport,
 };
+use crate::open_reply::dispatch::{Caller, ReplyDesk};
+use crate::open_reply::OpenReplies;
 use crate::paths::{DaemonLock, HerdallPaths, RuntimeMeta};
 use crate::phone_error;
 use crate::protocol::{
@@ -92,6 +94,8 @@ const TLS_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
 const UDS_READ_TIMEOUT: Duration = Duration::from_secs(2);
 const MAX_UDS_LINE_BYTES: usize = MAX_STDIN_BYTES + 64 * 1024;
 const MAX_POST_BODY_BYTES: usize = 16 * 1024;
+/// `MAX_REPLY_CHARS` letters of any script, written as JSON escapes.
+const MAX_REPLY_BODY_BYTES: usize = 128 * 1024;
 const MAX_INBOX_POST_BODY_BYTES: usize = 3 * 1024 * 1024;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -119,6 +123,7 @@ pub struct AppState {
     pub relay: RelayHandle,
     pub gate: Arc<GateBroker>,
     pub steering: Arc<SteeringBroker>,
+    pub replies: ReplyDesk,
     pub inbox: Arc<InboxManager>,
     pub handoff_cfg: Arc<std::sync::Mutex<HandoffConfig>>,
     pub file_preview_cfg: Arc<std::sync::Mutex<FilePreviewConfig>>,
@@ -471,6 +476,10 @@ async fn health_handler(
         None => true,
         Some(ref dev_id) => h_cfg.can_device_idle_reply(dev_id),
     };
+    let remote_open_reply_enabled = match authed_device {
+        None => h_cfg.open_reply_enabled,
+        Some(ref dev_id) => h_cfg.can_device_open_reply(dev_id),
+    };
     let fp_cfg = state
         .file_preview_cfg
         .lock()
@@ -492,6 +501,8 @@ async fn health_handler(
         inbox_enabled: true,
         remote_handoff_enabled,
         remote_idle_reply_enabled,
+        open_reply_enabled: h_cfg.open_reply_enabled,
+        remote_open_reply_enabled,
         file_preview_mode: fp_cfg.effective_mode_for(is_remote).as_str().to_string(),
         file_preview_remote_enabled: fp_cfg.allow_remote,
         long_turn_notify_secs: Some(state.apns.current_long_turn_secs()),
@@ -1189,6 +1200,10 @@ async fn admin_hooks_sync_handler(
     .await
     .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
+    // Its hooks came or went, and with them the way in for replies.
+    if res.is_ok() && state.replies.is_on() {
+        state.replies.sync_plugins().await;
+    }
     res.map(Json)
         .map_err(|e| (StatusCode::BAD_REQUEST, format!("{e:#}")))
 }
@@ -1608,12 +1623,22 @@ async fn admin_teleport_handler(
         return Err(StatusCode::NOT_FOUND);
     }
     verify_request_async(&state, &headers).await?;
-    let hints = state
+    let mut hints = state
         .engine
-        .get_teleport_hints(q.session_key)
+        .get_teleport_hints(q.session_key.clone())
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
+    // A shared server's hooks name the pane of whichever window started it.
+    if state.replies.is_shared_host(&q.session_key).await {
+        hints.tmux_pane = None;
+        hints.tmux_socket = None;
+        hints.iterm_session_id = None;
+        hints.term_session_id = None;
+        hints.kitty_window_id = None;
+        hints.wezterm_pane = None;
+        hints.zellij_session = None;
+    }
     Ok(Json(hints))
 }
 
@@ -1735,13 +1760,13 @@ async fn admin_gate_update_handler(
 /// Says why a decision was refused; the body stays the plain text it always was.
 const ERROR_CODE_HEADER: &str = "x-herdall-error-code";
 
-struct GateRefusal {
+struct Refusal {
     status: StatusCode,
     code: Option<&'static str>,
     message: String,
 }
 
-impl From<(StatusCode, String)> for GateRefusal {
+impl From<(StatusCode, String)> for Refusal {
     fn from((status, message): (StatusCode, String)) -> Self {
         Self {
             status,
@@ -1751,7 +1776,7 @@ impl From<(StatusCode, String)> for GateRefusal {
     }
 }
 
-impl IntoResponse for GateRefusal {
+impl IntoResponse for Refusal {
     fn into_response(self) -> Response {
         let mut response = (self.status, self.message).into_response();
         if let Some(code) = self.code {
@@ -1767,7 +1792,7 @@ async fn gate_decide_handler(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<GateDecideRequest>,
-) -> Result<Json<GateDecideResponse>, GateRefusal> {
+) -> Result<Json<GateDecideResponse>, Refusal> {
     let authed_device_id = verify_request_async(&state, &headers)
         .await
         .map_err(|s| (s, "unauthorized".to_string()))?;
@@ -1828,7 +1853,7 @@ async fn gate_decide_handler(
                 decision: resolved.decision,
             }))
         }
-        Err(e) => Err(GateRefusal {
+        Err(e) => Err(Refusal {
             status: gate_resolve_error_status(&e),
             code: Some(state.gate.refusal_code(&gate_id, &e)),
             message: e.message().to_string(),
@@ -1847,7 +1872,7 @@ async fn gate_extend_handler(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<GateExtendRequest>,
-) -> Result<Json<GateExtendResponse>, GateRefusal> {
+) -> Result<Json<GateExtendResponse>, Refusal> {
     let authed_device_id = verify_request_async(&state, &headers)
         .await
         .map_err(|s| (s, "unauthorized".to_string()))?;
@@ -1887,7 +1912,7 @@ async fn gate_extend_handler(
             expires_at_ms: extended.expires_at_ms,
             max_expires_at_ms: extended.max_expires_at_ms,
         })),
-        Err(e) => Err(GateRefusal {
+        Err(e) => Err(Refusal {
             status: gate_resolve_error_status(&e),
             code: Some(state.gate.refusal_code(&req.gate_id, &e)),
             message: e.message().to_string(),
@@ -2265,6 +2290,7 @@ struct SessionReplyResponse {
     ok: bool,
     agent: AgentKind,
     launched: String,
+    delivery: &'static str,
 }
 
 async fn admin_channel_pop_handler(
@@ -2441,8 +2467,15 @@ async fn admin_handoff_config_update_handler(
     verify_request_async(&state, &headers)
         .await
         .map_err(|s| (s, "unauthorized".into()))?;
-    let updated = {
+    let (updated, is_switched) = {
         let mut guard = state.handoff_cfg.lock().unwrap_or_else(|e| e.into_inner());
+        let was_on = guard.open_reply_enabled;
+        if let Some(v) = patch.open_reply_enabled {
+            guard.open_reply_enabled = v;
+        }
+        if let Some(v) = patch.allow_remote_open_reply {
+            guard.allow_remote_open_reply = v;
+        }
         if let Some(v) = patch.allow_remote_plan_handoff {
             guard.allow_remote_plan_handoff = v;
         }
@@ -2467,10 +2500,13 @@ async fn admin_handoff_config_update_handler(
         if let Some(dev) = patch.remove_device_id {
             guard.approved_device_ids.remove(dev.trim());
         }
-        guard.clone()
+        (guard.clone(), guard.open_reply_enabled != was_on)
     };
     save_handoff_config(&state.paths, &updated)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    if is_switched {
+        state.replies.sync_plugins().await;
+    }
     Ok(Json(updated))
 }
 
@@ -2626,92 +2662,65 @@ async fn handoff_launch_handler(
     }))
 }
 
+async fn admin_open_reply_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    if state.mode != ListenerMode::Loopback {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    verify_request_async(&state, &headers).await?;
+    let (enabled, agents) = state.replies.agents().await;
+    Ok(Json(serde_json::json!({"enabled": enabled, "agents": agents})))
+}
+
 async fn session_reply_handler(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<SessionReplyRequest>,
-) -> Result<Json<SessionReplyResponse>, (StatusCode, String)> {
+) -> Result<Json<SessionReplyResponse>, Refusal> {
     let authed_device = verify_request_async(&state, &headers)
         .await
         .map_err(|s| (s, "unauthorized".into()))?;
-    let cfg = state
-        .handoff_cfg
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone();
-    if state.mode == ListenerMode::RemoteTls {
-        let dev_id = authed_device
-            .ok_or_else(|| (StatusCode::UNAUTHORIZED, "device token required".into()))?;
-        if !cfg.can_device_idle_reply(&dev_id) {
-            return Err((
-                StatusCode::FORBIDDEN,
-                "remote idle session reply is not enabled for this device".into(),
-            ));
+    let caller = match (state.mode, authed_device) {
+        (ListenerMode::Loopback, _) => Caller::Computer,
+        (ListenerMode::RemoteTls, Some(device)) => Caller::Phone(device),
+        (ListenerMode::RemoteTls, None) => {
+            return Err((StatusCode::UNAUTHORIZED, "device token required".into()).into())
         }
-    }
-
-    let sess = state
-        .engine
-        .get_session(req.session_key.clone())
-        .await
-        .ok()
-        .flatten()
-        .ok_or_else(|| (StatusCode::NOT_FOUND, "session not found".into()))?;
-    if matches!(
-        sess.status,
-        crate::protocol::SessionStatus::Running | crate::protocol::SessionStatus::WaitingInput
-    ) {
-        return Err((
-            StatusCode::CONFLICT,
-            "session is currently active; use Steering instead".into(),
-        ));
-    }
-    if !crate::handoff::supports_idle_cli_resume(sess.agent) {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            format!(
-                "idle session reply only supports Tier-1 CLI agents (claude, codex, gemini); got {}",
-                sess.agent.as_str()
-            ),
-        ));
-    }
-    let repo_raw = sess
-        .project_root
-        .as_deref()
-        .or(sess.cwd.as_deref())
-        .ok_or_else(|| (StatusCode::BAD_REQUEST, "session has no workspace directory".into()))?;
-    let repo_root = if state.mode == ListenerMode::RemoteTls {
-        validate_plan_handoff_repo(&cfg, repo_raw)
-            .map_err(|e| (StatusCode::FORBIDDEN, e.to_string()))?
-    } else {
-        std::fs::canonicalize(Path::new(repo_raw))
-            .map_err(|_| (StatusCode::BAD_REQUEST, "workspace directory not found".into()))?
     };
-    let native_id = crate::handoff::extract_native_session_id(sess.agent, &sess.session_key)
-        .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
-    let clean_text = crate::handoff::sanitize_idle_reply_prompt(&req.text)
-        .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
-    let agent = sess.agent;
-    let launched = tokio::task::spawn_blocking(move || {
-        crate::handoff::spawn_idle_session_reply(agent, &native_id, &repo_root, &clean_text)
-    })
-    .await
-    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
-    .map_err(|e| {
-        let msg = e.to_string();
-        let status = if msg.contains(crate::handoff::HANDOFF_CAPACITY_ERROR_PREFIX) {
-            StatusCode::TOO_MANY_REQUESTS
-        } else {
-            StatusCode::BAD_REQUEST
-        };
-        (status, msg)
-    })?;
-
+    let done = state
+        .replies
+        .reply(&caller, &req.session_key, &req.text)
+        .await
+        .map_err(|e| {
+            let code = phone_error::code_of(&e);
+            Refusal {
+                status: reply_status(code),
+                code: Some(code),
+                message: e.to_string(),
+            }
+        })?;
     Ok(Json(SessionReplyResponse {
         ok: true,
-        agent,
-        launched,
+        agent: done.agent,
+        launched: done.launched,
+        delivery: done.delivery,
     }))
+}
+
+fn reply_status(code: &str) -> StatusCode {
+    match code {
+        phone_error::NOT_ALLOWED | phone_error::FOLDER_NOT_ALLOWED => StatusCode::FORBIDDEN,
+        phone_error::SESSION_NOT_FOUND => StatusCode::NOT_FOUND,
+        phone_error::SESSION_ACTIVE
+        | phone_error::NOT_LISTENING
+        | phone_error::TEXT_IS_COMMAND
+        | phone_error::REPLY_REFUSED
+        | phone_error::REPLY_UNCONFIRMED => StatusCode::CONFLICT,
+        phone_error::TOO_BUSY => StatusCode::TOO_MANY_REQUESTS,
+        _ => StatusCode::BAD_REQUEST,
+    }
 }
 
 pub fn build_router(state: AppState) -> Router {
@@ -2780,7 +2789,7 @@ pub fn build_router(state: AppState) -> Router {
         )
         .route(
             "/v1/session/reply",
-            post(session_reply_handler).layer(DefaultBodyLimit::max(MAX_POST_BODY_BYTES)),
+            post(session_reply_handler).layer(DefaultBodyLimit::max(MAX_REPLY_BODY_BYTES)),
         )
         .route("/v1/admin/pair/start", post(admin_pair_start_handler))
         .route("/v1/admin/pair/status", get(admin_pair_status_handler))
@@ -2816,6 +2825,7 @@ pub fn build_router(state: AppState) -> Router {
                 .post(admin_handoff_config_update_handler)
                 .layer(DefaultBodyLimit::max(MAX_POST_BODY_BYTES)),
         )
+        .route("/v1/admin/open-reply", get(admin_open_reply_handler))
         .route(
             "/v1/admin/file-preview",
             get(admin_file_preview_config_get_handler)
@@ -2911,7 +2921,7 @@ pub fn build_remote_router(state: AppState) -> Router {
         )
         .route(
             "/v1/session/reply",
-            post(session_reply_handler).layer(DefaultBodyLimit::max(MAX_POST_BODY_BYTES)),
+            post(session_reply_handler).layer(DefaultBodyLimit::max(MAX_REPLY_BODY_BYTES)),
         )
         .route(
             "/v1/devices/push-tokens",
@@ -2968,15 +2978,26 @@ type UdsVersionCtx = (
     Arc<crate::codex_turn_errors::CodexTurnErrorWatch>,
 );
 
+#[derive(Clone)]
+struct UdsBrokers {
+    gate: Arc<GateBroker>,
+    steering: Arc<SteeringBroker>,
+    replies: OpenReplies,
+}
+
 async fn handle_uds_connection(
     stream: UnixStream,
     engine: SessionEngine,
-    gate: Arc<GateBroker>,
-    steering: Arc<SteeringBroker>,
+    brokers: UdsBrokers,
     version_ctx: UdsVersionCtx,
     permit: tokio::sync::OwnedSemaphorePermit,
     mut shutdown_rx: watch::Receiver<bool>,
 ) {
+    let UdsBrokers {
+        gate,
+        steering,
+        replies,
+    } = brokers;
     let (read_half, mut write_half) = stream.into_split();
     let limited = read_half.take(MAX_UDS_LINE_BYTES as u64);
     let mut reader = BufReader::new(limited);
@@ -3009,6 +3030,7 @@ async fn handle_uds_connection(
             let _ = write_half.flush().await;
         }
         UdsRequest::Hook(envelope) => {
+            replies.observe_hook(&envelope);
             let (watcher, home, paths, codex_errors) = version_ctx;
             if envelope.agent == AgentKind::Claude {
                 if let Some(raw) = envelope.payload.get("version").and_then(serde_json::Value::as_str) {
@@ -3052,6 +3074,13 @@ async fn handle_uds_connection(
                     debug!("cancelled {n} gate(s) as {:?} for {}", scope.reason, scope.session_key);
                 }
             }
+        }
+        UdsRequest::ReplyChannel { agent } => {
+            // Open as long as the agent's session: it has its own limit, not a hook's place.
+            drop(permit);
+            let mut reader = reader;
+            reader.get_mut().set_limit(u64::MAX);
+            crate::open_reply::channel::serve(replies, agent, reader, write_half, shutdown_rx).await;
         }
         UdsRequest::PollSteering(poll) => {
             let reply = if steering.config().enabled {
@@ -3798,6 +3827,12 @@ pub async fn start_daemon_server_with_home(
     );
     let relay_home_dir = home_dir.clone();
     let agy_log_home_dir = home_dir.clone();
+    let reply_desk = ReplyDesk::new(
+        engine.clone(),
+        handoff_cfg.clone(),
+        home_dir.clone(),
+        paths.clone(),
+    );
     let loopback_state = AppState {
         engine: engine.clone(),
         paths: paths.clone(),
@@ -3816,6 +3851,7 @@ pub async fn start_daemon_server_with_home(
         relay: relay_handle.clone(),
         gate: gate_broker.clone(),
         steering: steering_broker.clone(),
+        replies: reply_desk.clone(),
         inbox: inbox_manager.clone(),
         handoff_cfg: handoff_cfg.clone(),
         file_preview_cfg: file_preview_cfg.clone(),
@@ -3836,8 +3872,11 @@ pub async fn start_daemon_server_with_home(
         let _lock_guard = daemon_lock;
         let sem = Arc::new(Semaphore::new(MAX_UDS_CONNECTIONS));
         let uds_engine = engine.clone();
-        let uds_gate = gate_broker.clone();
-        let uds_steering = steering_broker.clone();
+        let uds_brokers = UdsBrokers {
+            gate: gate_broker.clone(),
+            steering: steering_broker.clone(),
+            replies: reply_desk.replies.clone(),
+        };
         let mut uds_stop = stop_watch_rx.clone();
 
         let uds_task = tokio::spawn(async move {
@@ -3858,12 +3897,11 @@ pub async fn start_daemon_server_with_home(
                                     continue;
                                 };
                                 let eng = uds_engine.clone();
-                                let g = uds_gate.clone();
-                                let st = uds_steering.clone();
+                                let brokers = uds_brokers.clone();
                                 let stop_rx = uds_stop.clone();
                                 let vctx = uds_version_ctx.clone();
                                 tokio::spawn(async move {
-                                    handle_uds_connection(stream, eng, g, st, vctx, permit, stop_rx).await;
+                                    handle_uds_connection(stream, eng, brokers, vctx, permit, stop_rx).await;
                                 });
                             }
                             Err(e) => {
@@ -3988,6 +4026,7 @@ pub async fn start_daemon_server_with_home(
             gate: gate_broker.clone(),
             apns: apns.clone(),
             steering: steering_broker.clone(),
+            replies: reply_desk.clone(),
             inbox: inbox_manager.clone(),
             handoff_cfg: handoff_cfg.clone(),
             file_preview_cfg: file_preview_cfg.clone(),
@@ -4002,6 +4041,13 @@ pub async fn start_daemon_server_with_home(
         let relay_task = tokio::spawn(async move {
             run_relay_client(relay_ctx, relay_stop).await;
         });
+
+        let routes_task = tokio::spawn(reply_desk.clone().keep_routes(stop_watch_rx.clone()));
+        if reply_desk.is_on() {
+            // An update brings new plugins, and the binary may have moved.
+            let desk = reply_desk.clone();
+            tokio::spawn(async move { desk.sync_plugins().await });
+        }
 
         let sweeper_engine = engine.clone();
         let sweeper_inbox = inbox_manager.clone();
@@ -4036,6 +4082,17 @@ pub async fn start_daemon_server_with_home(
                                     GateEndReason::SessionEnded,
                                 );
                                 sweeper_steering.clear_session(&session.session_key);
+                                if session.pending_steering_count > 0 || session.brake_pending {
+                                    let _ = sweeper_engine
+                                        .set_steering_state(
+                                            session.session_key.clone(),
+                                            0,
+                                            false,
+                                            session.last_steering_delivered_at_ms,
+                                            Utc::now().timestamp_millis(),
+                                        )
+                                        .await;
+                                }
                             }
                             Some(Ok(StreamEvent::SessionRemoved {
                                 session_key,
@@ -4058,7 +4115,19 @@ pub async fn start_daemon_server_with_home(
                         }
                     }
                     _ = stale_tick.tick() => {
-                        let _ = sweeper_engine.sweep_stale(Utc::now().timestamp_millis()).await;
+                        let now_ms = Utc::now().timestamp_millis();
+                        let _ = sweeper_engine.sweep_stale(now_ms).await;
+                        for (key, state) in sweeper_steering.expire(now_ms) {
+                            let _ = sweeper_engine
+                                .set_steering_state(
+                                    key,
+                                    state.pending_count,
+                                    state.brake_pending,
+                                    state.last_delivered_at_ms,
+                                    now_ms,
+                                )
+                                .await;
+                        }
                     }
                     _ = prune_tick.tick() => {
                         let now_ms = Utc::now().timestamp_millis();
@@ -4089,12 +4158,15 @@ pub async fn start_daemon_server_with_home(
         );
 
         let gate_for_shutdown = gate_broker.clone();
+        let replies_for_shutdown = reply_desk.replies.clone();
+        let last_replies = reply_desk.replies.clone();
         let serve_res = axum::serve(tcp_listener, app)
             .with_graceful_shutdown(async move {
                 let _ = shutdown_rx.await;
                 // Signal all SSE streams, UDS listener, pending gates, and sweeper immediately so
                 // `axum::serve` and waiting Claude hooks exit cleanly.
                 gate_for_shutdown.cancel_all(GateEndReason::DaemonShutdown);
+                replies_for_shutdown.close();
                 let _ = stop_watch_tx.send(true);
             })
             .await;
@@ -4104,9 +4176,11 @@ pub async fn start_daemon_server_with_home(
             let _ = t.await;
         }
         let _ = sweeper_task.await;
+        let _ = routes_task.await;
         let _ = agy_log_task.await;
         let _ = apns_task.await;
         let _ = relay_task.await;
+        last_replies.drained(Duration::from_secs(7)).await;
         engine.shutdown_and_drain().await;
         let _ = std::fs::remove_file(&socket_path);
         let _ = paths.remove_runtime_meta();
@@ -4542,8 +4616,10 @@ mod tests {
         );
 
         // 5. Remote router MUST NOT expose /v1/admin/* routes
+        let engine = SessionEngine::start(SqliteStore::open_writer(&paths.db_path()).unwrap()).unwrap();
         let remote_state = AppState {
-            engine: SessionEngine::start(SqliteStore::open_writer(&paths.db_path()).unwrap()).unwrap(),
+            replies: ReplyDesk::new(engine.clone(), Default::default(), fake_home.clone(), paths.clone()),
+            engine,
             paths: paths.clone(),
             home_dir: fake_home,
             db_path: paths.db_path(),
@@ -4768,9 +4844,11 @@ mod tests {
 
         // Remote router never mounts /v1/admin/handoff
         let r_db = tmp.path().join("r.db");
+        let engine = SessionEngine::start(SqliteStore::open_writer(&r_db).unwrap()).unwrap();
         let remote_router = build_remote_router(AppState {
             mode: ListenerMode::RemoteTls,
-            engine: SessionEngine::start(SqliteStore::open_writer(&r_db).unwrap()).unwrap(),
+            replies: ReplyDesk::new(engine.clone(), Default::default(), home.clone(), paths.clone()),
+            engine,
             auth_token: token.clone(),
             db_path: r_db.clone(),
             paths: paths.clone(),
@@ -4880,6 +4958,7 @@ mod tests {
         };
         let router = build_remote_router(AppState {
             mode: ListenerMode::RemoteTls,
+            replies: ReplyDesk::new(engine.clone(), Default::default(), tmp.path().join("home"), paths.clone()),
             engine,
             auth_token: "loopback-admin-token".into(),
             db_path: db.clone(),

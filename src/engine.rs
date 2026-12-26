@@ -3,6 +3,8 @@ use crate::adapters::{
     TelemetrySessionMeta, TelemetrySubagentHint, TelemetryWaitingSignal,
 };
 use crate::git::{is_macos_tcc_protected, read_git_branch, read_git_info};
+use crate::open_reply::host::SessionHost;
+use crate::open_reply::terminal::LastTexts;
 use crate::protocol::{
     make_session_key, ActiveSubagent, ActiveTool, ActivityPhase, AdvisoryKind, AdvisorySeverity,
     AgentKind, AgentQuota, AgentSurface, CanonicalEvent, DailyFlightDay,
@@ -114,7 +116,7 @@ pub struct ResolvedSessionFile {
 
 enum ActorCmd {
     Ingest {
-        envelope: RawHookEnvelope,
+        envelope: Box<RawHookEnvelope>,
         reply: Option<oneshot::Sender<Result<Option<SessionSnapshot>>>>,
     },
     IngestRun {
@@ -214,6 +216,19 @@ enum ActorCmd {
         now_ms: i64,
         reply: oneshot::Sender<Option<SessionSnapshot>>,
     },
+    SetReplyRoute {
+        session_key: String,
+        route: Option<String>,
+        reply: oneshot::Sender<()>,
+    },
+    LastTexts {
+        session_key: String,
+        reply: oneshot::Sender<LastTexts>,
+    },
+    ListReplyHosts {
+        only: Option<String>,
+        reply: oneshot::Sender<Vec<(SessionSnapshot, SessionHost)>>,
+    },
     SetSessionAllowRules {
         session_key: String,
         rules: Vec<crate::protocol::ActiveAllowRuleInfo>,
@@ -273,6 +288,9 @@ struct ActorState {
     child_to_parent: HashMap<String, (String, i64)>,
     /// RAM-only map of `ProcessIdentity` `(pid, start_time_usec)` -> `(session_key, last_seen_ms)`.
     proc_to_session: HashMap<(u32, u64), (String, i64)>,
+    /// Where each session runs, for replies into open sessions. The process is restored after a
+    /// restart, the rest comes back with the session's next hook.
+    session_hosts: HashMap<String, SessionHost>,
     /// RAM-only reverse lookup of a session's latest `agent_proc` (same-process guard for Electron tabs).
     session_agent_proc: HashMap<String, (u32, u64)>,
     /// RAM-only 10s TTL cache of top-level session `ancestor_procs` for out-of-order UDS ghost merge.
@@ -876,6 +894,20 @@ impl SessionEngine {
             sessions.insert(s.session_key.clone(), s);
         }
 
+        let session_hosts = store
+            .session_processes()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(key, process, codex_home)| {
+                let host = SessionHost {
+                    process: Some(process),
+                    codex_home,
+                    ..Default::default()
+                };
+                (key, host)
+            })
+            .collect();
+
         let daemon_epoch = generate_epoch();
         let (cmd_tx, cmd_rx) = mpsc::channel(ACTOR_CHANNEL_CAP);
         let (broadcast_tx, _) = broadcast::channel(BROADCAST_CHANNEL_CAP);
@@ -892,6 +924,7 @@ impl SessionEngine {
             repo_root_resolved_for: HashMap::new(),
             child_to_parent,
             proc_to_session: HashMap::new(),
+            session_hosts,
             session_agent_proc: HashMap::new(),
             recent_ancestors: HashMap::new(),
             last_delegating_tool_at_ms: HashMap::new(),
@@ -942,7 +975,7 @@ impl SessionEngine {
     pub async fn ingest(&self, envelope: RawHookEnvelope) -> Result<()> {
         self.cmd_tx
             .send(ActorCmd::Ingest {
-                envelope,
+                envelope: Box::new(envelope),
                 reply: None,
             })
             .await
@@ -954,7 +987,7 @@ impl SessionEngine {
         let (tx, rx) = oneshot::channel();
         self.cmd_tx
             .send(ActorCmd::Ingest {
-                envelope,
+                envelope: Box::new(envelope),
                 reply: Some(tx),
             })
             .await
@@ -1154,6 +1187,43 @@ impl SessionEngine {
                 now_ms,
                 reply: tx,
             })
+            .await
+            .map_err(|_| anyhow!("session actor closed"))?;
+        rx.await.map_err(|_| anyhow!("session actor dropped reply"))
+    }
+
+    /// `SessionSnapshot.reply_route`; the same value again changes nothing.
+    pub async fn set_reply_route(&self, session_key: String, route: Option<String>) -> Result<()> {
+        let (tx, rx) = oneshot::channel();
+        self.cmd_tx
+            .send(ActorCmd::SetReplyRoute {
+                session_key,
+                route,
+                reply: tx,
+            })
+            .await
+            .map_err(|_| anyhow!("session actor closed"))?;
+        rx.await.map_err(|_| anyhow!("session actor dropped reply"))
+    }
+
+    /// The newest kept message and answer of a session.
+    pub async fn last_texts(&self, session_key: &str) -> Result<LastTexts> {
+        let (tx, rx) = oneshot::channel();
+        self.cmd_tx
+            .send(ActorCmd::LastTexts { session_key: session_key.to_string(), reply: tx })
+            .await
+            .map_err(|_| anyhow!("session actor closed"))?;
+        rx.await.map_err(|_| anyhow!("session actor dropped reply"))
+    }
+
+    /// The finished sessions (or `only` one, in any state) with the place each one runs in.
+    pub async fn list_reply_hosts(
+        &self,
+        only: Option<String>,
+    ) -> Result<Vec<(SessionSnapshot, SessionHost)>> {
+        let (tx, rx) = oneshot::channel();
+        self.cmd_tx
+            .send(ActorCmd::ListReplyHosts { only, reply: tx })
             .await
             .map_err(|_| anyhow!("session actor closed"))?;
         rx.await.map_err(|_| anyhow!("session actor dropped reply"))
@@ -1401,7 +1471,7 @@ impl ActorState {
     fn handle_cmd(&mut self, cmd: ActorCmd) {
         match cmd {
             ActorCmd::Ingest { envelope, reply } => {
-                let res = self.handle_ingest(envelope);
+                let res = self.handle_ingest(*envelope);
                 if let Some(tx) = reply {
                     let _ = tx.send(res);
                 } else if let Err(e) = res {
@@ -1572,6 +1642,27 @@ impl ActorState {
                     now_ms,
                 );
                 let _ = reply.send(res);
+            }
+            ActorCmd::SetReplyRoute {
+                session_key,
+                route,
+                reply,
+            } => {
+                self.handle_set_reply_route(session_key, route);
+                let _ = reply.send(());
+            }
+            ActorCmd::LastTexts { session_key, reply } => {
+                let last = |kind| {
+                    let texts = self.store.session_texts(&session_key, kind).unwrap_or_default();
+                    texts.into_iter().next_back().map(|t| t.body)
+                };
+                let _ = reply.send(LastTexts {
+                    prompt: last(SessionTextKind::Prompt),
+                    answer: last(SessionTextKind::Answer),
+                });
+            }
+            ActorCmd::ListReplyHosts { only, reply } => {
+                let _ = reply.send(self.list_reply_hosts(only));
             }
             ActorCmd::SetSessionAllowRules {
                 session_key,
@@ -2580,6 +2671,7 @@ impl ActorState {
                 line_totals: None,
                 repo_root: None,
                 active_allow_rules: Vec::new(),
+                reply_route: None,
             });
 
         if let Some(pref) = self.prefs.get(&candidate.session_key) {
@@ -3168,6 +3260,7 @@ impl ActorState {
         // out-of-order UDS retroactive ghost merge.
         if let Some(ap) = child_agent_proc {
             self.record_session_agent_proc(&candidate.session_key, ap, event_ts);
+            self.record_session_host(&candidate.session_key, &envelope);
         }
         if !ancestor_tuples.is_empty() && candidate.status != SessionStatus::Ended {
             self.record_recent_ancestors(&candidate.session_key, ancestor_tuples, event_ts);
@@ -3688,6 +3781,7 @@ impl ActorState {
                 parent_paths.retain(|k, _| allowed.contains(k.as_str()));
             }
             self.teleport_hints.remove(&ghost_key);
+            self.session_hosts.remove(&ghost_key);
             self.last_delegating_tool_at_ms.remove(&ghost_key);
 
             self.emit_stream_event(StreamEvent::SessionRemoved {
@@ -3894,6 +3988,7 @@ impl ActorState {
             line_totals: None,
             repo_root: None,
             active_allow_rules: Vec::new(),
+            reply_route: None,
         }
     }
 
@@ -4766,6 +4861,7 @@ impl ActorState {
                 line_totals: None,
                 repo_root: None,
                 active_allow_rules: Vec::new(),
+                reply_route: None,
             });
 
         if let Some(pref) = self.prefs.get(&candidate.session_key) {
@@ -5482,6 +5578,7 @@ impl ActorState {
             self.cycle_mode_seen.remove(key);
             self.recent_ancestors.remove(key);
             self.session_agent_proc.remove(key);
+            self.session_hosts.remove(key);
             self.proc_to_session.retain(|_, (sk, _)| sk != key);
             self.last_delegating_tool_at_ms.remove(key);
             self.child_to_parent
@@ -5637,6 +5734,83 @@ impl ActorState {
             flight_log: None,
         });
         Some(candidate)
+    }
+
+    fn handle_set_reply_route(&mut self, session_key: String, route: Option<String>) {
+        let Some(mut candidate) = self.sessions.get(&session_key).cloned() else {
+            return;
+        };
+        if candidate.reply_route == route || self.retired_from_stream.contains(&session_key) {
+            return;
+        }
+        let next_seq = self.seq.saturating_add(1);
+        candidate.reply_route = route;
+        candidate.seq = next_seq;
+        self.seq = next_seq;
+        self.sessions.insert(session_key, candidate.clone());
+        self.emit_stream_event(StreamEvent::SessionUpdated {
+            daemon_epoch: self.daemon_epoch.clone(),
+            seq: next_seq,
+            session: Box::new(candidate),
+            flight_log: None,
+        });
+    }
+
+    fn list_reply_hosts(&self, only: Option<String>) -> Vec<(SessionSnapshot, SessionHost)> {
+        // The last conversation of each process; subagents have none of their own.
+        let mut newest: HashMap<(u32, u64), (i64, &str)> = HashMap::new();
+        for (key, host) in &self.session_hosts {
+            let (Some(process), Some(session)) = (host.process, self.sessions.get(key)) else {
+                continue;
+            };
+            if self.child_to_parent.contains_key(key) {
+                continue;
+            }
+            let entry = (session.last_event_at_ms, key.as_str());
+            let place = newest.entry((process.pid, process.start_time_usec)).or_insert(entry);
+            *place = entry.max(*place);
+        }
+        let host = |key: &str| {
+            let mut host = self.session_hosts.get(key).cloned().unwrap_or_default();
+            host.is_behind = host
+                .process
+                .and_then(|p| newest.get(&(p.pid, p.start_time_usec)))
+                .is_some_and(|(_, newest)| *newest != key);
+            host
+        };
+        match only {
+            Some(key) => self
+                .sessions
+                .get(&key)
+                .map(|s| (s.clone(), host(&key)))
+                .into_iter()
+                .collect(),
+            None => self
+                .sessions
+                .iter()
+                .filter(|(key, s)| {
+                    !matches!(s.status, SessionStatus::Running | SessionStatus::WaitingInput)
+                        // An ended session needs no route, unless it still shows an old one.
+                        && (s.status != SessionStatus::Ended || s.reply_route.is_some())
+                        && !self.retired_from_stream.contains(*key)
+                })
+                .map(|(key, s)| (s.clone(), host(key)))
+                .collect(),
+        }
+    }
+
+    fn record_session_host(&mut self, session_key: &str, envelope: &RawHookEnvelope) {
+        let Some(host) = SessionHost::from_hook(envelope) else {
+            return;
+        };
+        let before = self.session_hosts.insert(session_key.to_string(), host.clone());
+        let is_known = before.is_some_and(|b| (b.process, &b.codex_home) == (host.process, &host.codex_home));
+        if let Some(process) = host.process.filter(|_| !is_known) {
+            let codex_home = host.codex_home.as_deref();
+            if let Err(e) = self.store.keep_session_process(session_key, process, codex_home) {
+                warn!("failed to keep the process of {session_key}: {e}");
+            }
+        }
     }
 
     fn handle_set_session_allow_rules(
@@ -7151,6 +7325,7 @@ const HYDRATED_GATE_FALLBACK_WINDOW_MS: i64 = 10 * 60 * 1000;
 /// ago (for example one a pre-lease daemon never cleared on disk) and is dropped quietly. Returns
 /// whether a gate was stripped, so the caller can persist the result.
 fn strip_hydrated_gate(snapshot: &mut SessionSnapshot, now_ms: i64) -> bool {
+    snapshot.reply_route = None;
     let had_rules = !snapshot.active_allow_rules.is_empty();
     snapshot.active_allow_rules.clear();
     let Some(gate) = snapshot.waiting.as_mut().and_then(|w| w.gate.take()) else {

@@ -1,5 +1,6 @@
 pub mod claude_version;
 pub mod codex_hooks;
+pub mod reply_plugins;
 
 use crate::emit::{
     load_trusted_statusline_backup, ANTIGRAVITY_STATUSLINE_NEEDLE, CLAUDE_STATUSLINE_NEEDLE,
@@ -725,9 +726,18 @@ const herdallSetupV2 = async (ctx) => {
   const dir = ctx.location?.directory || "";
   const base = { cwd: dir, worktree: ctx.location?.project?.directory || dir };
   const ac = new AbortController();
+  const folder = v2Folder(ctx);
+  const replies = HERDALL_REPLY_ACTIVE ? replyHooksV2(ctx, folder) : undefined;
   void (async () => {
     for await (const ev of ctx.event.subscribe({ signal: ac.signal })) {
       try {
+        const sid = v2Str(ev?.data?.sessionID) || v2Str(ev?.data?.form?.sessionID);
+        if (ev?.type === "session.moved" && sid) folder.forget(sid);
+        const info = sid && sid !== "global" ? await folder.of(sid) : undefined;
+        if (ev?.type === "session.deleted" && sid) folder.forget(sid);
+        replies?.onEvent(ev, info);
+        // Each folder's instance gets the events of all folders: one of them reports a session.
+        if (info && !info.isHere) continue;
         forwardV2Event(ctx, base, ev);
       } catch {}
     }
@@ -757,7 +767,10 @@ const herdallSetupV2 = async (ctx) => {
       });
     } catch {}
   }
-  return () => ac.abort();
+  return () => {
+    ac.abort();
+    replies?.dispose();
+  };
 };
 "#;
 
@@ -815,10 +828,16 @@ async function replyV1Question(client, requestID, questions, reply) {
 }
 "#;
 
-fn build_opencode_plugin(bin: &Path, active_gate: bool, active_steering: bool) -> Result<String> {
+fn build_opencode_plugin(
+    bin: &Path,
+    active_gate: bool,
+    active_steering: bool,
+    active_reply: bool,
+) -> Result<String> {
     let bin_json = serde_json::to_string(&bin.to_string_lossy())?;
     let active_flag = if active_gate { "true" } else { "false" };
     let steering_flag = if active_steering { "true" } else { "false" };
+    let reply_section = reply_plugins::opencode_section();
     Ok(format!(
         r#"// Managed by Herdall — telemetry observer & opt-in SDK permission/question/steering bridge
 import {{ spawn }} from "node:child_process";
@@ -826,6 +845,7 @@ import {{ spawn }} from "node:child_process";
 const HERDALL_BIN = {bin_json};
 const HERDALL_GATE_ACTIVE = {active_flag};
 const HERDALL_STEERING_ACTIVE = {steering_flag};
+const HERDALL_REPLY_ACTIVE = {active_reply};
 const HERDALL_V1_FLAG = Symbol.for("herdall.opencode.v1");
 const USAGE_THROTTLE_MS = 3000;
 const lastUsageEmit = new Map();
@@ -923,22 +943,23 @@ async function applySteeringIfQueued(client, sessionID) {{
     if (reply.herdall_opencode_action === "abort" && client.session?.abort) {{
       await client.session.abort({{ path: {{ id: sessionID }} }});
     }} else if (reply.herdall_opencode_action === "prompt_async" && reply.text && client.session?.promptAsync) {{
-      await client.session.promptAsync({{
-        path: {{ id: sessionID }},
-        body: {{ parts: [{{ type: "text", text: reply.text }}] }},
-      }});
+      await promptV1(client, sessionID, reply.text);
     }}
   }} catch {{}}
 }}
 
 {OPENCODE_V1_REPLY_JS}
+{reply_section}
 export const HerdallPlugin = async ({{ client, directory, worktree }}) => {{
   // OpenCode V1 also hosts an early V2 core that calls `setup()`; this flag makes it a no-op.
   globalThis[HERDALL_V1_FLAG] = true;
   const baseCwd = directory || worktree || "";
+  const replies = HERDALL_REPLY_ACTIVE ? replyHooksV1(client) : undefined;
   return {{
+    dispose: async () => replies?.dispose(),
     event: async ({{ event }}) => {{
       if (!event) return;
+      try {{ replies?.onEvent(event); }} catch {{}}
       if (event.type === "session.deleted") {{
         const delId = event.properties?.info?.id || event.properties?.sessionID || "";
         if (delId) {{
@@ -2063,6 +2084,7 @@ pub fn install_hooks(opts: &HookActionOptions) -> Result<Vec<HookActionReport>> 
                     &opts.binary_path,
                     gate_cfg.is_agent_enabled(AgentKind::Opencode),
                     steer_cfg.enabled,
+                    crate::handoff::load_handoff_config(&opts.herdall_paths).open_reply_enabled,
                 )?;
                 let changed = write_if_changed(
                     &path,
@@ -2145,6 +2167,11 @@ pub fn uninstall_hooks(opts: &HookActionOptions) -> Result<Vec<HookActionReport>
     let mut reports = Vec::new();
 
     for &agent in &opts.agents {
+        if !opts.dry_run {
+            if let Err(e) = reply_plugins::remove(&opts.home_dir, &opts.herdall_paths, agent) {
+                tracing::warn!("reply plugin of {}: {e:#}", agent.as_str());
+            }
+        }
         match agent {
             AgentKind::Antigravity => {
                 let path = antigravity_config_path(&opts.home_dir);

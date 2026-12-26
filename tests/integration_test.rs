@@ -1304,9 +1304,16 @@ async fn file_preview_admin_api_health_endpoint_and_remote_router_isolation() {
 
     // 8. /v1/admin/file-preview MUST NOT be exposed on remote router (404)
     let r_db = tmp.path().join("r_fp.db");
+    let engine =
+        herdall::engine::SessionEngine::start(SqliteStore::open_writer(&r_db).unwrap()).unwrap();
     let remote_state = AppState {
-        engine: herdall::engine::SessionEngine::start(SqliteStore::open_writer(&r_db).unwrap())
-            .unwrap(),
+        replies: herdall::open_reply::dispatch::ReplyDesk::new(
+            engine.clone(),
+            Default::default(),
+            fake_home.clone(),
+            paths.clone(),
+        ),
+        engine,
         paths: paths.clone(),
         home_dir: fake_home,
         db_path: r_db.clone(),

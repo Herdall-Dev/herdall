@@ -149,20 +149,22 @@ pub struct SteeringSessionState {
     pub last_delivered_at_ms: Option<i64>,
 }
 
+/// Control characters (except newline and tab) and BiDi marks, which never belong in a text for an agent.
+pub(crate) fn is_disallowed_text_char(c: char) -> bool {
+    let cp = c as u32;
+    (c.is_control() && c != '\n' && c != '\t')
+        || (0x202A..=0x202E).contains(&cp)
+        || (0x2066..=0x2069).contains(&cp)
+        || cp == 0x200E
+        || cp == 0x200F
+}
+
 /// Strips ASCII control characters (except `\n`), Unicode BiDi override/isolate marks,
 /// collapses excessive whitespace, and caps at `MAX_STEERING_TEXT_CHARS`.
 pub fn sanitize_steering_text(raw: &str) -> Option<String> {
     let cleaned: String = raw
         .chars()
-        .filter(|&c| {
-            let cp = c as u32;
-            let is_ctrl = (c.is_control() && c != '\n' && c != '\t')
-                || (0x202A..=0x202E).contains(&cp)
-                || (0x2066..=0x2069).contains(&cp)
-                || cp == 0x200E
-                || cp == 0x200F;
-            !is_ctrl
-        })
+        .filter(|&c| !is_disallowed_text_char(c))
         .map(|c| if c == '\t' { ' ' } else { c })
         .collect();
     let trimmed = cleaned.trim();
@@ -189,6 +191,8 @@ struct SteeringInner {
     notes: BTreeMap<String, VecDeque<SteeringNote>>,
     brakes: BTreeMap<String, BrakeRequest>,
     last_delivered: BTreeMap<String, i64>,
+    /// Sessions that lost an expired note or brake; `SteeringBroker::expire` tells the engine.
+    unreported: BTreeSet<String>,
 }
 
 #[derive(Clone)]
@@ -632,12 +636,39 @@ fn pop_matching_note_locked(
     )
 }
 
+impl SteeringBroker {
+    /// Drops what nobody picked up in time and tells whose count changed, so that no session shows
+    /// a waiting note that is gone.
+    pub fn expire(&self, now_ms: i64) -> Vec<(String, SteeringSessionState)> {
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        prune_expired_locked(&mut guard, now_ms);
+        std::mem::take(&mut guard.unreported)
+            .into_iter()
+            .map(|key| {
+                let state = session_state_locked(&guard, &key);
+                (key, state)
+            })
+            .collect()
+    }
+}
+
 fn prune_expired_locked(guard: &mut SteeringInner, now_ms: i64) {
-    guard.notes.retain(|_, q| {
+    let unreported = &mut guard.unreported;
+    guard.notes.retain(|key, q| {
+        let before = q.len();
         q.retain(|n| n.expires_at_ms > now_ms);
+        if q.len() < before {
+            unreported.insert(key.clone());
+        }
         !q.is_empty()
     });
-    guard.brakes.retain(|_, b| b.expires_at_ms > now_ms);
+    guard.brakes.retain(|key, b| {
+        let is_fresh = b.expires_at_ms > now_ms;
+        if !is_fresh {
+            unreported.insert(key.clone());
+        }
+        is_fresh
+    });
 }
 
 fn session_state_locked(guard: &SteeringInner, session_key: &str) -> SteeringSessionState {
