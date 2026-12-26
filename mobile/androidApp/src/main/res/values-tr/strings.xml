@@ -330,7 +330,8 @@
     <string name="computer_rights_footer">Bunları bilgisayardaki Herdall\'dan değiştirirsin.</string>
     <string name="computer_can_answer">İstekleri cevapla</string>
     <string name="computer_can_notes">Ajan çalışırken not gönder</string>
-    <string name="computer_can_reply">Biten işe yanıt ver</string>
+    <string name="computer_can_reply_open">Açık oturumlara yanıt ver</string>
+    <string name="computer_can_reply">Biten işi sürdür</string>
     <string name="computer_can_plan">Salt okunur plan başlat</string>
     <string name="computer_can_screenshot">Ekran görüntüsü gönder</string>
     <string name="computer_can_preview">Değişen dosyaları göster</string>

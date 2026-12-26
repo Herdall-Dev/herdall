@@ -10,11 +10,13 @@ import dev.herdall.shared.model.GateExtendResponse
 import dev.herdall.shared.model.HandoffResponse
 import dev.herdall.shared.model.HostCapabilities
 import dev.herdall.shared.model.HostNoReplyException
+import dev.herdall.shared.model.HostProblem
 import dev.herdall.shared.model.HostRefusedException
 import dev.herdall.shared.model.HostUnreachableException
 import dev.herdall.shared.model.PairExchangeResponse
 import dev.herdall.shared.model.PairedHostConfig
 import dev.herdall.shared.model.PairingPayload
+import dev.herdall.shared.model.SESSION_REPLY_TIMEOUT_MS
 import dev.herdall.shared.model.SteeringMode
 import dev.herdall.shared.model.classifyTouchedPath
 import dev.herdall.shared.net.DeviceRevokedException
@@ -82,6 +84,15 @@ private data class PushCapabilityResponse(
     val ok: Boolean = false,
     val grants: List<PushCapabilityGrantEntry> = emptyList(),
 )
+
+private const val MAX_RELAY_FRAME_BYTES = 32 * 1024
+
+/**
+ * The relay closes the connection on a bigger frame from a phone. 8000 characters fit, unless they are
+ * mostly emoji (4 bytes each). Encrypting adds 28 bytes, then come Base64 and the outer JSON.
+ */
+internal fun fitsRelayFrame(inner: JsonObject): Boolean =
+    (inner.toString().encodeToByteArray().size + 28 + 2) / 3 * 4 + 32 <= MAX_RELAY_FRAME_BYTES
 
 interface RelaySessionHandle {
     suspend fun sendDetailWatch(sessionKey: String?): Boolean
@@ -842,11 +853,15 @@ open class RelayStreamClient(
                             put("session_key", sessionKey)
                             put("text", text)
                         }
+                        if (!fitsRelayFrame(obj)) {
+                            cipherMutex.withLock { pendingRpcs.remove(callId) }
+                            return Result.failure(HostRefusedException(HostProblem.TEXT_TOO_LONG.code, "reply too long"))
+                        }
                         if (!enqueueEncrypted(obj)) {
                             cipherMutex.withLock { pendingRpcs.remove(callId) }
                             return Result.failure(HostUnreachableException("Relay session not ready"))
                         }
-                        return withTimeoutOrNull(15_000L) { deferred.await() }
+                        return withTimeoutOrNull(SESSION_REPLY_TIMEOUT_MS) { deferred.await() }
                             ?: run {
                                 cipherMutex.withLock { pendingRpcs.remove(callId) }
                                 Result.failure(HostNoReplyException("Relay idle reply timed out"))

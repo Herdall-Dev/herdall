@@ -914,5 +914,8 @@ class UiPolishModelsTest {
 
         val health = dev.herdall.shared.model.HealthResponse(remoteIdleReplyEnabled = true)
         assertTrue(health.toHostCapabilities().remoteIdleReplyEnabled)
+        assertFalse(health.toHostCapabilities().openReplyEnabled || health.toHostCapabilities().remoteOpenReplyEnabled)
+        val open = dev.herdall.shared.model.HealthResponse(openReplyEnabled = true, remoteOpenReplyEnabled = true)
+        assertTrue(open.toHostCapabilities().openReplyEnabled && open.toHostCapabilities().remoteOpenReplyEnabled)
     }
 }

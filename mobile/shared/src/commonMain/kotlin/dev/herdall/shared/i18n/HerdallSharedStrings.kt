@@ -275,6 +275,11 @@ internal object HerdallSharedStrings {
             HostProblem.AGENT_UNSUPPORTED -> "This agent can't do that from the phone. Use your computer."
             HostProblem.TOO_MANY_NOTES -> "Too many notes are waiting. Wait until the agent has read them, or clear them."
             HostProblem.EMPTY_TEXT -> "There is no text to send. Write something first."
+            HostProblem.TEXT_TOO_LONG -> "The text is too long. Shorten it, then send it."
+            HostProblem.TEXT_IS_COMMAND -> "Begin with a word. With this sign the agent would run it as a command."
+            HostProblem.NOT_LISTENING -> "This session does not take messages from Herdall right now. Reply in its window."
+            HostProblem.REPLY_REFUSED -> "The agent did not take your reply. It is busy, asks something or was stopped. Look at its window."
+            HostProblem.REPLY_UNCONFIRMED -> "Your reply went out, but nobody confirmed it. Look at the session before you send it again."
             HostProblem.BUSY -> "Your computer is busy with other requests. Try again in a moment."
             HostProblem.FOLDER_NOT_ALLOWED -> "Phones may not start agents in this project folder. Add the folder in Herdall on your computer."
             HostProblem.FOLDER_MISSING -> "Your computer can't find the project folder. Check whether it was moved."
@@ -318,6 +323,11 @@ internal object HerdallSharedStrings {
             HostProblem.AGENT_UNSUPPORTED -> "Bu ajan bunu telefondan yapamıyor. Bilgisayarını kullan."
             HostProblem.TOO_MANY_NOTES -> "Bekleyen çok fazla not var. Ajanın okumasını bekle ya da notları temizle."
             HostProblem.EMPTY_TEXT -> "Gönderilecek metin yok. Önce bir şey yaz."
+            HostProblem.TEXT_TOO_LONG -> "Metin çok uzun. Kısaltıp gönder."
+            HostProblem.TEXT_IS_COMMAND -> "Bir kelimeyle başla. Bu işaretle ajan onu komut olarak çalıştırır."
+            HostProblem.NOT_LISTENING -> "Bu oturum şu anda Herdall'dan mesaj almıyor. Penceresinden yanıtla."
+            HostProblem.REPLY_REFUSED -> "Ajan yanıtını almadı. Meşgul, bir şey soruyor ya da durdurulmuş. Penceresine bak."
+            HostProblem.REPLY_UNCONFIRMED -> "Yanıtın gönderildi ama ulaştığı doğrulanmadı. Yeniden göndermeden önce oturuma bak."
             HostProblem.BUSY -> "Bilgisayarın başka isteklerle meşgul. Biraz sonra tekrar dene."
             HostProblem.FOLDER_NOT_ALLOWED -> "Telefonlar bu proje klasöründe ajan başlatamaz. Klasörü bilgisayarındaki Herdall'a ekle."
             HostProblem.FOLDER_MISSING -> "Bilgisayarın proje klasörünü bulamıyor. Taşınıp taşınmadığına bak."
@@ -794,6 +804,46 @@ internal object HerdallSharedStrings {
         } else {
             "Bu cihazdan yanıt gönderme kapalı. ${switchOnPlaceTr(host)} açabilirsin."
         }
+    }
+
+    fun openRepliesOff(host: String?, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> if (host == null) {
+            "Replies to open sessions are off. You can switch them on in Settings."
+        } else {
+            "Replies to open sessions are off for this phone. You can switch them on in Herdall ${hostPlace(host, locale)}."
+        }
+        HerdallLocale.TR -> if (host == null) {
+            "Açık oturumlara yanıt kapalı. Ayarlar'dan açabilirsin."
+        } else {
+            "Açık oturumlara yanıt bu telefon için kapalı. ${switchOnPlaceTr(host)} açabilirsin."
+        }
+    }
+
+    /** The agent could take replies in its open session, but that is switched off on the computer. */
+    fun openReplyNeedsSwitch(agent: String, host: String?, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> {
+            val herdall = if (host == null) "Herdall" else "Herdall ${hostPlace(host, locale)}"
+            "$agent is still open. $herdall can send your reply there once that is switched on."
+        }
+        HerdallLocale.TR -> {
+            val feature = if (host == null) "Bu özellik" else "Bu özellik ${hostPlace(host, locale)}"
+            "$agent hâlâ açık. $feature açılınca Herdall yanıtını oraya gönderebilir."
+        }
+    }
+
+    fun openReplyNeedsRestart(locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "This session does not take messages yet. Reply in its window, or open it again once."
+        HerdallLocale.TR -> "Bu oturum henüz mesaj almıyor. Penceresinden yanıtla ya da oturumu bir kez yeniden aç."
+    }
+
+    fun stoppedByYou(agent: String, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "You stopped $agent. Type in its window to go on."
+        HerdallLocale.TR -> "$agent durduruldu. Devam etmek için penceresine yaz."
+    }
+
+    fun replyInItsWindow(agent: String, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "$agent is still open. Reply in its window."
+        HerdallLocale.TR -> "$agent hâlâ açık. Penceresinden yanıtla."
     }
 
     fun cannotContinueHere(agent: String, host: String?, locale: HerdallLocale = loc()): String = when (locale) {

@@ -45,6 +45,19 @@ enum class HostProblem(val code: String?) {
     AGENT_UNSUPPORTED("agent_unsupported"),
     TOO_MANY_NOTES("too_many_notes"),
     EMPTY_TEXT("empty_text"),
+    TEXT_TOO_LONG("text_too_long"),
+
+    /** It begins with a sign that would run it as a command of the agent. */
+    TEXT_IS_COMMAND("text_is_command"),
+
+    /** The open session takes no messages from Herdall right now. */
+    NOT_LISTENING("not_listening"),
+
+    /** The agent did not take the reply: it was busy, asked something or was stopped. */
+    REPLY_REFUSED("reply_refused"),
+
+    /** The reply went out, but nobody confirmed it. */
+    REPLY_UNCONFIRMED("reply_unconfirmed"),
     BUSY("too_busy"),
     FOLDER_NOT_ALLOWED("folder_not_allowed"),
     FOLDER_MISSING("folder_missing"),
@@ -110,7 +123,11 @@ private fun problemForStatus(status: Int, action: HostAction): HostProblem? = wh
         HostAction.REPLY -> HostProblem.SESSION_ACTIVE
         else -> null
     }
-    413 -> if (action == HostAction.SCREENSHOT) HostProblem.IMAGE_TOO_LARGE else null
+    413 -> when (action) {
+        HostAction.SCREENSHOT -> HostProblem.IMAGE_TOO_LARGE
+        HostAction.REPLY -> HostProblem.TEXT_TOO_LONG
+        else -> null
+    }
     422 -> if (action == HostAction.MORE_TIME) HostProblem.REQUEST_NOT_EXTENDABLE else null
     429 -> HostProblem.BUSY
     else -> null

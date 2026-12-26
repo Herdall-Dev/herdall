@@ -1593,6 +1593,18 @@ class A2uiStoreTest {
         assertEquals(2, digest.filesTouchedCount)
     }
 
+    /** The relay ends the connection on a bigger frame, so a text like that must not leave the phone. */
+    @Test
+    fun aReplyOnlyLeavesInAFrameTheRelayTakes() {
+        fun fits(text: String) = dev.herdall.shared.relay.fitsRelayFrame(
+            kotlinx.serialization.json.buildJsonObject { put("text", kotlinx.serialization.json.JsonPrimitive(text)) },
+        )
+        assertTrue(fits("a".repeat(8_000)))
+        assertTrue(fits("ş".repeat(8_000)))
+        assertFalse(fits("漢".repeat(8_200)))
+        assertFalse(fits("😀".repeat(8_000)))
+    }
+
     @Test
     fun phase6AirDropChunkingStaysUnderRelayFrameCap() {
         val sample = ByteArray(350_000) { (it % 251).toByte() }

@@ -114,7 +114,8 @@ struct SettingsView: View {
 
     private var whatThisPhoneMayDo: String {
         let caps = model.hostCapabilities
-        let sends = (caps.steeringEnabled && caps.canSteer) || caps.remoteIdleReplyEnabled
+        let sends = (caps.steeringEnabled && caps.canSteer)
+            || caps.remoteOpenReplyEnabled || caps.remoteIdleReplyEnabled
         switch (caps.canApprove, sends) {
         case (true, true): return L10n.settingsCanDoBoth(model.hostName)
         case (true, false): return L10n.settingsCanAnswer(model.hostName)
@@ -237,6 +238,7 @@ struct ComputerView: View {
         let all: [(String, Bool)] = [
             (L10n.computerCanAnswer, caps.canApprove),
             (L10n.computerCanNotes, caps.steeringEnabled && caps.canSteer),
+            (L10n.computerCanReplyOpen, caps.remoteOpenReplyEnabled),
             (L10n.computerCanReply, caps.remoteIdleReplyEnabled),
             (L10n.computerCanPlan, caps.remoteHandoffEnabled),
             (L10n.computerCanScreenshot, caps.inboxEnabled),

@@ -5,6 +5,8 @@ import SwiftUI
 /// this also lets you choose when the note arrives, for agents that can do both.
 struct NoteSheet: View {
     let session: SessionSnapshot
+    /// What the page would do with a text now: the agent may finish while this is open.
+    let box: MessageBox
     let mode: SteeringMode
 
     @Environment(HerdallAppModel.self) private var model
@@ -20,12 +22,18 @@ struct NoteSheet: View {
     private var note: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var chosenMode: SteeringMode { waitsForTurnEnd ? .turnEnd : mode }
     private var confirmation: String { session.noteConfirmation(mode: chosenMode) }
+    /// An agent that has finished reads no notes. What is written can still be a reply, or go nowhere.
+    /// An older computer sends no route and still takes the note.
+    private var isTooLate: Bool {
+        session.replyRoute != nil && session.status != .running && session.status != .waitingInput
+    }
+    private var isReply: Bool { isTooLate && box.kind == .reply }
 
     var body: some View {
         NavigationStack {
             Form {
                 Group {
-                    if let problem {
+                    if let problem = problem ?? (isTooLate ? box.reason : nil) {
                         Section { ProblemLine(message: problem) }
                     }
                     Section {
@@ -49,14 +57,18 @@ struct NoteSheet: View {
                         if let error = voice.errorMessage { Text(error).foregroundStyle(Color.quietText) }
                     }
                     Section {
-                        if session.canChooseNoteTime {
+                        if session.canChooseNoteTime, !isTooLate {
                             Picker(L10n.noteWhen, selection: $waitsForTurnEnd) {
                                 Text(L10n.noteNextStep).tag(false)
                                 Text(L10n.noteTurnEnd).tag(true)
                             }
                         }
                     } footer: {
-                        Text(confirmation).foregroundStyle(Color.quietText)
+                        if isReply {
+                            Text(L10n.noteIsReply(session.plainAgentName)).foregroundStyle(Color.quietText)
+                        } else if !isTooLate {
+                            Text(confirmation).foregroundStyle(Color.quietText)
+                        }
                     }
                 }
                 .solidRows()
@@ -75,7 +87,10 @@ struct NoteSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     ConfirmButton(title: L10n.requestSend, systemImage: "arrow.up", action: send)
-                        .disabled(note.isEmpty || isSending || model.steeringBusy || model.isOffline)
+                        .disabled(
+                            note.isEmpty || isSending || model.steeringBusy || model.isOffline
+                                || (isTooLate && !isReply)
+                        )
                 }
             }
             .topBar()
@@ -105,8 +120,12 @@ struct NoteSheet: View {
         isSending = true
         HerdallHaptics.confirm()
         model.clearActionError()
-        let done = confirmation
-        guard model.enqueueSteering(sessionKey: session.sessionKey, mode: chosenMode, text: note) else {
+        // The controller itself says that a reply arrived.
+        let done = isReply ? nil : confirmation
+        let isOnItsWay = isReply
+            ? model.replyIdleSession(sessionKey: session.sessionKey, text: note)
+            : model.enqueueSteering(sessionKey: session.sessionKey, mode: chosenMode, text: note)
+        guard isOnItsWay else {
             isSending = false
             return
         }
@@ -114,7 +133,7 @@ struct NoteSheet: View {
             let arrived = await model.messageArrived()
             isSending = false
             if arrived {
-                model.confirm(done)
+                if let done { model.confirm(done) }
                 dismiss()
             } else {
                 problem = model.takeActionError()

@@ -1190,13 +1190,29 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reply to finished work"
+            "value": "Continue finished work"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Biten işe yanıt ver"
+            "value": "Biten işi sürdür"
+          }
+        }
+      }
+    },
+    "computer.can.reply_open": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reply to open sessions"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Açık oturumlara yanıt ver"
           }
         }
       }
@@ -2701,6 +2717,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ için not"
+          }
+        }
+      }
+    },
+    "note.is_reply": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ finished in the meantime. Sending this starts a new turn."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ bu arada işini bitirdi. Bunu gönderirsen yeni bir tur başlar."
           }
         }
       }

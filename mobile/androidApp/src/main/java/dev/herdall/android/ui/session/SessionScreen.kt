@@ -344,7 +344,10 @@ internal fun SessionScreen(
         }
     }
 
-    if (showNote && actions.box.noteMode != null) {
+    val takesNote = actions.box.noteMode != null
+    // The sheet must not come back by itself when the agent starts its next turn.
+    LaunchedEffect(takesNote) { if (!takesNote) showNote = false }
+    if (showNote && takesNote) {
         NoteSheet(actions, onDismiss = { showNote = false })
     }
     if (askPause && shown.status == SessionStatus.RUNNING && !shown.brakePending) {

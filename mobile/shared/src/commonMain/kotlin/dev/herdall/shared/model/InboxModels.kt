@@ -101,7 +101,7 @@ enum class MessageBoxKind {
     /** Queue a note (`enqueueSteering` with [MessageBox.noteMode]). */
     RUNNING_NOTE,
 
-    /** Continue a finished session (`replyIdleSession`). */
+    /** Continue a finished session, in its open window or as a new run (`replyIdleSession`). */
     REPLY,
 
     /** Free text answer to the open question (`decideGate` with `ALLOW` and `answers`). */
@@ -668,6 +668,32 @@ internal object InboxPresenter {
 
         fun unavailable(reason: String) = MessageBox(kind = MessageBoxKind.UNAVAILABLE, reason = reason)
 
+        fun reply() = MessageBox(kind = MessageBoxKind.REPLY, placeholder = HerdallSharedStrings.replyBoxLabel(agent))
+
+        /** A new run continues the session. */
+        fun resume() = when {
+            !session.supportsIdleCliResume -> unavailable(HerdallSharedStrings.cannotContinueHere(agent, host))
+            capabilities.remoteIdleReplyEnabled -> reply()
+            else -> unavailable(HerdallSharedStrings.repliesOff(host))
+        }
+
+        /** Never a note: an agent that has finished does not read it. */
+        fun finished(route: String) = when (route) {
+            "open" ->
+                if (capabilities.remoteOpenReplyEnabled) reply() else unavailable(HerdallSharedStrings.openRepliesOff(host))
+            "setup" -> unavailable(
+                if (capabilities.openReplyEnabled) {
+                    HerdallSharedStrings.openReplyNeedsRestart()
+                } else {
+                    HerdallSharedStrings.openReplyNeedsSwitch(agent, host)
+                },
+            )
+            "stopped" -> unavailable(HerdallSharedStrings.stoppedByYou(agent))
+            "closed" -> resume()
+            // `terminal`, and whatever a newer computer may say.
+            else -> unavailable(HerdallSharedStrings.replyInItsWindow(agent))
+        }
+
         return when (session.status) {
             SessionStatus.WAITING_INPUT -> {
                 val answer = answerState(session, capabilities, hostName, nowMs)
@@ -696,6 +722,7 @@ internal object InboxPresenter {
             }
 
             SessionStatus.ERROR, SessionStatus.IDLE, SessionStatus.ENDED, SessionStatus.STALE -> {
+                val route = session.replyRoute
                 val canResume = session.supportsIdleCliResume && session.status != SessionStatus.STALE
                 when {
                     session.isQuotaLimitError -> unavailable(
@@ -705,13 +732,11 @@ internal object InboxPresenter {
                             HerdallSharedStrings.continueWithAnother(agent)
                         },
                     )
-                    canResume && capabilities.remoteIdleReplyEnabled -> MessageBox(
-                        kind = MessageBoxKind.REPLY,
-                        placeholder = HerdallSharedStrings.replyBoxLabel(agent),
-                    )
-                    // A note still reaches an open session at its next step, as it always did.
+                    route != null -> finished(route)
+                    // An older computer does not say where a reply goes.
+                    canResume && capabilities.remoteIdleReplyEnabled -> reply()
                     noteMode != null && session.status != SessionStatus.ENDED -> note()
-                    canResume -> unavailable(HerdallSharedStrings.repliesOff(host))
+                    canResume -> resume()
                     else -> unavailable(HerdallSharedStrings.cannotContinueHere(agent, host))
                 }
             }

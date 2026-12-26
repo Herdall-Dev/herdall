@@ -18,6 +18,7 @@ import dev.herdall.shared.model.PairExchangeRequest
 import dev.herdall.shared.model.PairExchangeResponse
 import dev.herdall.shared.model.PairedHostConfig
 import dev.herdall.shared.model.PairingPayload
+import dev.herdall.shared.model.SESSION_REPLY_TIMEOUT_MS
 import dev.herdall.shared.model.SteeringMode
 import dev.herdall.shared.model.classifyTouchedPath
 import io.ktor.client.HttpClient
@@ -80,7 +81,7 @@ class DeviceRevokedException(message: String = "Device token revoked or unauthor
 /** [code] is the daemon's word for the problem, if it sent one. */
 class HerdallHttpException(val statusCode: Int, message: String, val code: String? = null) : Exception(message)
 
-/** Tells why a decision was refused; the body stays the plain text it always was. */
+/** Tells why a decision or a reply was refused; the body stays the plain text it always was. */
 private const val ERROR_CODE_HEADER = "X-Herdall-Error-Code"
 
 open class HerdallClient(
@@ -673,7 +674,7 @@ open class HerdallClient(
         }.toString(),
     )
 
-    suspend fun requestSafeBrake(
+    open suspend fun requestSafeBrake(
         config: PairedHostConfig,
         host: String,
         sessionKey: String,
@@ -866,7 +867,7 @@ open class HerdallClient(
         sessionKey: String,
         text: String,
     ): Result<Unit> {
-        val client = clientFactory(config.fingerprintB64Url, 5_000L, 15_000L)
+        val client = clientFactory(config.fingerprintB64Url, 5_000L, SESSION_REPLY_TIMEOUT_MS)
         return try {
             val url = "${baseUrl(host, config.tlsPort)}/v1/session/reply"
             val payload = dev.herdall.shared.model.SessionReplyRequest(
@@ -887,6 +888,7 @@ open class HerdallClient(
                     HerdallHttpException(
                         resp.status.value,
                         body.ifBlank { "Idle reply rejected (HTTP ${resp.status.value})" },
+                        resp.headers[ERROR_CODE_HEADER],
                     )
                 )
             }

@@ -16,6 +16,7 @@ import dev.herdall.shared.storage.HostConfigStorage
 import dev.herdall.shared.storage.InMemoryHostConfigStorage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -34,6 +35,7 @@ import kotlin.test.assertTrue
 class DeliveryTest {
     private class FakeClient(var answer: Result<Unit> = Result.success(Unit)) : HerdallClient() {
         val uploads = mutableListOf<String?>()
+        val pauses = MutableStateFlow(emptyList<String>())
         var uploadGate: CompletableDeferred<Unit>? = null
         var steeringGate: CompletableDeferred<Unit>? = null
         val briefs = mutableMapOf<AgentKind?, CompletableDeferred<Result<HandoffResponse>>>()
@@ -74,7 +76,20 @@ class DeliveryTest {
             host: String,
             sessionKey: String,
             text: String,
-        ): Result<Unit> = answer
+        ): Result<Unit> {
+            steeringGate?.await()
+            return answer
+        }
+
+        override suspend fun requestSafeBrake(
+            config: PairedHostConfig,
+            host: String,
+            sessionKey: String,
+            reason: String?,
+        ): Result<Unit> {
+            pauses.value += sessionKey
+            return answer
+        }
 
         override suspend fun uploadInboxImage(
             config: PairedHostConfig,
@@ -306,5 +321,19 @@ class DeliveryTest {
         val empty = HerdallController(InMemoryHostConfigStorage(), FakeClient())
         assertEquals(ConnectionState.Unpaired, empty.connectionState.value)
         empty.destroy()
+    }
+
+    /** A reply can take half a minute until the agent confirms it. */
+    @Test
+    fun pauseDoesNotWaitForAReplyOnItsWay() {
+        val client = FakeClient().apply { steeringGate = CompletableDeferred() }
+        check(client) { controller ->
+            assertTrue(controller.replyIdleSession("claude:s1", "go on"))
+            controller.requestSafeBrake("codex:s2")
+            client.pauses.until { it == listOf("codex:s2") }
+            assertTrue(controller.steeringBusy.value)
+            client.steeringGate!!.complete(Unit)
+            controller.steeringBusy.until { !it }
+        }
     }
 }

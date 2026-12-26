@@ -86,7 +86,6 @@ struct HandoffSheet: View {
                     HerdallHaptics.tick()
                     model.requestSafeBrake(sessionKey: sessionKey)
                 }
-                .disabled(model.steeringBusy)
             }
         }
     }

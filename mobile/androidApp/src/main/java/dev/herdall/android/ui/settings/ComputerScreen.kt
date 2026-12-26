@@ -87,6 +87,7 @@ internal fun ComputerScreen(
                 val rights = listOf(
                     R.string.computer_can_answer to capabilities.canApprove,
                     R.string.computer_can_notes to capabilities.canPause,
+                    R.string.computer_can_reply_open to capabilities.remoteOpenReplyEnabled,
                     R.string.computer_can_reply to capabilities.remoteIdleReplyEnabled,
                     R.string.computer_can_plan to capabilities.remoteHandoffEnabled,
                     R.string.computer_can_screenshot to capabilities.inboxEnabled,

@@ -248,6 +248,8 @@ class HerdallController(
             inboxEnabled = true,
             remoteHandoffEnabled = true,
             remoteIdleReplyEnabled = true,
+            openReplyEnabled = true,
+            remoteOpenReplyEnabled = true,
             filePreviewMode = "all_touched",
         )
         val demoState = DemoMissionData.buildInitialMissionState()
@@ -1063,6 +1065,9 @@ class HerdallController(
         _pairedHost.value to activeTransport
     }
 
+    /** Pause and Clear notes. Their own flag: a reply may be on its way for half a minute, and Pause must not wait. */
+    private var isControlBusy = false
+
     fun cancelSteering(sessionKey: String) {
         if (_isDemoMode.value) {
             mutateDemoSessions { map ->
@@ -1071,12 +1076,12 @@ class HerdallController(
             return
         }
         val (cfg, transport) = lock.withLock {
-            if (_steeringBusy.value) return@withLock null
-            _steeringBusy.value = true
+            if (isControlBusy) return@withLock null
+            isControlBusy = true
             _pairedHost.value to activeTransport
         } ?: return
         if (cfg == null) {
-            _steeringBusy.value = false
+            isControlBusy = false
             return
         }
         clearError()
@@ -1098,7 +1103,7 @@ class HerdallController(
                     }
                 }
             } finally {
-                _steeringBusy.value = false
+                isControlBusy = false
             }
         }
     }
@@ -1115,12 +1120,12 @@ class HerdallController(
             return
         }
         val (cfg, transport) = lock.withLock {
-            if (_steeringBusy.value) return@withLock null
-            _steeringBusy.value = true
+            if (isControlBusy) return@withLock null
+            isControlBusy = true
             _pairedHost.value to activeTransport
         } ?: return
         if (cfg == null) {
-            _steeringBusy.value = false
+            isControlBusy = false
             return
         }
         clearError()
@@ -1142,7 +1147,7 @@ class HerdallController(
                     }
                 }
             } finally {
-                _steeringBusy.value = false
+                isControlBusy = false
             }
         }
     }
@@ -1374,8 +1379,10 @@ class HerdallController(
         }
     }
 
-    /** Phase 4 (D1): Zero-TCC CLI session resume for idle Claude, Codex, or Gemini sessions. */
-    /** False when nothing was sent, as for [enqueueSteering]. */
+    /**
+     * The next request for a finished session. The computer puts it into the open session, or starts a
+     * new run if that is closed. False when nothing was sent, as for [enqueueSteering].
+     */
     fun replyIdleSession(sessionKey: String, text: String): Boolean {
         val clean = text.trim()
         if (clean.isEmpty()) return false
@@ -1411,7 +1418,7 @@ class HerdallController(
                     }
                 }
                 if (err != null) {
-                    // No retry, as for notes: a reply starts a run, so twice would run it twice.
+                    // No retry, as for notes: a reply starts a turn, so twice would run it twice.
                     reportUndelivered(err, hostProblemText(err, HostAction.REPLY))
                 } else {
                     _messageDelivered.value = true

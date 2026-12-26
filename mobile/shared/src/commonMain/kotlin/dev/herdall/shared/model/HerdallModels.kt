@@ -332,6 +332,10 @@ data class HostCapabilities(
     @SerialName("inbox_enabled") val inboxEnabled: Boolean = false,
     @SerialName("remote_handoff_enabled") val remoteHandoffEnabled: Boolean = false,
     @SerialName("remote_idle_reply_enabled") val remoteIdleReplyEnabled: Boolean = false,
+    /** Replies into open sessions are on at the computer. */
+    @SerialName("open_reply_enabled") val openReplyEnabled: Boolean = false,
+    /** This phone may send them. */
+    @SerialName("remote_open_reply_enabled") val remoteOpenReplyEnabled: Boolean = false,
     @SerialName("file_preview_mode") val filePreviewMode: String? = null,
     /** Null for computers from before this was sent. Read it with [announcesTurnsAfterSecs]. */
     @SerialName("long_turn_notify_secs") val longTurnNotifySecs: Long? = null,
@@ -375,6 +379,10 @@ data class HealthResponse(
     @SerialName("inbox_enabled") val inboxEnabled: Boolean = false,
     @SerialName("remote_handoff_enabled") val remoteHandoffEnabled: Boolean = false,
     @SerialName("remote_idle_reply_enabled") val remoteIdleReplyEnabled: Boolean = false,
+    /** Replies into open sessions are on at the computer. */
+    @SerialName("open_reply_enabled") val openReplyEnabled: Boolean = false,
+    /** This phone may send them. */
+    @SerialName("remote_open_reply_enabled") val remoteOpenReplyEnabled: Boolean = false,
     @SerialName("file_preview_mode") val filePreviewMode: String? = null,
     @SerialName("file_preview_remote_enabled") val filePreviewRemoteEnabled: Boolean = false,
     @SerialName("long_turn_notify_secs") val longTurnNotifySecs: Long? = null,
@@ -388,11 +396,16 @@ data class HealthResponse(
         inboxEnabled = inboxEnabled,
         remoteHandoffEnabled = remoteHandoffEnabled,
         remoteIdleReplyEnabled = remoteIdleReplyEnabled,
+        openReplyEnabled = openReplyEnabled,
+        remoteOpenReplyEnabled = remoteOpenReplyEnabled,
         filePreviewMode = filePreviewMode,
         longTurnNotifySecs = longTurnNotifySecs,
         alertHostTag = alertHostTag,
     )
 }
+
+/** An open session answers only after the agent took the message, which can take the computer 25 s. */
+internal const val SESSION_REPLY_TIMEOUT_MS = 35_000L
 
 @Serializable
 data class SessionReplyRequest(
@@ -405,6 +418,8 @@ data class SessionReplyResponse(
     val ok: Boolean = true,
     val agent: AgentKind? = null,
     val launched: String = "",
+    /** `open_session` or `new_run`; null for older computers. */
+    val delivery: String? = null,
 )
 
 /** The image fields are only sent when asked for, so a text request is what it always was. */
@@ -1253,6 +1268,11 @@ data class SessionSnapshot(
     @SerialName("repo_root") val repoRoot: String? = null,
     /** Active RAM-only low-risk session allow rules (never persisted; never High risk). */
     @SerialName("active_allow_rules") val activeAllowRules: List<ActiveAllowRuleInfo> = emptyList(),
+    /**
+     * Where a reply to a finished session goes: `open`, `setup`, `stopped`, `terminal` or `closed`;
+     * open-ended on the wire. Null while it works or waits, and always for older computers.
+     */
+    @SerialName("reply_route") val replyRoute: String? = null,
 ) {
     /** Non-expired active low-risk allow rules sorted by soonest expiry then pattern. */
     fun visibleAllowRules(nowMs: Long): List<ActiveAllowRuleInfo> =

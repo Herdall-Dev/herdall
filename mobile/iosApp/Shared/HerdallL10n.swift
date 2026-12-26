@@ -418,7 +418,10 @@ enum L10n {
     static var computerThisPhoneCan: String { tr("computer.this_phone_can", defaultValue: "This phone can") }
     static var computerCanAnswer: String { tr("computer.can.answer", defaultValue: "Answer requests") }
     static var computerCanNotes: String { tr("computer.can.notes", defaultValue: "Send notes while an agent works") }
-    static var computerCanReply: String { tr("computer.can.reply", defaultValue: "Reply to finished work") }
+    static var computerCanReply: String { tr("computer.can.reply", defaultValue: "Continue finished work") }
+    static var computerCanReplyOpen: String {
+        tr("computer.can.reply_open", defaultValue: "Reply to open sessions")
+    }
     static var computerCanPlan: String { tr("computer.can.plan", defaultValue: "Start a read-only plan") }
     static var computerCanScreenshot: String { tr("computer.can.screenshot", defaultValue: "Send screenshots") }
     static var computerCanPreview: String { tr("computer.can.preview", defaultValue: "Show changed files") }
@@ -457,6 +460,15 @@ enum L10n {
 
     static func noteFor(_ value: String) -> String {
         String(format: tr("note.for", defaultValue: "Note for %@"), value)
+    }
+    static func noteIsReply(_ value: String) -> String {
+        String(
+            format: tr(
+                "note.is_reply",
+                defaultValue: "%@ finished in the meantime. Sending this starts a new turn."
+            ),
+            value
+        )
     }
     static var noteWhen: String { tr("note.when", defaultValue: "Deliver") }
     static var noteNextStep: String { tr("note.next_step", defaultValue: "At the next step") }

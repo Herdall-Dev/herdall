@@ -104,7 +104,8 @@ struct DebugFixture {
     var hosts: [PairedHostConfig] = [host("studio-mac", room: hostId)]
     var capabilities = HostCapabilities(
         gateEnabled: true, canApprove: true, steeringEnabled: true, canSteer: true, inboxEnabled: true,
-        remoteHandoffEnabled: true, remoteIdleReplyEnabled: true, filePreviewMode: "all_touched",
+        remoteHandoffEnabled: true, remoteIdleReplyEnabled: true, openReplyEnabled: true,
+        remoteOpenReplyEnabled: true, filePreviewMode: "all_touched",
         longTurnNotifySecs: nil, alertHostTag: nil
     )
     var digest: CatchUpDigest?
@@ -151,12 +152,17 @@ struct DebugFixture {
         case "tool":
             fixture.mission = mission([tool(now)])
         case "off":
-            fixture.capabilities = HostCapabilities(
-                gateEnabled: false, canApprove: false, steeringEnabled: false, canSteer: false,
-                inboxEnabled: false, remoteHandoffEnabled: false, remoteIdleReplyEnabled: false,
-                filePreviewMode: "off", longTurnNotifySecs: nil, alertHostTag: nil
-            )
+            fixture.capabilities = allOff
             fixture.mission = mission([edit(now), finished(now)])
+        case "routes", "routes-off":
+            // Finished sessions, one for each place a reply can go to. The key is the route.
+            if name == "routes-off" { fixture.capabilities = allOff }
+            fixture.mission = mission(["open", "setup", "stopped", "terminal", "closed"].map { route in
+                session(route, "Rewrite the install guide", "idle", now, minutes: 12, extra: """
+                "last_outcome_preview":"The guide now starts with Homebrew.","last_turn_duration_ms":1080000,
+                "files_touched":["docs/install.md"],"reply_route":"\(route)"
+                """)
+            })
         case "timeout":
             fixture.mission = mission([edit(now, seconds: 4)])
         case "elsewhere":
@@ -180,6 +186,13 @@ struct DebugFixture {
         }
         return fixture
     }
+
+    private static let allOff = HostCapabilities(
+        gateEnabled: false, canApprove: false, steeringEnabled: false, canSteer: false,
+        inboxEnabled: false, remoteHandoffEnabled: false, remoteIdleReplyEnabled: false,
+        openReplyEnabled: false, remoteOpenReplyEnabled: false,
+        filePreviewMode: "off", longTurnNotifySecs: nil, alertHostTag: nil
+    )
 
     // MARK: - Sessions
 

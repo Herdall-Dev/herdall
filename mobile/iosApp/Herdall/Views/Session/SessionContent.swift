@@ -571,7 +571,6 @@ struct SessionNotices: View {
                 HerdallHaptics.tick()
                 model.cancelSteering(sessionKey: session.sessionKey)
             }
-            .disabled(model.steeringBusy)
         }
     }
 

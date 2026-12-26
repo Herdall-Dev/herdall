@@ -54,6 +54,36 @@ class LanWireTest {
     }
 
     @Test
+    fun aRefusedReplySaysWhy() = runBlocking {
+        suspend fun problem(client: HerdallClient) = hostProblemOf(
+            client.replyIdleSession(host, "192.0.2.10", "claude:1", "go on").exceptionOrNull()!!, HostAction.REPLY,
+        )
+        for ((code, wanted) in listOf(
+            "text_too_long" to HostProblem.TEXT_TOO_LONG,
+            "text_is_command" to HostProblem.TEXT_IS_COMMAND,
+            "not_listening" to HostProblem.NOT_LISTENING,
+            "reply_refused" to HostProblem.REPLY_REFUSED,
+            "reply_unconfirmed" to HostProblem.REPLY_UNCONFIRMED,
+        )) assertEquals(wanted, problem(reply(409, "for programs", "x-herdall-error-code" to code)))
+        assertEquals(HostProblem.TEXT_TOO_LONG, problem(reply(413, "length limit exceeded")))
+        // An older computer sends no code.
+        assertEquals(HostProblem.SESSION_ACTIVE, problem(reply(409, "session is currently active; use Steering instead")))
+    }
+
+    /** The computer waits up to 25 s for the agent before it answers. */
+    @Test
+    fun aReplyWaitsLongEnoughForTheAgent() = runBlocking {
+        val waits = mutableListOf<Long?>()
+        HerdallClient(
+            clientFactory = { _, _, readTimeoutMs ->
+                waits += readTimeoutMs
+                HttpClient(OkHttp) { engine { addInterceptor(Interceptor { throw IOException("Failed to connect") }) } }
+            },
+        ).replyIdleSession(host, "192.0.2.10", "claude:1", "go on")
+        assertTrue(waits.single()!! >= 30_000L)
+    }
+
+    @Test
     fun anImagePartIsAskedForAndRead() = runBlocking {
         val client = reply(
             200,

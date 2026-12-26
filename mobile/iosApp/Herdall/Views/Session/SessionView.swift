@@ -102,10 +102,10 @@ struct SessionView: View {
             ToolbarItem(placement: .topBarTrailing) { menu(s) }
         }
         .sheet(isPresented: Binding { noteMode != nil } set: { if !$0 { noteMode = nil } }) {
-            if let noteMode { NoteSheet(session: s.session, mode: noteMode) }
+            if let noteMode { NoteSheet(session: s.session, box: s.box, mode: noteMode) }
         }
         #if DEBUG
-        .task { if DebugLaunch.sheet == "note" { noteMode = s.box.noteMode } }
+        .task { if DebugLaunch.sheet == "note" { noteMode = s.box.noteMode ?? .whisper } }
         #endif
         .photosPicker(isPresented: $picksPhoto, selection: $photo, matching: .images)
         .onChange(of: photo) { _, item in annotate(item) }

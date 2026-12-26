@@ -330,7 +330,8 @@
     <string name="computer_rights_footer">You change this in Herdall on the computer.</string>
     <string name="computer_can_answer">Answer requests</string>
     <string name="computer_can_notes">Send notes while an agent works</string>
-    <string name="computer_can_reply">Reply to finished work</string>
+    <string name="computer_can_reply_open">Reply to open sessions</string>
+    <string name="computer_can_reply">Continue finished work</string>
     <string name="computer_can_plan">Start a read-only plan</string>
     <string name="computer_can_screenshot">Send screenshots</string>
     <string name="computer_can_preview">Show changed files</string>

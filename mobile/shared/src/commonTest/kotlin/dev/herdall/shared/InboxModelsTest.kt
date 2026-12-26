@@ -55,6 +55,8 @@ class InboxModelsTest {
         steeringEnabled = true,
         canSteer = true,
         remoteIdleReplyEnabled = true,
+        openReplyEnabled = true,
+        remoteOpenReplyEnabled = true,
     )
     private val allOff = HostCapabilities()
 
@@ -528,6 +530,68 @@ class InboxModelsTest {
         )
     }
 
+    private val finishedStates = listOf(SessionStatus.ERROR, SessionStatus.IDLE, SessionStatus.STALE, SessionStatus.ENDED)
+
+    @Test
+    fun aFinishedSessionTakesTheReplyWhereItsRouteLeads() {
+        fun reason(route: String, caps: HostCapabilities = allOn, host: String? = "studio-mac") =
+            session("a", SessionStatus.IDLE).copy(replyRoute = route).messageBox(caps, host, now).reason
+
+        // Any agent, also one that cannot be continued in a new run or may not be from here.
+        for (status in finishedStates) {
+            val open = session("a", status, AgentKind.OPENCODE).copy(replyRoute = "open")
+            val box = open.messageBox(allOn.copy(remoteIdleReplyEnabled = false), "studio-mac", now)
+            assertEquals(MessageBoxKind.REPLY, box.kind, status.name)
+            assertEquals("Reply to OpenCode", box.placeholder)
+        }
+        assertEquals(
+            "Replies to open sessions are off for this phone. You can switch them on in Herdall on studio-mac.",
+            reason("open", allOn.copy(remoteOpenReplyEnabled = false)),
+        )
+        assertEquals(
+            "Claude is still open. Herdall on studio-mac can send your reply there once that is switched on.",
+            reason("setup", allOff),
+        )
+        assertEquals(
+            "Claude is still open. Herdall can send your reply there once that is switched on.",
+            reason("setup", allOff, host = null),
+        )
+        assertEquals("This session does not take messages yet. Reply in its window, or open it again once.", reason("setup"))
+        assertEquals("You stopped Claude. Type in its window to go on.", reason("stopped"))
+        assertEquals("Claude is still open. Reply in its window.", reason("terminal"))
+        assertEquals("Claude is still open. Reply in its window.", reason("something_new"))
+    }
+
+    @Test
+    fun aClosedSessionContinuesInANewRunAlsoWhenItWentQuiet() {
+        fun box(status: SessionStatus, agent: AgentKind = AgentKind.CLAUDE, caps: HostCapabilities = allOn) =
+            session("a", status, agent).copy(replyRoute = "closed").messageBox(caps, "studio-mac", now)
+        for (status in finishedStates) assertEquals(MessageBoxKind.REPLY, box(status).kind, status.name)
+        assertEquals(
+            "Replies from this device are off. You can switch them on in Herdall on studio-mac.",
+            box(SessionStatus.IDLE, caps = allOn.copy(remoteIdleReplyEnabled = false)).reason,
+        )
+        assertEquals("OpenCode cannot continue from here. Use it on studio-mac.", box(SessionStatus.IDLE, AgentKind.OPENCODE).reason)
+    }
+
+    @Test
+    fun aFinishedSessionWithARouteNeverOffersANote() {
+        val routes = listOf("open", "setup", "stopped", "terminal", "closed", "something_new")
+        val onlyNotes = HostCapabilities(steeringEnabled = true, canSteer = true)
+        for (status in finishedStates) for (route in routes) for (agent in listOf(AgentKind.CLAUDE, AgentKind.OPENCODE)) {
+            for (caps in listOf(allOn, onlyNotes)) {
+                val box = session("a", status, agent).copy(replyRoute = route).messageBox(caps, null, now)
+                assertNull(box.noteMode, "$status $route")
+                assertTrue(box.kind != MessageBoxKind.RUNNING_NOTE, "$status $route")
+            }
+        }
+        // The usage limit comes first, and an older computer still takes a note for the next step.
+        val limited = session("a", SessionStatus.ERROR, error = "Usage limit reached").copy(replyRoute = "open")
+        assertEquals("Claude hit its usage limit. Continue with another agent.", limited.messageBox(allOn, null, now).reason)
+        val noReplies = allOn.copy(remoteIdleReplyEnabled = false)
+        assertEquals(MessageBoxKind.RUNNING_NOTE, session("a", SessionStatus.STALE).messageBox(noReplies, null, now).kind)
+    }
+
     @Test
     fun messageBoxWhileWaitingIsOnlyForASingleOpenQuestion() {
         val options = listOf(GateQuestionOption("A"), GateQuestionOption("B"))
@@ -796,6 +860,19 @@ class InboxModelsTest {
         assertEquals("Claude %24 kaldı", limit.barLine)
         assertEquals(listOf("5 saatlik", "Haftalık"), limit.windows.map { it.title })
         assertEquals("Sonraki adım için not yaz", session("a", SessionStatus.RUNNING, AgentKind.CODEX).messageBox(allOn, null, now).placeholder)
+        fun reply(route: String, caps: HostCapabilities, host: String?) =
+            session("a", SessionStatus.IDLE).copy(replyRoute = route).messageBox(caps, host, now).reason
+        assertEquals(
+            "Açık oturumlara yanıt bu telefon için kapalı. studio-mac üzerindeki Herdall'dan açabilirsin.",
+            reply("open", allOff, "studio-mac"),
+        )
+        assertEquals(
+            "Claude hâlâ açık. Bu özellik studio-mac üzerinde açılınca Herdall yanıtını oraya gönderebilir.",
+            reply("setup", allOff, "studio-mac"),
+        )
+        assertEquals("Bu oturum henüz mesaj almıyor. Penceresinden yanıtla ya da oturumu bir kez yeniden aç.", reply("setup", allOn, null))
+        assertEquals("Claude durduruldu. Devam etmek için penceresine yaz.", reply("stopped", allOn, null))
+        assertEquals("Claude hâlâ açık. Penceresinden yanıtla.", reply("terminal", allOn, null))
         val steps = listOf(RunNode("1", "x", "done"), RunNode("2", "y", "active"))
         assertEquals("Adım 2/2", session("a", SessionStatus.RUNNING).copy(planSteps = steps).stepText)
         assertEquals(
@@ -820,6 +897,12 @@ class InboxModelsTest {
         assertEquals("Wants to run ls", session.inboxLine)
         assertEquals(AnswerCapability.ANSWER_HERE, session.answerState(allOn, null, now)?.capability)
         assertEquals(InboxSection.NEEDS_YOU, session.inboxSection(emptyMap()))
+
+        fun route(value: String) = json.decodeFromString<SessionSnapshot>(
+            """{"session_key":"x","agent":"claude","project_name":"api","status":"idle"$value}""",
+        ).replyRoute
+        assertNull(route(""))
+        assertEquals("teleport", route(""","reply_route":"teleport""""))
     }
 
     @Test

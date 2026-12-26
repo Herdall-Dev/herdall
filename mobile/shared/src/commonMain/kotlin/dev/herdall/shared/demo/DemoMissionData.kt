@@ -286,6 +286,7 @@ object DemoMissionData {
         lastPromptPreview = DOCS_ASK,
         lastOutcomePreview = stripOutcomeMarkdownToPlainText(DOCS_MESSAGE),
         lastOutcomeDetail = DOCS_MESSAGE,
+        replyRoute = "closed",
         filesTouched = listOf("docs/docker.md", "docs/index.md", "docs/linux.md", "docs/install.md"),
         fileDeltas = mapOf(
             "docs/install.md" to FileLineDelta(added = 104, removed = 9),
@@ -533,6 +534,7 @@ object DemoMissionData {
         status = SessionStatus.RUNNING,
         waiting = null,
         lastTurnDurationMs = null,
+        replyRoute = null,
         statusChangedAtMs = now,
         lastEventAtMs = now,
         digest = session.digest?.copy(phase = ActivityPhase.EDITING, headline = headline),
@@ -575,6 +577,7 @@ object DemoMissionData {
         lastTurnDurationMs = (now - session.startedAtMs).coerceAtLeast(0L),
         lastOutcomePreview = stripOutcomeMarkdownToPlainText(LOGIN_MESSAGE),
         lastOutcomeDetail = LOGIN_MESSAGE,
+        replyRoute = "open",
         digest = session.digest?.copy(phase = ActivityPhase.IDLE, headline = "Ready \u00b7 1 file updated"),
     )
 

@@ -198,7 +198,7 @@ internal fun SettingsScreen(
 }
 
 private fun whatThisPhoneMayDo(capabilities: HostCapabilities): Int {
-    val sends = capabilities.canPause || capabilities.remoteIdleReplyEnabled
+    val sends = capabilities.canPause || capabilities.remoteOpenReplyEnabled || capabilities.remoteIdleReplyEnabled
     return when {
         capabilities.canApprove && sends -> R.string.settings_can_both
         capabilities.canApprove -> R.string.settings_can_answer
