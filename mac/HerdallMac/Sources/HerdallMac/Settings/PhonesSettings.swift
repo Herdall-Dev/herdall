@@ -72,9 +72,7 @@ struct PhonesSettings: View {
                 if current == .custom {
                     choice("Custom", "\(model.access.rightsLine(of: phone.deviceId)) Pick a level to replace it.").tag(PhoneLevel.custom)
                 }
-                ForEach(PhoneLevel.choices, id: \.self) {
-                    choice($0.title, model.access.explanation(of: $0, for: phone.deviceId)).tag($0)
-                }
+                ForEach(PhoneLevel.choices, id: \.self) { choice($0.title, model.access.explanation(of: $0)).tag($0) }
             }
             .pickerStyle(.radioGroup)
             if let reach = model.access.reachLine(of: phone.deviceId) {

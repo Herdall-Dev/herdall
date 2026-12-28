@@ -1818,6 +1818,44 @@ impl ActorState {
         session_meta: TelemetrySessionMeta,
         git_branch: Option<String>,
     ) -> Result<Option<SessionSnapshot>> {
+        let key = session_key.clone();
+        let is_at_work = match waiting_signal {
+            Some(TelemetryWaitingSignal::ClearIfTelemetryWait) => Some(true),
+            Some(TelemetryWaitingSignal::ClearIfTelemetryWaitToIdle) => Some(false),
+            _ => None,
+        };
+        let merged = self.merge_telemetry(
+            session_key,
+            model,
+            usage,
+            quota,
+            timestamp_ms,
+            waiting_signal,
+            subagent_hints,
+            session_meta,
+            git_branch,
+        )?;
+        // After the merge: the same report may say that the last subagent ended.
+        let stop = key.zip(is_at_work).and_then(|(key, is_at_work)| self.antigravity_stopped(&key, is_at_work, timestamp_ms));
+        match stop {
+            Some(stop) => self.handle_ingest(stop),
+            None => Ok(merged),
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn merge_telemetry(
+        &mut self,
+        session_key: Option<String>,
+        model: Option<String>,
+        usage: Option<SessionUsage>,
+        quota: Option<AgentQuota>,
+        timestamp_ms: i64,
+        waiting_signal: Option<TelemetryWaitingSignal>,
+        subagent_hints: Vec<TelemetrySubagentHint>,
+        session_meta: TelemetrySessionMeta,
+        git_branch: Option<String>,
+    ) -> Result<Option<SessionSnapshot>> {
         let saw_quota = quota.is_some();
         if let Some(q) = quota {
             self.apply_quota_update(q, timestamp_ms);
@@ -1843,9 +1881,6 @@ impl ActorState {
         if self.child_to_parent.contains_key(&sk) {
             // Each subagent has its own independent context window; never pollute parent or pending_usage.
             return Ok(None);
-        }
-        if let Some(stop) = self.antigravity_stopped(&sk, waiting_signal.as_ref(), &subagent_hints, timestamp_ms) {
-            self.handle_ingest(stop)?;
         }
 
         if let Some(existing) = self.sessions.get(&sk).cloned() {
@@ -2395,30 +2430,21 @@ impl ActorState {
     /// Antigravity fires no hook when the user stops a turn with Esc; only its status line goes from
     /// working to idle (measured with CLI 1.6.4). `Stop` comes before that idle, also when subagents
     /// go on, and a permission prompt never says idle. So an idle without a `Stop` is the user's.
-    fn antigravity_stopped(
-        &mut self,
-        session_key: &str,
-        signal: Option<&TelemetryWaitingSignal>,
-        subagents: &[TelemetrySubagentHint],
-        at_ms: i64,
-    ) -> Option<RawHookEnvelope> {
+    fn antigravity_stopped(&mut self, session_key: &str, is_at_work: bool, at_ms: i64) -> Option<RawHookEnvelope> {
         let session_id = session_key.strip_prefix("antigravity:")?;
-        let session = self.sessions.get(session_key)?;
-        if session.status != SessionStatus::Running {
+        if self.child_to_parent.contains_key(session_key) {
             return None;
         }
-        match signal? {
-            TelemetryWaitingSignal::ClearIfTelemetryWait => {
-                self.antigravity_at_work.insert(session_key.to_string());
-                return None;
-            }
-            TelemetryWaitingSignal::ClearIfTelemetryWaitToIdle => {}
-            _ => return None,
+        if is_at_work {
+            // Also before the turn's own hook: the two arrive in any order.
+            self.antigravity_at_work.insert(session_key.to_string());
+            return None;
         }
-        let is_delegating = session.active_subagents.iter().any(|s| s.is_active())
-            || subagents.iter().any(|s| s.status != SubagentStatus::Done);
         // Without a "working" before it, this idle may be older than the turn.
-        if is_delegating || !self.antigravity_at_work.remove(session_key) {
+        let was_at_work = self.antigravity_at_work.remove(session_key);
+        let session = self.sessions.get(session_key)?;
+        let is_delegating = session.active_subagents.iter().any(|s| s.is_active());
+        if !was_at_work || is_delegating || session.status != SessionStatus::Running {
             return None;
         }
         Some(RawHookEnvelope {
@@ -2429,6 +2455,8 @@ impl ActorState {
             env_hints: Default::default(),
             payload: serde_json::json!({
                 "hookEventName": "Stop", "conversationId": session_id, "cwd": session.cwd,
+                // As in a real `Stop`; from the folder alone the project could be another one.
+                "workspacePaths": session.project_root.iter().collect::<Vec<_>>(),
                 "terminationReason": "user_canceled", "fullyIdle": true,
             }),
             usage_hint: None,
@@ -2624,12 +2652,10 @@ impl ActorState {
             }
         }
 
-        if event.agent == AgentKind::Antigravity {
-            let is_at_work = self.sessions.get(&event.session_key).is_some_and(|s| s.status == SessionStatus::Running);
-            let is_new_turn = !is_at_work && matches!(event.kind, EventKind::TurnStarted { .. });
-            if is_new_turn || matches!(event.kind, EventKind::TurnFinished { .. } | EventKind::SessionEnded { .. }) {
-                self.antigravity_at_work.remove(&event.session_key);
-            }
+        if event.agent == AgentKind::Antigravity
+            && matches!(event.kind, EventKind::TurnFinished { .. } | EventKind::SessionEnded { .. })
+        {
+            self.antigravity_at_work.remove(&event.session_key);
         }
 
         if event.agent == AgentKind::Grok && !self.grok_turn_report_applies(&event, &envelope) {
@@ -8254,7 +8280,7 @@ mod tests {
         let tmp = TempDir::new().unwrap();
         let engine = SessionEngine::start(SqliteStore::open_writer(&tmp.path().join("h.db")).unwrap()).unwrap();
         let t0 = 2_000_000_000_000i64;
-        let one = json!([{"id": "s1", "role": "research", "status": "running"}]);
+        let helper = |status: &str| json!([{"id": "s1", "role": "research", "status": status}]);
         // (case, reports, how the session ends up)
         let cases = [
             ("esc", vec!["turn", "working", "idle"], SessionStatus::Idle),
@@ -8262,7 +8288,11 @@ mod tests {
             ("tool", vec!["turn", "working", "turn", "idle"], SessionStatus::Idle),
             ("asks", vec!["turn", "working", "confirm"], SessionStatus::WaitingInput),
             ("again", vec!["turn", "working", "idle", "turn", "idle"], SessionStatus::Running),
-            ("helper", vec!["turn", "working", "goes on", "helped idle"], SessionStatus::Running),
+            ("early", vec!["working", "turn", "idle"], SessionStatus::Idle),
+            ("helper", vec!["turn", "working", "goes on", "running"], SessionStatus::Running),
+            ("asleep", vec!["turn", "working", "running"], SessionStatus::Running),
+            ("ended", vec!["turn", "helped", "stopped"], SessionStatus::Idle),
+            ("failed", vec!["turn", "helped", "cancelled"], SessionStatus::Idle),
         ];
         for (id, reports, expected) in cases {
             for (i, report) in reports.into_iter().enumerate() {
@@ -8270,12 +8300,16 @@ mod tests {
                     "turn" => ("PreInvocation", json!({"invocationNum": 0})),
                     "goes on" => ("Stop", json!({"terminationReason": "model_stop", "fullyIdle": false})),
                     "confirm" => ("StatusLine", json!({"agent_state": "tool_use", "tool_confirmation_pending": true})),
-                    "helped idle" => ("StatusLine", json!({"agent_state": "idle", "subagents": one.clone()})),
+                    "helped" => ("StatusLine", json!({"agent_state": "working", "subagents": helper("running")})),
+                    "running" | "stopped" | "cancelled" => {
+                        ("StatusLine", json!({"agent_state": "idle", "subagents": helper(report)}))
+                    }
                     state => ("StatusLine", json!({"agent_state": state})),
                 };
                 payload["hookEventName"] = json!(hint);
                 payload["conversationId"] = json!(id);
                 payload["cwd"] = json!("/tmp/demo");
+                payload["workspacePaths"] = json!(["/tmp/demo/app"]);
                 engine
                     .ingest_and_wait(raw_env(AgentKind::Antigravity, hint, t0 + i as i64 * 1_000, payload))
                     .await
@@ -8287,6 +8321,7 @@ mod tests {
             assert_eq!(session.last_error, None);
             if id == "esc" {
                 assert_eq!(session.last_termination_reason.as_deref(), Some("user_canceled"));
+                assert_eq!(session.project_root.as_deref(), Some("/tmp/demo/app"));
             }
         }
         engine.shutdown_and_drain().await;

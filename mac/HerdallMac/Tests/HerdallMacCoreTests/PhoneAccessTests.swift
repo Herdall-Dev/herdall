@@ -180,12 +180,12 @@ final class PhoneAccessTests: XCTestCase {
         let on = openReplies(mac: true, phones: true, [])
         XCTAssertTrue(after(on.plan(for: mine, level: .watchAnswerAndMessage), on).rights(of: mine).contains(.openReply))
         XCTAssertEqual(
-            on.explanation(of: .watchAnswerAndMessage, for: mine),
+            on.explanation(of: .watchAnswerAndMessage),
             "Also send notes, pause an agent, continue finished work and reply to open sessions."
         )
-        XCTAssertEqual(on.explanation(of: .watchAndAnswer, for: mine), PhoneLevel.watchAndAnswer.explanation)
+        XCTAssertEqual(on.explanation(of: .watchAndAnswer), PhoneLevel.watchAndAnswer.explanation)
         for off in [openReplies(mac: true, phones: false, []), openReplies(mac: false, phones: true, [])] {
-            XCTAssertEqual(off.explanation(of: .watchAnswerAndMessage, for: mine), PhoneLevel.watchAnswerAndMessage.explanation)
+            XCTAssertEqual(off.explanation(of: .watchAnswerAndMessage), PhoneLevel.watchAnswerAndMessage.explanation)
         }
     }
 
@@ -215,19 +215,19 @@ final class PhoneAccessTests: XCTestCase {
         XCTAssertEqual(after(state.plan(for: mine, level: .watch), state).rights(of: mine), [])
         XCTAssertTrue(after(state.plan(for: "third", level: .watchAnswerAndMessage), state).rights(of: "third").contains(.openReply))
 
-        // A phone at the highest level that lost only this right: the text does not promise it, and
-        // the level gives it back.
+        // A phone at the highest level that lost only this right has a mix of its own, so the user can
+        // pick the level again and gets it back.
         var full = after(state.plan(for: "third", level: .watchAnswerAndMessage), state)
+        XCTAssertEqual(full.level(of: "third"), .watchAnswerAndMessage)
         full.handoff = HandoffConfig(
             allowRemoteIdleReply: true, openReplyEnabled: true, allowRemoteOpenReply: true,
             approvedDeviceIds: ["third"], openReplyDeviceIds: []
         )
-        XCTAssertEqual(full.level(of: "third"), .watchAnswerAndMessage)
-        XCTAssertEqual(
-            full.explanation(of: .watchAnswerAndMessage, for: "third"), PhoneLevel.watchAnswerAndMessage.explanation
-        )
-        XCTAssertTrue(full.explanation(of: .watchAnswerAndMessage, for: mine).contains("open sessions"))
-        XCTAssertTrue(after(full.plan(for: "third", level: .watchAnswerAndMessage), full).rights(of: "third").contains(.openReply))
+        XCTAssertEqual(full.level(of: "third"), .custom)
+        XCTAssertFalse(full.rightsLine(of: "third").contains("open sessions"))
+        let restored = after(full.plan(for: "third", level: .watchAnswerAndMessage), full)
+        XCTAssertEqual(restored.level(of: "third"), .watchAnswerAndMessage)
+        XCTAssertTrue(restored.rights(of: "third").contains(.openReply))
 
         // The switch in the Mac app is for every phone that may send messages.
         let again = [AccessChange.handoff(HandoffPatch(allowRemoteOpenReply: true))]

@@ -266,9 +266,15 @@ public struct AccessState: Equatable, Sendable {
         let notes = !rights.isDisjoint(with: PhoneRight.notes)
         let reply = rights.contains(.reply)
         if rights.isEmpty { return .watch }
-        if answers && notes && reply { return .watchAnswerAndMessage }
+        if answers && notes && reply { return lacksOnlyOpenReply(deviceId) ? .custom : .watchAnswerAndMessage }
         if rights.isSubset(of: PhoneRight.answering) { return .watchAndAnswer }
         return .custom
+    }
+
+    /// `herdall replies` can take this one right from a phone that may send messages. The level gives
+    /// it, so the phone has some other mix and the user can pick the level again.
+    private func lacksOnlyOpenReply(_ deviceId: String) -> Bool {
+        handoff.openReplyEnabled && handoff.allowRemoteOpenReply && !handoff.mayReplyToOpenSessions(deviceId)
     }
 
     /// Plain list of what a phone can do, for "Custom".
@@ -284,13 +290,10 @@ public struct AccessState: Equatable, Sendable {
         return "It can \(parts.isEmpty ? last : parts.joined(separator: ", ") + " and " + last)."
     }
 
-    /// What picking a level gives this phone. The highest one joins the list that replies to open
-    /// sessions use too, so it says so while their switch for phones is on. A phone that has the
-    /// level already may have lost just that right with `herdall replies`.
-    public func explanation(of level: PhoneLevel, for deviceId: String) -> String {
-        guard level == .watchAnswerAndMessage, handoff.openReplyEnabled, handoff.allowRemoteOpenReply,
-              self.level(of: deviceId) != level || handoff.mayReplyToOpenSessions(deviceId)
-        else {
+    /// What picking a level gives. The highest one joins the list that replies to open sessions use
+    /// too, so it says so while their switch for phones is on.
+    public func explanation(of level: PhoneLevel) -> String {
+        guard level == .watchAnswerAndMessage, handoff.openReplyEnabled, handoff.allowRemoteOpenReply else {
             return level.explanation
         }
         return "Also send notes, pause an agent, continue finished work and reply to open sessions."
@@ -398,8 +401,7 @@ extension AccessState {
             }
             additions.append(.steering(patch))
         }
-        let lacksOpenReply = handoff.openReplyEnabled && handoff.allowRemoteOpenReply && !rights.contains(.openReply)
-        if wantsMessages, !rights.contains(.reply) || lacksOpenReply {
+        if wantsMessages, !rights.contains(.reply) || lacksOnlyOpenReply(deviceId) {
             additions.append(.handoff(HandoffPatch(
                 allowRemoteIdleReply: handoff.allowRemoteIdleReply ? nil : true,
                 addDeviceId: deviceId
