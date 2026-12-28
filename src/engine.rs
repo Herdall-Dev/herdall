@@ -283,6 +283,8 @@ struct ActorState {
     child_to_parent: HashMap<String, (String, i64)>,
     /// RAM-only map of `ProcessIdentity` `(pid, start_time_usec)` -> `(session_key, last_seen_ms)`.
     proc_to_session: HashMap<(u32, u64), (String, i64)>,
+    /// The conversation each Gemini window began or got its last prompt in, and when.
+    gemini_windows: HashMap<(u32, u64), (String, i64)>,
     /// Where each session runs, for replies into open sessions. The process is restored after a
     /// restart, the rest comes back with the session's next hook.
     session_hosts: HashMap<String, SessionHost>,
@@ -919,6 +921,7 @@ impl SessionEngine {
             repo_root_resolved_for: HashMap::new(),
             child_to_parent,
             proc_to_session: HashMap::new(),
+            gemini_windows: HashMap::new(),
             session_hosts,
             session_agent_proc: HashMap::new(),
             recent_ancestors: HashMap::new(),
@@ -3234,9 +3237,8 @@ impl ActorState {
         // Register process identity & recent ancestors for strict ancestor folding and
         // out-of-order UDS retroactive ghost merge.
         if let Some(ap) = child_agent_proc {
-            let came_from = self.proc_to_session.get(&ap).map(|(key, _)| key.clone());
             self.record_session_agent_proc(&candidate.session_key, ap, event_ts);
-            self.record_session_host(&candidate.session_key, &envelope, came_from);
+            self.record_session_host(&candidate.session_key, &envelope);
         }
         if !ancestor_tuples.is_empty() && candidate.status != SessionStatus::Ended {
             self.record_recent_ancestors(&candidate.session_key, ancestor_tuples, event_ts);
@@ -5798,8 +5800,7 @@ impl ActorState {
         }
     }
 
-    /// `came_from` is the conversation the same process spoke of last.
-    fn record_session_host(&mut self, session_key: &str, envelope: &RawHookEnvelope, came_from: Option<String>) {
+    fn record_session_host(&mut self, session_key: &str, envelope: &RawHookEnvelope) {
         const KEPT_OPENINGS: usize = 8;
         let Some(mut host) = SessionHost::from_hook(envelope) else {
             return;
@@ -5807,17 +5808,10 @@ impl ActorState {
         let before = self.session_hosts.remove(session_key);
         // Kept over an event that names no chat file.
         host.opened_at_ms = before.as_ref().map(|b| b.opened_at_ms.clone()).unwrap_or_default();
-        if host.chat_file.is_some() {
-            let start = envelope.payload.get("source").and_then(|v| v.as_str());
-            let is_opened = match start.filter(|_| envelope.event_hint == "SessionStart") {
-                Some(source) => source == "resume",
-                None => came_from.is_some_and(|key| key != session_key && !self.child_to_parent.contains_key(&key)),
-            };
-            if is_opened {
-                host.opened_at_ms.push(envelope.received_at_ms);
-                let extra = host.opened_at_ms.len().saturating_sub(KEPT_OPENINGS);
-                host.opened_at_ms.drain(..extra);
-            }
+        if host.chat_file.is_some() && self.opened_in_gemini(session_key, envelope) {
+            host.opened_at_ms.push(envelope.received_at_ms);
+            let extra = host.opened_at_ms.len().saturating_sub(KEPT_OPENINGS);
+            host.opened_at_ms.drain(..extra);
         }
         self.session_hosts.insert(session_key.to_string(), host.clone());
         let is_known = before.is_some_and(|b| (b.process, &b.codex_home) == (host.process, &host.codex_home));
@@ -5827,6 +5821,35 @@ impl ActorState {
                 warn!("failed to keep the process of {session_key}: {e}");
             }
         }
+    }
+
+    /// Whether this hook says that a Gemini window opened a conversation that existed before.
+    /// One too many would let a reply into the wrong conversation. So only the start of a window
+    /// and a prompt count: the last hooks of a conversation may arrive after the window left it.
+    fn opened_in_gemini(&mut self, session_key: &str, envelope: &RawHookEnvelope) -> bool {
+        const KEPT_WINDOWS: usize = 256;
+        let is_start = envelope.event_hint == "SessionStart";
+        let Some(process) = envelope.env_hints.agent_proc else {
+            return false;
+        };
+        if !(is_start || envelope.event_hint == "BeforeAgent") || self.child_to_parent.contains_key(session_key) {
+            return false;
+        }
+        let window = (process.pid, process.start_time_usec);
+        let at = envelope.received_at_ms;
+        let before = self.gemini_windows.get(&window).cloned();
+        let is_late = before.as_ref().is_some_and(|(_, seen)| *seen > at);
+        if !is_late {
+            if before.is_none() && self.gemini_windows.len() >= KEPT_WINDOWS {
+                let oldest = self.gemini_windows.iter().min_by_key(|(_, (_, seen))| *seen).map(|(w, _)| *w);
+                oldest.and_then(|w| self.gemini_windows.remove(&w));
+            }
+            self.gemini_windows.insert(window, (session_key.to_string(), at));
+        }
+        if is_start {
+            return envelope.payload.get("source").and_then(|v| v.as_str()) == Some("resume");
+        }
+        !is_late && before.is_some_and(|(key, _)| key != session_key && !self.child_to_parent.contains_key(&key))
     }
 
     fn handle_set_session_allow_rules(

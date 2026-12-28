@@ -694,8 +694,11 @@ mod tests {
             (4, 200, "a", "BeforeAgent", ""),
             (5, 200, "a", "AfterAgent", ""),
             (6, 200, "b", "SessionStart", "clear"), // `/new`: a conversation that nobody opened before
+            (6, 200, "a", "SessionEnd", ""), // arrives late: the window is in `b` already
             (7, 200, "b", "BeforeAgent", ""),
+            (5, 200, "a", "BeforeAgent", ""), // so does this one
             (8, 200, "b", "AfterAgent", ""),
+            (8, 200, "a", "AfterAgent", ""),
             (9, 200, "a", "BeforeAgent", ""), // `/resume` tells only with the next prompt
             (10, 200, "a", "AfterAgent", ""),
             (11, 300, "b", "BeforeAgent", ""), // a window Herdall knows nothing about yet

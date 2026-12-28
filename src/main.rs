@@ -1779,6 +1779,11 @@ fn run_non_emit(command: Commands) -> Result<i32> {
             let Some(act) = action else {
                 let cfg = load_gate_config(&paths);
                 println!("{}", serde_json::to_string_pretty(&cfg)?);
+                // The phones name this command. Not on stdout, which stays plain JSON.
+                eprintln!(
+                    "\nTo answer Claude Code from a phone:\n  herdall gate enable --lan --relay\n  \
+                     herdall devices list\n  herdall gate allow-device <DEVICE_ID>"
+                );
                 return Ok(0);
             };
             match act {

@@ -284,10 +284,13 @@ public struct AccessState: Equatable, Sendable {
         return "It can \(parts.isEmpty ? last : parts.joined(separator: ", ") + " and " + last)."
     }
 
-    /// What picking a level gives. The highest one joins the list that replies to open sessions use
-    /// too, so it says so while their switch for phones is on.
-    public func explanation(of level: PhoneLevel) -> String {
-        guard level == .watchAnswerAndMessage, handoff.openReplyEnabled, handoff.allowRemoteOpenReply else {
+    /// What picking a level gives this phone. The highest one joins the list that replies to open
+    /// sessions use too, so it says so while their switch for phones is on. A phone that has the
+    /// level already may have lost just that right with `herdall replies`.
+    public func explanation(of level: PhoneLevel, for deviceId: String) -> String {
+        guard level == .watchAnswerAndMessage, handoff.openReplyEnabled, handoff.allowRemoteOpenReply,
+              self.level(of: deviceId) != level || handoff.mayReplyToOpenSessions(deviceId)
+        else {
             return level.explanation
         }
         return "Also send notes, pause an agent, continue finished work and reply to open sessions."
@@ -395,7 +398,8 @@ extension AccessState {
             }
             additions.append(.steering(patch))
         }
-        if wantsMessages, !rights.contains(.reply) {
+        let lacksOpenReply = handoff.openReplyEnabled && handoff.allowRemoteOpenReply && !rights.contains(.openReply)
+        if wantsMessages, !rights.contains(.reply) || lacksOpenReply {
             additions.append(.handoff(HandoffPatch(
                 allowRemoteIdleReply: handoff.allowRemoteIdleReply ? nil : true,
                 addDeviceId: deviceId

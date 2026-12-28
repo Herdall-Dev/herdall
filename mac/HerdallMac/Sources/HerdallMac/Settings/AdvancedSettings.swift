@@ -118,6 +118,10 @@ struct AdvancedSettings: View {
                 Text("Also from phones that may send messages")
                 Text("A reply counts as if you typed it in that window, with the permissions the session has.")
                     .foregroundStyle(Theme.quiet)
+                if handoff.allowRemoteOpenReply, handoff.openReplyDeviceIds != nil {
+                    Text("Set for each phone with the herdall command. Turn this off and on to allow all of them.")
+                        .foregroundStyle(Theme.quiet)
+                }
             }
             .disabled(!handoff.openReplyEnabled)
         } header: {

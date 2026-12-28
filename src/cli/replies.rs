@@ -65,7 +65,9 @@ pub fn run(paths: &HerdallPaths, home: &Path, action: RepliesAction) -> Result<(
                 allow_remote_open_reply: (!was_on).then_some(false),
                 ..Default::default()
             };
-            change(paths, home, port, patch)?;
+            if !change(paths, home, port, patch)?.open_reply_enabled {
+                return old_daemon();
+            }
             println!("[OK]   Replies to open sessions are on for this computer.");
             println!("       A reply counts as if you typed it in that window.");
             print!("{}", agents_text(&agents(paths, port)?));
@@ -84,7 +86,7 @@ pub fn run(paths: &HerdallPaths, home: &Path, action: RepliesAction) -> Result<(
         RepliesAction::AllowDevice { device_id, port } => {
             let id = device_id.trim().to_string();
             if !paired_phones(paths)?.iter().any(|d| d.device_id == id) {
-                bail!("no paired phone has the id {id}; `herdall devices list` shows them");
+                return no_such_phone(&id);
             }
             if !read_config(paths, port)?.open_reply_enabled {
                 bail!("replies to open sessions are off; run `herdall replies enable` first");
@@ -101,6 +103,9 @@ pub fn run(paths: &HerdallPaths, home: &Path, action: RepliesAction) -> Result<(
         RepliesAction::RevokeDevice { device_id, port } => {
             let id = device_id.trim().to_string();
             let had_it = read_config(paths, port)?.is_open_reply_device(&id);
+            if !had_it && !paired_phones(paths)?.iter().any(|d| d.device_id == id) {
+                return no_such_phone(&id);
+            }
             let patch = HandoffConfigPatch {
                 remove_open_reply_device_id: Some(id.clone()),
                 ..Default::default()
@@ -118,7 +123,11 @@ pub fn run(paths: &HerdallPaths, home: &Path, action: RepliesAction) -> Result<(
     Ok(())
 }
 
-fn old_daemon() -> Result<()> {
+fn no_such_phone(id: &str) -> Result<()> {
+    bail!("no paired phone has the id {id}; `herdall devices list` shows them")
+}
+
+fn old_daemon<T>() -> Result<T> {
     bail!("the running Herdall service is older than this command; restart it with `herdall service restart`")
 }
 
@@ -148,6 +157,9 @@ fn ask_daemon<T: DeserializeOwned>(
             .await
             .context("Herdall runs, but did not answer")?;
         let status = response.status();
+        if status == reqwest::StatusCode::NOT_FOUND {
+            return old_daemon();
+        }
         if !status.is_success() {
             bail!("Herdall answered HTTP {status}: {}", response.text().await.unwrap_or_default());
         }

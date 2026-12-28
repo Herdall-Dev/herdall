@@ -261,6 +261,8 @@ async fn the_command_line_gives_and_takes_only_the_right_to_reply() {
 
         assert!(run(&["allow-device", "tablet"]).0 && run(&["revoke-device", "tablet"]).0);
         assert_eq!((rights("phone"), rights("tablet")), ((true, false), (false, true)));
+        let (ok, text) = run(&["revoke-device", "phnoe"]);
+        assert!(!ok && text.contains("no paired phone"), "a slip must not look like success: {text}");
         // A second `enable` takes nothing away.
         assert!(run(&["enable"]).0);
         assert_eq!(rights("phone"), (true, false));
@@ -277,5 +279,25 @@ async fn the_command_line_gives_and_takes_only_the_right_to_reply() {
             let _ = server.shutdown_tx.send(());
             server.join_handle.await.unwrap().unwrap();
         }
+    }
+
+    // A service from before replies existed takes any setting and says nothing about it.
+    let _ = std::fs::remove_file(paths.socket_path());
+    let _socket = std::os::unix::net::UnixListener::bind(paths.socket_path()).unwrap();
+    let http = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = http.local_addr().unwrap().port().to_string();
+    std::thread::spawn(move || {
+        use std::io::{Read, Write};
+        for mut stream in http.incoming().flatten() {
+            let mut request = [0; 4096];
+            let n = stream.read(&mut request).unwrap_or(0);
+            let is_known = String::from_utf8_lossy(&request[..n]).contains("/v1/admin/handoff-config");
+            let status = if is_known { "200 OK" } else { "404 Not Found" };
+            let _ = write!(stream, "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{{}}");
+        }
+    });
+    for command in ["enable", "status"] {
+        let (ok, text) = run(&[command, "--port", &port]);
+        assert!(!ok && text.contains("service restart") && !text.contains("[OK]"), "{command}: {text}");
     }
 }
