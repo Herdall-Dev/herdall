@@ -455,7 +455,7 @@ herdall setup --pair`,
       },
       {
         q: 'What doesn’t work in OpenCode 2.x?',
-        a: 'Permission prompts work. Questions show up in Herdall, but you answer them in OpenCode. Notes and pauses from Herdall don’t reach 2.x. A reply does once OpenCode has finished, if you turn on replies in the Mac app.',
+        a: 'Permission prompts work. Questions show up in Herdall, but you answer them in OpenCode. Notes and pauses from Herdall don’t reach 2.x. A reply does once OpenCode has finished, if you turn on replies in the Mac app or with “herdall replies enable”.',
       },
     ],
   },
@@ -524,7 +524,7 @@ const AGENT_SUPPORT = [
 ];
 
 const AGENT_NOTES = [
-  ['Replies', 'When an agent has finished, your reply can go into the session you left open. It’s off until you turn it on in the Mac app’s Settings, under Advanced. Claude Code, OpenCode and Cline get a small plugin for it. Open OpenCode and Cline sessions again once, so they load it.'],
+  ['Replies', 'When an agent has finished, your reply can go into the session you left open. It’s off until you turn it on in the Mac app’s Settings, under Advanced, or with <code>herdall replies enable</code> on Linux. Claude Code, OpenCode and Cline get a small plugin for it. Open OpenCode and Cline sessions again once, so they load it.'],
   ['Codex', 'Codex skips new hooks until you trust them. Type <code>/hooks</code> once and trust Herdall’s.'],
   ['Gemini CLI', 'If you allow something in Herdall, Gemini may still ask in the terminal. Deny blocks the tool. In a folder Gemini doesn’t trust, its hooks stay silent.'],
   ['Cursor and Grok Build', 'Allow means “not blocked”. They may still run their own check. Deny blocks the tool.'],
@@ -878,6 +878,15 @@ herdall devices list
 herdall gate allow-device <device-id>`,
       )}
       <p>Then restart any Claude Code session that’s already open.</p>
+      <p>Replies to an agent that has finished are a separate right, and off too. When you turn them on, your message goes into the session you left open, as if you typed it there. Gemini CLI, Antigravity CLI and Grok Build need tmux for it.</p>
+      ${renderCodeBlock(
+        'vps-replies',
+        'Let one phone reply to open sessions',
+        `herdall replies enable
+herdall devices list
+herdall replies allow-device <device-id>`,
+      )}
+      <p><code>herdall replies</code> shows who may reply. <code>herdall replies revoke-device</code> takes the right from one phone, and <code>herdall replies disable</code> turns it off for all.</p>
 
       <h2>Check on it</h2>
       ${renderCodeBlock(
@@ -950,7 +959,7 @@ herdall devices list`,
       <p>For the handoff brief, Herdall keeps your messages to an agent and the agent’s last answers in <code>~/.herdall/</code> for up to 7 days. Known kinds of secrets are stripped first. The <a href="/privacy">privacy policy</a> has the details.</p>
 
       <h2>Replies into open sessions</h2>
-      <p>Off by default. When you turn it on, a message you type in Herdall goes into the agent session you left open. You find the switch in the Mac app’s Settings, under Advanced, in Replies. Phones need a second switch there.</p>
+      <p>Off by default. When you turn it on, a message you type in Herdall goes into the agent session you left open. You find the switch in the Mac app’s Settings, under Advanced, in Replies. Phones need a second switch there. On Linux, <code>herdall replies enable</code> turns it on, and you allow each phone by its ID.</p>
       <ul>
         <li>A reply counts as if you typed it in that window, with the permissions the session has. So only allow it for a phone you trust.</li>
         <li>Herdall only sends text you wrote for that one message. It never sends a note or a handoff brief this way.</li>
