@@ -1,7 +1,7 @@
 # Herdall reference
 
 Website: https://herdall.dev
-Release: 1.1.0 (December 26, 2026), MIT licensed
+Release: 1.2.0 (December 28, 2026), MIT licensed
 Source: https://github.com/Herdall-Dev/herdall
 Downloads: https://github.com/Herdall-Dev/herdall-releases/releases/latest
 Support: support@herdall.dev. Security reports: security@herdall.dev
@@ -29,6 +29,7 @@ Herdall does not run your agents and does not show their full terminal output. Y
 | Windsurf | No | No | Brief only | No |
 
 - Codex skips new hooks until you trust them: type `/hooks` once and trust Herdall's.
+- Google no longer lets personal accounts sign in to Gemini CLI. It still runs with a paid API key. With a personal account, use Antigravity CLI.
 - Gemini CLI, Cursor and Grok Build may ask again after you allow something. Deny does block the tool.
 - Windsurf works with the older Cascade agent only.
 - On Linux, answering can only be turned on for Claude Code. The other agents need the Mac app.

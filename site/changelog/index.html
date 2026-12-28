@@ -7,19 +7,19 @@
   <meta name="theme-color" content="#e4eae7">
   <meta name="apple-itunes-app" content="app-id=6845359298">
   <title>Changelog &amp; Release Notes | Herdall</title>
-  <meta name="description" content="What changed in each Herdall release, from 0.2.0 to 1.1.0, for the Mac app, the Linux build, the relay and the phone apps.">
+  <meta name="description" content="What changed in each Herdall release, from 0.2.0 to 1.2.0, for the Mac app, the Linux build, the relay and the phone apps.">
   <link rel="canonical" href="https://herdall.dev/changelog">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Herdall">
   <meta property="og:title" content="Changelog &amp; Release Notes | Herdall">
-  <meta property="og:description" content="What changed in each Herdall release, from 0.2.0 to 1.1.0, for the Mac app, the Linux build, the relay and the phone apps.">
+  <meta property="og:description" content="What changed in each Herdall release, from 0.2.0 to 1.2.0, for the Mac app, the Linux build, the relay and the phone apps.">
   <meta property="og:url" content="https://herdall.dev/changelog">
   <meta property="og:image" content="https://herdall.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Changelog &amp; Release Notes | Herdall">
-  <meta name="twitter:description" content="What changed in each Herdall release, from 0.2.0 to 1.1.0, for the Mac app, the Linux build, the relay and the phone apps.">
+  <meta name="twitter:description" content="What changed in each Herdall release, from 0.2.0 to 1.2.0, for the Mac app, the Linux build, the relay and the phone apps.">
   <meta name="twitter:image" content="https://herdall.dev/og-image.png">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
@@ -54,10 +54,10 @@
         "@id": "https://herdall.dev/changelog#article",
         "headline": "Changelog",
         "name": "Changelog & Release Notes | Herdall",
-        "description": "What changed in each Herdall release, from 0.2.0 to 1.1.0, for the Mac app, the Linux build, the relay and the phone apps.",
+        "description": "What changed in each Herdall release, from 0.2.0 to 1.2.0, for the Mac app, the Linux build, the relay and the phone apps.",
         "url": "https://herdall.dev/changelog",
         "datePublished": "2026-12-18",
-        "dateModified": "2026-12-26",
+        "dateModified": "2026-12-28",
         "author": {
           "@id": "https://herdall.dev/#organization"
         },
@@ -102,9 +102,22 @@
 
       <h1 id="main-content" tabindex="-1">Changelog</h1>
       <p class="page-lead">What changed in each release, for the Mac app, the Linux build, the relay and the phone apps.</p>
-      <p class="meta-note">Latest release: 1.1.0, December 26, 2026</p>
+      <p class="meta-note">Latest release: 1.2.0, December 28, 2026</p>
 
       
+      <section class="changelog-entry">
+        <div class="changelog-head">
+          <h2>v1.2.0 &mdash; Replies on Linux, and Safer Replies in Grok and Gemini</h2>
+          <span class="pill">Dec 28, 2026</span>
+        </div>
+        <ul>
+          <li><strong>Replies on Linux:</strong> Run <code>herdall replies enable</code> to reply into sessions you left open. Phones need their own permission: <code>herdall replies allow-device</code>. <code>herdall replies status</code> shows what’s on. Both are off until you turn them on.</li>
+          <li><strong>Fixed, Replies in the Wrong Conversation:</strong> In Grok Build, a reply could land in another conversation of the same window after <code>/resume</code>. In Gemini CLI it could happen with two windows in one folder. When Herdall can’t tell which conversation a window shows, it no longer types anything.</li>
+          <li><strong>Grok Build After /new:</strong> Close and reopen the window before you reply from Herdall, or run Grok with <code>grok --leader</code>.</li>
+          <li><strong>Fixed, Stuck on Working:</strong> A Grok Build session that used a subagent, and an Antigravity session you stopped with Esc, no longer look busy forever.</li>
+          <li><strong>Gemini CLI:</strong> Google no longer lets personal accounts sign in to it. When you hand off a task, Herdall now lists it after the agents that still have some of their limit left.</li>
+        </ul>
+      </section>
       <section class="changelog-entry">
         <div class="changelog-head">
           <h2>v1.1.0 &mdash; Reply Into the Session You Left Open</h2>
@@ -266,7 +279,7 @@
       <p class="closing-note">Apple Silicon, macOS 14 or later. <a class="tap" href="/docs/linux-vps">Install on Linux</a></p>
     </section>
     <footer class="site-footer wrap">
-      <span>Herdall 1.1.0, 26 December 2026. MIT licensed.</span>
+      <span>Herdall 1.2.0, 28 December 2026. MIT licensed.</span>
       <nav class="footer-nav" aria-label="Footer">
         <a href="/agents">Agents</a>
         <a href="/compare">Compare</a>

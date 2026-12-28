@@ -63,7 +63,7 @@
         "description": "Get an alert on your phone when Gemini CLI finishes, fails or needs an answer. Works on Mac and Linux. Herdall can’t show how much of your Gemini limit is left.",
         "url": "https://herdall.dev/agents/gemini-cli",
         "datePublished": "2026-12-18",
-        "dateModified": "2026-12-26",
+        "dateModified": "2026-12-28",
         "author": {
           "@id": "https://herdall.dev/#organization"
         },
@@ -80,6 +80,14 @@
       {
         "@type": "FAQPage",
         "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Gemini CLI sends me to Antigravity. What now?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Google no longer lets personal accounts sign in to Gemini CLI. It still runs with a paid API key. With a personal account, use Antigravity CLI. Herdall works with that too, and also shows how much of its limit is left."
+            }
+          },
           {
             "@type": "Question",
             "name": "Gemini CLI doesn’t show up. What should I check?",
@@ -121,8 +129,8 @@
       </nav>
 
       <h1 id="main-content" tabindex="-1">Get told when Gemini CLI is done</h1>
-      <p class="page-lead">Start a long run and go do something else. Your phone tells you when it finishes, fails or asks a question. Herdall can’t show how much of your limit or context is left, because Gemini CLI doesn’t tell its hooks.</p>
-      <p class="meta-note">Updated December 26, 2026 for Herdall 1.1.0</p>
+      <p class="page-lead">Start a long run and go do something else. Your phone tells you when it finishes, fails or asks a question. Herdall can’t show how much of your limit or context is left, because Gemini CLI doesn’t tell its hooks. Google no longer lets personal accounts sign in to it, so you need a paid API key.</p>
+      <p class="meta-note">Updated December 28, 2026 for Herdall 1.2.0</p>
 
       
       <div class="callout">
@@ -140,8 +148,8 @@
           <p>With approvals on, you can answer for shell commands and file edits. Deny blocks the tool. After Allow, Gemini may still ask in the terminal.</p>
         </article>
         <article class="card">
-          <h3>A backup when another agent runs out</h3>
-          <p>Paste the handoff brief into Gemini CLI, or start it in plan mode so it only proposes next steps.</p>
+          <h3>A backup if you have an API key</h3>
+          <p>Paste the handoff brief into Gemini CLI, or start it in plan mode so it only proposes next steps. Herdall lists it after the agents that still have some of their limit left.</p>
         </article>
         <article class="card">
           <h3>Limits, after the fact</h3>
@@ -161,6 +169,12 @@ herdall setup --pair</code></pre>
     
       <section class="accordion" aria-labelledby="page-faq-heading">
         <h2 id="page-faq-heading">Questions</h2>
+        <details>
+          <summary>Gemini CLI sends me to Antigravity. What now?</summary>
+          <div class="faq-body">
+            <p>Google no longer lets personal accounts sign in to Gemini CLI. It still runs with a paid API key. With a personal account, use Antigravity CLI. Herdall works with that too, and also shows how much of its limit is left.</p>
+          </div>
+        </details>
         <details>
           <summary>Gemini CLI doesn’t show up. What should I check?</summary>
           <div class="faq-body">
@@ -193,7 +207,7 @@ herdall setup --pair</code></pre>
       <p class="closing-note">Apple Silicon, macOS 14 or later. <a class="tap" href="/docs/linux-vps">Install on Linux</a></p>
     </section>
     <footer class="site-footer wrap">
-      <span>Herdall 1.1.0, 26 December 2026. MIT licensed.</span>
+      <span>Herdall 1.2.0, 28 December 2026. MIT licensed.</span>
       <nav class="footer-nav" aria-label="Footer">
         <a href="/agents">Agents</a>
         <a href="/compare">Compare</a>

@@ -671,7 +671,8 @@ pub fn is_quota_limit_error(session: &SessionSnapshot) -> bool {
 /// Ranks installed backup agents on this Mac:
 /// Tier 0: Installed + usable quota (> 25% remaining), highest % first
 /// Tier 1: Installed + no active quota telemetry, alphabetical
-/// Tier 2: Installed + low quota (1..=25% remaining), highest % first
+/// Tier 2: Installed + low quota (1..=25% remaining), highest % first; then Gemini CLI, which reports
+///         no quota and takes no personal Google account any more
 /// Tier 3: Installed + exhausted (0% remaining, window active)
 ///
 /// The source agent itself is a choice too: the same agent in a new session. It comes first when
@@ -715,6 +716,7 @@ pub fn rank_handoff_candidates(
                     Some(q.updated_at_ms),
                 )
             }
+            _ if st.agent == AgentKind::Gemini => (2, u8::MAX, false, None, None, None),
             _ => (1, 0, false, None, None, None),
         };
 
@@ -1694,6 +1696,13 @@ mod tests {
         assert!(ranked[0].supports_gui_focus);
         assert!(ranked[3].exhausted);
         assert!(!ranked[3].supports_gui_focus);
+
+        // Without a quota Gemini may not even let the user in, so a low Antigravity still beats it.
+        let quotas = [make_quota(AgentKind::Antigravity, 5, now_ms), make_quota(AgentKind::Codex, 0, now_ms)];
+        let session = make_session(AgentKind::Claude, SessionStatus::Idle);
+        let ranked = rank_handoff_candidates(&session, &statuses, &quotas, now_ms);
+        let order: Vec<AgentKind> = ranked.iter().map(|c| c.agent).take(4).collect();
+        assert_eq!(order, [AgentKind::Opencode, AgentKind::Antigravity, AgentKind::Gemini, AgentKind::Codex]);
     }
 
     #[test]
