@@ -285,6 +285,8 @@ struct ActorState {
     proc_to_session: HashMap<(u32, u64), (String, i64)>,
     /// The conversation each Gemini window began or got its last prompt in, and when.
     gemini_windows: HashMap<(u32, u64), (String, i64)>,
+    /// Antigravity sessions whose status line said that the turn runs (`antigravity_stopped`).
+    antigravity_at_work: HashSet<String>,
     /// Where each session runs, for replies into open sessions. The process is restored after a
     /// restart, the rest comes back with the session's next hook.
     session_hosts: HashMap<String, SessionHost>,
@@ -922,6 +924,7 @@ impl SessionEngine {
             child_to_parent,
             proc_to_session: HashMap::new(),
             gemini_windows: HashMap::new(),
+            antigravity_at_work: HashSet::new(),
             session_hosts,
             session_agent_proc: HashMap::new(),
             recent_ancestors: HashMap::new(),
@@ -1841,6 +1844,9 @@ impl ActorState {
             // Each subagent has its own independent context window; never pollute parent or pending_usage.
             return Ok(None);
         }
+        if let Some(stop) = self.antigravity_stopped(&sk, waiting_signal.as_ref(), &subagent_hints, timestamp_ms) {
+            self.handle_ingest(stop)?;
+        }
 
         if let Some(existing) = self.sessions.get(&sk).cloned() {
             let mut candidate = existing.clone();
@@ -2386,6 +2392,86 @@ impl ActorState {
         true
     }
 
+    /// Antigravity fires no hook when the user stops a turn with Esc; only its status line goes from
+    /// working to idle (measured with CLI 1.6.4). `Stop` comes before that idle, also when subagents
+    /// go on, and a permission prompt never says idle. So an idle without a `Stop` is the user's.
+    fn antigravity_stopped(
+        &mut self,
+        session_key: &str,
+        signal: Option<&TelemetryWaitingSignal>,
+        subagents: &[TelemetrySubagentHint],
+        at_ms: i64,
+    ) -> Option<RawHookEnvelope> {
+        let session_id = session_key.strip_prefix("antigravity:")?;
+        let session = self.sessions.get(session_key)?;
+        if session.status != SessionStatus::Running {
+            return None;
+        }
+        match signal? {
+            TelemetryWaitingSignal::ClearIfTelemetryWait => {
+                self.antigravity_at_work.insert(session_key.to_string());
+                return None;
+            }
+            TelemetryWaitingSignal::ClearIfTelemetryWaitToIdle => {}
+            _ => return None,
+        }
+        let is_delegating = session.active_subagents.iter().any(|s| s.is_active())
+            || subagents.iter().any(|s| s.status != SubagentStatus::Done);
+        // Without a "working" before it, this idle may be older than the turn.
+        if is_delegating || !self.antigravity_at_work.remove(session_key) {
+            return None;
+        }
+        Some(RawHookEnvelope {
+            agent: AgentKind::Antigravity,
+            event_hint: "Stop".into(),
+            received_at_ms: at_ms,
+            parent_pid: None,
+            env_hints: Default::default(),
+            payload: serde_json::json!({
+                "hookEventName": "Stop", "conversationId": session_id, "cwd": session.cwd,
+                "terminationReason": "user_canceled", "fullyIdle": true,
+            }),
+            usage_hint: None,
+            outcome_detail: None,
+            turn_end_hint: None,
+            gate_lease: false,
+        })
+    }
+
+    /// A Grok subagent reports its end under its own session id (measured with 1.0.116), or only
+    /// ends that session. The session that started it would stay at work for good, so it hears of it.
+    fn grok_subagent_end(&self, event: &CanonicalEvent, envelope: &RawHookEnvelope) -> Option<RawHookEnvelope> {
+        let id = event.session_key.strip_prefix("grok:")?;
+        let ok = match &event.kind {
+            EventKind::SubagentFinished { subagent_id, ok } if subagent_id.as_deref() == Some(id) => *ok,
+            EventKind::SessionEnded { .. } => None,
+            _ => return None,
+        };
+        let parent = self
+            .sessions
+            .values()
+            .filter(|s| s.agent == AgentKind::Grok && s.session_key != event.session_key)
+            .find(|s| s.active_subagents.iter().any(|sub| sub.id.as_deref() == Some(id) && sub.is_active()))?;
+        let mut payload = serde_json::json!({
+            "sessionId": parent.session_key.strip_prefix("grok:")?,
+            "hookEventName": "SubagentStop",
+            "subagentId": id,
+            "cwd": parent.cwd,
+        });
+        if ok == Some(false) {
+            payload["status"] = "error".into();
+        }
+        Some(RawHookEnvelope {
+            event_hint: "SubagentStop".into(),
+            payload,
+            usage_hint: None,
+            outcome_detail: None,
+            turn_end_hint: None,
+            gate_lease: false,
+            ..envelope.clone()
+        })
+    }
+
     /// A synthetic Gemini `AfterAgent` (`reason: user_canceled`) for a session whose previous turn
     /// is still Running or WaitingInput when the next `BeforeAgent` arrives.
     fn gemini_dangling_turn_cancel(
@@ -2538,8 +2624,24 @@ impl ActorState {
             }
         }
 
+        if event.agent == AgentKind::Antigravity {
+            let is_at_work = self.sessions.get(&event.session_key).is_some_and(|s| s.status == SessionStatus::Running);
+            let is_new_turn = !is_at_work && matches!(event.kind, EventKind::TurnStarted { .. });
+            if is_new_turn || matches!(event.kind, EventKind::TurnFinished { .. } | EventKind::SessionEnded { .. }) {
+                self.antigravity_at_work.remove(&event.session_key);
+            }
+        }
+
         if event.agent == AgentKind::Grok && !self.grok_turn_report_applies(&event, &envelope) {
             return Ok(None);
+        }
+        if event.agent == AgentKind::Grok {
+            if let Some(end) = self.grok_subagent_end(&event, &envelope) {
+                self.handle_ingest(end)?;
+                if matches!(event.kind, EventKind::SubagentFinished { .. }) {
+                    return Ok(None);
+                }
+            }
         }
 
         let child_agent_proc = envelope.env_hints.agent_proc.and_then(valid_proc_id);
@@ -5555,6 +5657,7 @@ impl ActorState {
             self.codex_failed_model_turns.remove(key);
             self.cycle_mode_seen.remove(key);
             self.recent_ancestors.remove(key);
+            self.antigravity_at_work.remove(key);
             self.session_agent_proc.remove(key);
             self.session_hosts.remove(key);
             self.proc_to_session.retain(|_, (sk, _)| sk != key);
@@ -8111,6 +8214,81 @@ mod tests {
             .unwrap();
         assert_eq!(bash.status, SessionStatus::Idle);
 
+        engine.shutdown_and_drain().await;
+    }
+
+    /// Grok 1.0.116: `SubagentStop` carries the subagent's own session id, not the parent's.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_grok_session_is_done_when_its_subagent_reported_the_end_itself() {
+        let tmp = TempDir::new().unwrap();
+        let engine = SessionEngine::start(SqliteStore::open_writer(&tmp.path().join("h.db")).unwrap()).unwrap();
+        let t0 = 2_000_000_000_000i64;
+        let hook = |at: i64, id: &str, event: &str| {
+            let subagent = event.starts_with("Subagent").then_some("child");
+            raw_env(AgentKind::Grok, event, t0 + at, json!({
+                "hookEventName": event, "sessionId": id, "cwd": "/tmp/demo", "prompt": "x",
+                "reason": "end_turn", "subagentId": subagent, "description": "Count files"
+            }))
+        };
+        for (round, ends) in ["SubagentStop", "SessionEnd"].into_iter().enumerate() {
+            let start = round as i64 * 10_000;
+            for (at, id, event) in [
+                (0, "parent", "UserPromptSubmit"),
+                (1_000, "parent", "SubagentStart"),
+                (1_100, "child", "UserPromptSubmit"),
+                (2_000, "child", ends),
+                (3_000, "parent", "Stop"),
+            ] {
+                engine.ingest_and_wait(hook(start + at, id, event)).await.unwrap();
+            }
+            let (_, sessions) = engine.list_sessions(true, t0 + start + 3_100).await.unwrap();
+            let parent = sessions.iter().find(|s| s.session_key == "grok:parent").unwrap();
+            assert_eq!(parent.status, SessionStatus::Idle, "{ends}: {:?}", parent.active_subagents);
+        }
+        engine.shutdown_and_drain().await;
+    }
+
+    /// The order in which Antigravity CLI 1.6.4 reports, measured in a real window.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_antigravity_turn_that_the_user_stopped_ends_with_its_status_line() {
+        let tmp = TempDir::new().unwrap();
+        let engine = SessionEngine::start(SqliteStore::open_writer(&tmp.path().join("h.db")).unwrap()).unwrap();
+        let t0 = 2_000_000_000_000i64;
+        let one = json!([{"id": "s1", "role": "research", "status": "running"}]);
+        // (case, reports, how the session ends up)
+        let cases = [
+            ("esc", vec!["turn", "working", "idle"], SessionStatus::Idle),
+            ("late", vec!["turn", "idle"], SessionStatus::Running),
+            ("tool", vec!["turn", "working", "turn", "idle"], SessionStatus::Idle),
+            ("asks", vec!["turn", "working", "confirm"], SessionStatus::WaitingInput),
+            ("again", vec!["turn", "working", "idle", "turn", "idle"], SessionStatus::Running),
+            ("helper", vec!["turn", "working", "goes on", "helped idle"], SessionStatus::Running),
+        ];
+        for (id, reports, expected) in cases {
+            for (i, report) in reports.into_iter().enumerate() {
+                let (hint, mut payload) = match report {
+                    "turn" => ("PreInvocation", json!({"invocationNum": 0})),
+                    "goes on" => ("Stop", json!({"terminationReason": "model_stop", "fullyIdle": false})),
+                    "confirm" => ("StatusLine", json!({"agent_state": "tool_use", "tool_confirmation_pending": true})),
+                    "helped idle" => ("StatusLine", json!({"agent_state": "idle", "subagents": one.clone()})),
+                    state => ("StatusLine", json!({"agent_state": state})),
+                };
+                payload["hookEventName"] = json!(hint);
+                payload["conversationId"] = json!(id);
+                payload["cwd"] = json!("/tmp/demo");
+                engine
+                    .ingest_and_wait(raw_env(AgentKind::Antigravity, hint, t0 + i as i64 * 1_000, payload))
+                    .await
+                    .unwrap();
+            }
+            let (_, sessions) = engine.list_sessions(true, t0 + 9_000).await.unwrap();
+            let session = sessions.iter().find(|s| s.session_key == format!("antigravity:{id}")).unwrap();
+            assert_eq!(session.status, expected, "{id}");
+            assert_eq!(session.last_error, None);
+            if id == "esc" {
+                assert_eq!(session.last_termination_reason.as_deref(), Some("user_canceled"));
+            }
+        }
         engine.shutdown_and_drain().await;
     }
 

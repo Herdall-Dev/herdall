@@ -1,8 +1,9 @@
 //! Which conversation an agent's window shows. A window can move on to another one (`/new`,
 //! `/resume`), and Herdall must not type the answer for one conversation into another.
 //!
-//! Grok tells every switch with a hook. The other two leave a mark (measured with Antigravity CLI
-//! 1.6.4 and Gemini CLI 0.74.1):
+//! What tells it (measured with Grok Build 1.0.116, Antigravity CLI 1.6.4 and Gemini CLI 0.74.1):
+//! - Grok keeps every conversation of the window loaded, with its `events.jsonl` open, and moves
+//!   between them without a word. So only a window with one conversation is sure to show it.
 //! - Antigravity keeps `presence/<conversation>.lock` open for the conversation on its screen.
 //! - Gemini writes into a conversation's chat file as soon as it is resumed, so the window shows
 //!   the chat file of its folder that was written last. What another window wrote is no sign, but
@@ -33,8 +34,21 @@ pub fn shows(agent: AgentKind, native_id: &str, host: &SessionHost, is_alive: im
     match agent {
         AgentKind::Antigravity => host.process.is_some_and(|p| holds_lock(&open_files(p.pid), native_id)),
         AgentKind::Gemini => !host.is_behind && is_newest_chat(host, is_alive),
+        AgentKind::Grok => {
+            !host.is_behind && host.process.is_some_and(|p| is_only_loaded(&open_files(p.pid), native_id))
+        }
         _ => !host.is_behind,
     }
+}
+
+/// `<...>/sessions/<folder>/<conversation>/events.jsonl`. A subagent has one too while it works.
+fn is_only_loaded(files: &[PathBuf], conversation: &str) -> bool {
+    let mut loaded = files
+        .iter()
+        .filter(|f| f.file_name().is_some_and(|n| n == "events.jsonl"))
+        .filter_map(|f| f.parent()?.file_name())
+        .peekable();
+    loaded.peek().is_some() && loaded.all(|id| id == conversation)
 }
 
 fn holds_lock(files: &[PathBuf], conversation: &str) -> bool {
@@ -150,6 +164,27 @@ mod tests {
         assert!(is_shown("new", &host));
         assert!(!is_shown("old", &host));
         assert!(!is_shown("new", &SessionHost::default()));
+    }
+
+    #[test]
+    fn a_grok_window_with_two_conversations_may_show_either() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let open = |id: &str| {
+            let folder = tmp.path().join("sessions/%2Ftmp").join(id);
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::File::create(folder.join("events.jsonl")).unwrap()
+        };
+        let host = SessionHost {
+            process: Some(ProcessIdentity { pid: std::process::id(), start_time_usec: 1 }),
+            ..Default::default()
+        };
+        let is_shown = |id: &str| shows(AgentKind::Grok, id, &host, |_| true);
+        assert!(!is_shown("one"), "no mark, no paste");
+        let _one = open("one");
+        assert!(is_shown("one") && !is_shown("two"));
+        // `/new`, and later perhaps `/resume` back, which no hook tells.
+        let _two = open("two");
+        assert!(!is_shown("one") && !is_shown("two"));
     }
 
     /// Measured with Gemini 0.39 and 0.74.1: the other window works on a conversation, and this

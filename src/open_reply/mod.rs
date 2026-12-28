@@ -357,8 +357,11 @@ impl OpenReplies {
             .payload
             .get(crate::emit::COMPACTED_MARKER_KEY)
             .is_some();
+        // Antigravity's plan mode puts its command before every message.
+        let in_plan_mode = prompt.strip_prefix("/plan ").filter(|_| envelope.agent == AgentKind::Antigravity);
         let seen = inner.watches.iter().position(|w| {
-            w.session_key == key && is_same_prompt(&w.text, prompt, was_compacted)
+            let is_same = |prompt: &str| is_same_prompt(&w.text, prompt, was_compacted);
+            w.session_key == key && (is_same(prompt) || in_plan_mode.is_some_and(is_same))
         });
         if let Some(i) = seen {
             let _ = inner.watches.swap_remove(i).tx.send(());
@@ -607,6 +610,7 @@ mod tests {
         for (agent, event, payload) in [
             (AgentKind::Gemini, "BeforeAgent", json!({"session_id": "x", "prompt": "a b"})),
             (AgentKind::Antigravity, "PreInvocation", json!({"conversationId": "x", "lastUserInput": "a b"})),
+            (AgentKind::Antigravity, "PreInvocation", json!({"conversationId": "x", "lastUserInput": "/plan a b"})),
             (AgentKind::Grok, "UserPromptSubmit", json!({"sessionId": "x", "prompt": "a b"})),
         ] {
             let mut seen = replies.watch_prompt(&crate::protocol::make_session_key(agent, "x"), "a b");
