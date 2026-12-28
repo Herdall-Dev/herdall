@@ -154,9 +154,11 @@ struct DebugFixture {
         case "off":
             fixture.capabilities = allOff
             fixture.mission = mission([edit(now), finished(now)])
-        case "routes", "routes-off":
+        case "routes", "routes-off", "routes-linux":
             // Finished sessions, one for each place a reply can go to. The key is the route.
             if name == "routes-off" { fixture.capabilities = allOff }
+            // There a command turns things on, not the Herdall app.
+            if name == "routes-linux" { fixture.capabilities = allOff(on: "linux") }
             fixture.mission = mission(["open", "setup", "stopped", "terminal", "closed"].map { route in
                 session(route, "Rewrite the install guide", "idle", now, minutes: 12, extra: """
                 "last_outcome_preview":"The guide now starts with Homebrew.","last_turn_duration_ms":1080000,
@@ -187,12 +189,14 @@ struct DebugFixture {
         return fixture
     }
 
-    private static let allOff = HostCapabilities(
+    private static let allOff = allOff(on: nil)
+
+    private static func allOff(on hostOs: String?) -> HostCapabilities { HostCapabilities(
         gateEnabled: false, canApprove: false, steeringEnabled: false, canSteer: false,
         inboxEnabled: false, remoteHandoffEnabled: false, remoteIdleReplyEnabled: false,
         openReplyEnabled: false, remoteOpenReplyEnabled: false,
-        filePreviewMode: "off", longTurnNotifySecs: nil, alertHostTag: nil, hostOs: nil
-    )
+        filePreviewMode: "off", longTurnNotifySecs: nil, alertHostTag: nil, hostOs: hostOs
+    ) }
 
     // MARK: - Sessions
 
@@ -330,7 +334,7 @@ struct DebugFixture {
             hostName: name, hosts: ["192.168.1.20"], tlsPort: 7443, fingerprintB64Url: "c2FtcGxlLWZpbmdlcnByaW50",
             deviceId: "sample-phone", deviceToken: "", e2eeKeyB64Url: nil, relayUrl: nil, roomId: room,
             clientTicket: nil, cachedPushGrants: [:], syncedFcmToken: nil,
-            lastConnectedAtMs: currentTimeMs() - 2_400_000, alertHostTag: nil, hostOs: nil
+            lastConnectedAtMs: currentTimeMs() - 2_400_000, alertHostTag: nil
         )
     }
 }
