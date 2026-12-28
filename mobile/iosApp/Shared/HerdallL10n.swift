@@ -212,7 +212,7 @@ enum L10n {
     static var detailPreviewOff: String {
         tr(
             "detail.preview_off",
-            defaultValue: "File preview is off. You can switch it on in Herdall on your computer."
+            defaultValue: "File preview is off. On a Mac you can switch it on in Herdall."
         )
     }
     static var detailSteps: String { tr("detail.steps", defaultValue: "Steps") }

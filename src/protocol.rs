@@ -1428,6 +1428,9 @@ pub struct HealthResponse {
     /// Names this computer in the id of a low-limit alert (`ApnsDispatcher::alert_host_tag`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alert_host_tag: Option<String>,
+    /// `macos|linux`: without the Mac app, a phone names a command instead of a switch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_os: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1654,6 +1657,7 @@ mod tests {
             file_preview_remote_enabled: false,
             long_turn_notify_secs: None,
             alert_host_tag: None,
+            host_os: None,
         };
         let health_json = serde_json::to_string(&health).unwrap();
         assert!(!health_json.contains("long_turn_notify_secs"));

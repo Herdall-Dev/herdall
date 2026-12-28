@@ -341,7 +341,13 @@ data class HostCapabilities(
     @SerialName("long_turn_notify_secs") val longTurnNotifySecs: Long? = null,
     /** How this computer names itself in the id of a low-limit alert. */
     @SerialName("alert_host_tag") val alertHostTag: String? = null,
+    /** `macos` or `linux`; null for computers from before this was sent. */
+    @SerialName("host_os") val hostOs: String? = null,
 ) {
+    /** There is no Mac app with switches, only the `herdall` command. */
+    val isLinux: Boolean
+        get() = hostOs == "linux"
+
     /** A finished turn is announced from this length on; 0 means never. */
     val announcesTurnsAfterSecs: Long
         get() = longTurnNotifySecs?.coerceAtLeast(0L) ?: DEFAULT_LONG_TURN_SECS
@@ -387,6 +393,7 @@ data class HealthResponse(
     @SerialName("file_preview_remote_enabled") val filePreviewRemoteEnabled: Boolean = false,
     @SerialName("long_turn_notify_secs") val longTurnNotifySecs: Long? = null,
     @SerialName("alert_host_tag") val alertHostTag: String? = null,
+    @SerialName("host_os") val hostOs: String? = null,
 ) {
     fun toHostCapabilities(): HostCapabilities = HostCapabilities(
         gateEnabled = gateEnabled,
@@ -401,6 +408,7 @@ data class HealthResponse(
         filePreviewMode = filePreviewMode,
         longTurnNotifySecs = longTurnNotifySecs,
         alertHostTag = alertHostTag,
+        hostOs = hostOs,
     )
 }
 

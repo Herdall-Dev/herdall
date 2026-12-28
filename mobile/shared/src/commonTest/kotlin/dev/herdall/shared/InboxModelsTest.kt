@@ -530,6 +530,46 @@ class InboxModelsTest {
         )
     }
 
+    @Test
+    fun aLinuxComputerIsNeverSaidToHaveASwitchItLacks() {
+        val off = HostCapabilities(hostOs = "linux")
+        fun box(status: SessionStatus, route: String? = null, caps: HostCapabilities = off, host: String = "build-box") =
+            session("a", status).copy(replyRoute = route).messageBox(caps, host, now).reason
+        fun answer(agent: AgentKind) = asking(gate(), agent).answerState(off, "build-box", now)!!.sentence
+
+        assertEquals(
+            "Replies to open sessions are off for this phone. You can switch them on with “herdall replies” on build-box.",
+            box(SessionStatus.IDLE, "open", off.copy(openReplyEnabled = true)),
+        )
+        assertEquals(
+            "Claude is still open. To send your reply there, run “herdall replies” on build-box first.",
+            box(SessionStatus.IDLE, "setup"),
+        )
+        // No command switches these on.
+        assertEquals("Replies from this device are off.", box(SessionStatus.IDLE, "closed"))
+        assertEquals("Notes from this device are off.", box(SessionStatus.RUNNING))
+        // `herdall gate` is for Claude Code only.
+        assertEquals(
+            "Answering from this device is off. You can switch it on with “herdall gate” on build-box.",
+            answer(AgentKind.CLAUDE),
+        )
+        assertEquals("Answering from this device is off.", answer(AgentKind.CODEX))
+
+        HerdallLocalization.setLocaleOverride(HerdallLocale.TR)
+        assertEquals(
+            "Açık oturumlara yanıt bu telefon için kapalı. build-box üzerinde “herdall replies” komutuyla açabilirsin.",
+            box(SessionStatus.IDLE, "open"),
+        )
+        assertEquals(
+            "Açık oturumlara yanıt bu telefon için kapalı. Bilgisayarında “herdall replies” komutuyla açabilirsin.",
+            box(SessionStatus.IDLE, "open", host = "Herdall Host"),
+        )
+        assertEquals(
+            "Claude hâlâ açık. Yanıtını oraya göndermek için önce build-box üzerinde “herdall replies” çalıştır.",
+            box(SessionStatus.IDLE, "setup"),
+        )
+    }
+
     private val finishedStates = listOf(SessionStatus.ERROR, SessionStatus.IDLE, SessionStatus.STALE, SessionStatus.ENDED)
 
     @Test

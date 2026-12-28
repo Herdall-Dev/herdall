@@ -203,6 +203,24 @@ final class PhoneAccessTests: XCTestCase {
         XCTAssertEqual(after(answers.plan(for: mine, level: .watchAndAnswer), answers).rights(of: mine), [.answerNearby])
     }
 
+    /// `herdall replies` can give and take this right for one phone alone.
+    func testAPhoneCanHaveOpenRepliesAloneOrLackOnlyThem() throws {
+        let json = #"""
+        {"open_reply_enabled":true,"allow_remote_open_reply":true,"allow_remote_idle_reply":true,
+         "approved_device_ids":["\#(other)"],"open_reply_device_ids":["\#(mine)"]}
+        """#
+        let state = AccessState(handoff: try JSONDecoder().decode(HandoffConfig.self, from: Data(json.utf8)))
+        XCTAssertEqual(state.rights(of: mine), [.openReply])
+        XCTAssertEqual(state.rights(of: other), [.reply])
+        XCTAssertEqual(after(state.plan(for: mine, level: .watch), state).rights(of: mine), [])
+        XCTAssertTrue(after(state.plan(for: "third", level: .watchAnswerAndMessage), state).rights(of: "third").contains(.openReply))
+
+        // The switch in the Mac app is for every phone that may send messages.
+        let again = [AccessChange.handoff(HandoffPatch(allowRemoteOpenReply: true))]
+        XCTAssertEqual(state.phonesGaining(from: again), [other])
+        XCTAssertEqual(state.applying(again).rights(of: mine), [])
+    }
+
     func testEitherSwitchAsksWhenItGivesPhonesMore() {
         let phones = [AccessChange.handoff(HandoffPatch(allowRemoteOpenReply: true))]
         let mac = [AccessChange.handoff(HandoffPatch(openReplyEnabled: true))]

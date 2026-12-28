@@ -1263,6 +1263,7 @@ async fn file_preview_admin_api_health_endpoint_and_remote_router_isolation() {
     assert!(health_on.file_preview_remote_enabled);
     assert_eq!(health_on.long_turn_notify_secs, Some(60));
     assert_eq!(health_on.alert_host_tag.as_deref().map(str::len), Some(16));
+    assert_eq!(health_on.host_os.as_deref(), Some(std::env::consts::OS));
 
     // 7. Enabled preview returns 200 OK with file content
     let ok_resp = client

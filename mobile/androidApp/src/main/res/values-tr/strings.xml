@@ -165,7 +165,7 @@
     <string name="session_subagents">Alt ajanlar</string>
     <string name="session_changed_files">Değişen dosyalar</string>
     <string name="session_all_files">%1$d dosyanın tümü</string>
-    <string name="session_preview_off">Dosya önizleme kapalı. Bilgisayarındaki Herdall\'dan açabilirsin.</string>
+    <string name="session_preview_off">Dosya önizleme kapalı. Mac\'te Herdall\'dan açabilirsin.</string>
     <string name="lines_spoken">%1$d satır eklendi, %2$d silindi</string>
     <string name="step_done">Bitti</string>
     <string name="step_active">Sürüyor</string>

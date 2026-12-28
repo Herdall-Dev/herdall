@@ -1,4 +1,5 @@
 pub mod doctor;
+pub mod replies;
 pub mod status;
 pub mod watch;
 

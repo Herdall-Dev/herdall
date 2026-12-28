@@ -10,6 +10,7 @@ use herdall::bridge::{
     detect_host_endpoints, has_public_ipv4, load_bridge_config, save_bridge_config, BridgeConfig,
     DEFAULT_BRIDGE_BIND, DEFAULT_BRIDGE_PORT,
 };
+use herdall::cli::replies::{self, RepliesAction};
 use herdall::cli::{self, api_base, local_http_client, resolve_port, DEFAULT_PORT};
 use herdall::emit::{run_emit, run_statusline};
 use herdall::gate::{load_gate_config, run_gate, save_gate_config, GateConfig, GateConfigPatch};
@@ -204,6 +205,12 @@ enum Commands {
         event: String,
         #[command(subcommand)]
         action: Option<GateAction>,
+    },
+    /// Replies from Herdall into agent sessions that are open and waiting (off by default)
+    Replies {
+        /// Without one, `status`
+        #[command(subcommand)]
+        action: Option<RepliesAction>,
     },
     /// Opt-in stdio MCP server exposing local Herdall tools (herdall_check_notes, herdall_fleet_status, herdall_request_review)
     Mcp {
@@ -1840,6 +1847,11 @@ fn run_non_emit(command: Commands) -> Result<i32> {
                     Ok(0)
                 }
             }
+        }
+        Commands::Replies { action } => {
+            let action = action.unwrap_or(RepliesAction::Status { port: None });
+            replies::run(&HerdallPaths::resolve()?, &home_dir()?, action)?;
+            Ok(0)
         }
         Commands::Mcp { session_key, port } => {
             let paths = HerdallPaths::resolve()?;

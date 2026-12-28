@@ -142,7 +142,11 @@ public struct HandoffPatch: Equatable, Sendable {
             openReplyEnabled: openReplyEnabled ?? config.openReplyEnabled,
             allowRemoteOpenReply: allowRemoteOpenReply ?? config.allowRemoteOpenReply,
             allowedRepoRoots: config.allowedRepoRoots.changed(adding: addRepoRoot, removing: removeRepoRoot),
-            approvedDeviceIds: config.approvedDeviceIds.changed(adding: addDeviceId, removing: removeDeviceId)
+            approvedDeviceIds: config.approvedDeviceIds.changed(adding: addDeviceId, removing: removeDeviceId),
+            // The switch is for all phones that may send messages, so it ends the list of its own.
+            openReplyDeviceIds: allowRemoteOpenReply == nil
+                ? config.openReplyDeviceIds?.changed(adding: addDeviceId, removing: removeDeviceId)
+                : nil
         )
     }
 }
@@ -249,9 +253,9 @@ public struct AccessState: Equatable, Sendable {
         }
         if handoff.approvedDeviceIds.contains(deviceId) {
             if handoff.allowRemoteIdleReply { rights.insert(.reply) }
-            if handoff.openReplyEnabled && handoff.allowRemoteOpenReply { rights.insert(.openReply) }
             if handoff.allowRemotePlanHandoff { rights.insert(.handoff) }
         }
+        if handoff.mayReplyToOpenSessions(deviceId) { rights.insert(.openReply) }
         return rights
     }
 
@@ -313,7 +317,10 @@ public struct AccessState: Equatable, Sendable {
     }
 
     private var listedDeviceIds: [String] {
-        Set(gate.approvedDeviceIds + steering.approvedDeviceIds + handoff.approvedDeviceIds).sorted()
+        Set(
+            gate.approvedDeviceIds + steering.approvedDeviceIds + handoff.approvedDeviceIds
+                + (handoff.openReplyDeviceIds ?? [])
+        ).sorted()
     }
 }
 
@@ -353,7 +360,7 @@ extension AccessState {
         let wantsMessages = level == .watchAnswerAndMessage
 
         if !wantsMessages {
-            if handoff.approvedDeviceIds.contains(deviceId) {
+            if handoff.lists(deviceId) {
                 removals.append(.handoff(HandoffPatch(removeDeviceId: deviceId)))
             }
             if steering.approvedDeviceIds.contains(deviceId) {

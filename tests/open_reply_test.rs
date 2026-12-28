@@ -188,3 +188,94 @@ fn the_opencode_and_cline_plugins_say_started_only_for_their_own_message() {
     herdall::hooks::reply_plugins::sync(&home, &paths, false);
     assert!(!cline.exists());
 }
+
+/// Without the Mac app: `herdall replies`, with the service running and without it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_command_line_gives_and_takes_only_the_right_to_reply() {
+    use herdall::handoff::{load_handoff_config, save_handoff_config, HandoffConfig};
+    use std::os::unix::fs::PermissionsExt;
+
+    let tmp = tempfile::Builder::new().prefix("hr").tempdir_in("/tmp").unwrap();
+    let home = tmp.path().join("home");
+    let paths = HerdallPaths::from_root(home.join(".herdall"));
+    paths.ensure_dirs().unwrap();
+    let bin = paths.installed_binary_path();
+    std::fs::write(&bin, "#!/bin/sh\nexit 0\n").unwrap();
+    std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o700)).unwrap();
+    // An agent with a plugin of ours that needs no other program.
+    herdall::hooks::sync_agent_hooks(&home, &paths, &bin, &[herdall::protocol::AgentKind::Cline], false).unwrap();
+    let plugin = home.join(".cline/plugins/herdall.js");
+    let old = HandoffConfig {
+        allow_remote_idle_reply: true,
+        allow_remote_open_reply: true, // left from another time
+        approved_device_ids: ["tablet".to_string()].into(),
+        allowed_repo_roots: ["/tmp".to_string()].into(),
+        ..Default::default()
+    };
+    save_handoff_config(&paths, &old).unwrap();
+    let run = |args: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_herdall"))
+            .env("HOME", &home)
+            .env("HERDALL_HOME", &paths.root)
+            .arg("replies")
+            .args(args)
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
+        (out.status.success(), text)
+    };
+
+    for is_running in [true, false] {
+        let server = if is_running {
+            Some(start_daemon_server_with_home(paths.clone(), home.clone(), 0).await.unwrap())
+        } else {
+            None
+        };
+        if is_running {
+            let db = herdall::store::SqliteStore::open_rw(&paths.db_path()).unwrap();
+            for id in ["phone", "tablet"] {
+                db.insert_paired_device(id, &format!("My {id}"), "ios", &format!("hash-{id}"), None, 1).unwrap();
+            }
+        }
+        let rights = |id: &str| {
+            let cfg = load_handoff_config(&paths);
+            (cfg.can_device_open_reply(id), cfg.can_device_idle_reply(id))
+        };
+
+        let (ok, text) = run(&[]);
+        assert!(ok && text.contains("Replies to open sessions: off"), "{text}");
+        assert!(!run(&["allow-device", "phone"]).0, "the main switch is off");
+        assert!(!plugin.exists());
+
+        let (ok, text) = run(&["enable"]);
+        assert!(ok, "{text}");
+        assert!(plugin.exists());
+        assert_eq!(rights("tablet"), (false, true), "an old right does not wake up");
+
+        let (ok, text) = run(&["allow-device", "nobody"]);
+        assert!(!ok && text.contains("no paired phone"), "{text}");
+        assert!(run(&["allow-device", "phone"]).0);
+        assert_eq!((rights("phone"), rights("tablet")), ((true, false), (false, true)));
+        let (_, text) = run(&["status"]);
+        assert!(text.contains("may reply      My phone") && text.contains("may not reply  My tablet"), "{text}");
+
+        assert!(run(&["allow-device", "tablet"]).0 && run(&["revoke-device", "tablet"]).0);
+        assert_eq!((rights("phone"), rights("tablet")), ((true, false), (false, true)));
+        // A second `enable` takes nothing away.
+        assert!(run(&["enable"]).0);
+        assert_eq!(rights("phone"), (true, false));
+
+        assert!(run(&["disable"]).0);
+        assert!(!plugin.exists());
+        assert_eq!((rights("phone"), rights("tablet")), ((false, false), (false, true)));
+
+        if let Some(server) = server {
+            // A daemon that runs but does not answer here: nothing is written behind its back.
+            let (ok, text) = run(&["enable", "--port", "1"]);
+            assert!(!ok && text.contains("did not answer"), "{text}");
+            assert!(!load_handoff_config(&paths).open_reply_enabled);
+            let _ = server.shutdown_tx.send(());
+            server.join_handle.await.unwrap().unwrap();
+        }
+    }
+}

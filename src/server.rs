@@ -507,6 +507,7 @@ async fn health_handler(
         file_preview_remote_enabled: fp_cfg.allow_remote,
         long_turn_notify_secs: Some(state.apns.current_long_turn_secs()),
         alert_host_tag: Some(state.apns.alert_host_tag()),
+        host_os: Some(std::env::consts::OS.to_string()),
     }))
 }
 
@@ -1057,7 +1058,7 @@ async fn admin_devices_revoke_handler(
     state.steering.remove_approved_device(&dev_id_for_gate);
     {
         let mut h_guard = state.handoff_cfg.lock().unwrap_or_else(|e| e.into_inner());
-        if h_guard.approved_device_ids.remove(&dev_id_for_gate) {
+        if h_guard.forget_device(&dev_id_for_gate) {
             let snapshot = h_guard.clone();
             drop(h_guard);
             let _ = save_handoff_config(&state.paths, &snapshot);
@@ -2470,36 +2471,7 @@ async fn admin_handoff_config_update_handler(
     let (updated, is_switched) = {
         let mut guard = state.handoff_cfg.lock().unwrap_or_else(|e| e.into_inner());
         let was_on = guard.open_reply_enabled;
-        if let Some(v) = patch.open_reply_enabled {
-            guard.open_reply_enabled = v;
-        }
-        if let Some(v) = patch.allow_remote_open_reply {
-            guard.allow_remote_open_reply = v;
-        }
-        if let Some(v) = patch.allow_remote_plan_handoff {
-            guard.allow_remote_plan_handoff = v;
-        }
-        if let Some(v) = patch.allow_remote_idle_reply {
-            guard.allow_remote_idle_reply = v;
-        }
-        if let Some(repo) = patch.add_repo_root {
-            let trimmed = repo.trim();
-            if !trimmed.is_empty() {
-                guard.allowed_repo_roots.insert(trimmed.to_string());
-            }
-        }
-        if let Some(repo) = patch.remove_repo_root {
-            guard.allowed_repo_roots.remove(repo.trim());
-        }
-        if let Some(dev) = patch.add_device_id {
-            let trimmed = dev.trim();
-            if !trimmed.is_empty() {
-                guard.approved_device_ids.insert(trimmed.to_string());
-            }
-        }
-        if let Some(dev) = patch.remove_device_id {
-            guard.approved_device_ids.remove(dev.trim());
-        }
+        guard.apply(patch);
         (guard.clone(), guard.open_reply_enabled != was_on)
     };
     save_handoff_config(&state.paths, &updated)

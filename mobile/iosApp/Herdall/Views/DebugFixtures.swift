@@ -106,7 +106,7 @@ struct DebugFixture {
         gateEnabled: true, canApprove: true, steeringEnabled: true, canSteer: true, inboxEnabled: true,
         remoteHandoffEnabled: true, remoteIdleReplyEnabled: true, openReplyEnabled: true,
         remoteOpenReplyEnabled: true, filePreviewMode: "all_touched",
-        longTurnNotifySecs: nil, alertHostTag: nil
+        longTurnNotifySecs: nil, alertHostTag: nil, hostOs: nil
     )
     var digest: CatchUpDigest?
     var handoff: HandoffResponse?
@@ -191,7 +191,7 @@ struct DebugFixture {
         gateEnabled: false, canApprove: false, steeringEnabled: false, canSteer: false,
         inboxEnabled: false, remoteHandoffEnabled: false, remoteIdleReplyEnabled: false,
         openReplyEnabled: false, remoteOpenReplyEnabled: false,
-        filePreviewMode: "off", longTurnNotifySecs: nil, alertHostTag: nil
+        filePreviewMode: "off", longTurnNotifySecs: nil, alertHostTag: nil, hostOs: nil
     )
 
     // MARK: - Sessions
@@ -330,7 +330,7 @@ struct DebugFixture {
             hostName: name, hosts: ["192.168.1.20"], tlsPort: 7443, fingerprintB64Url: "c2FtcGxlLWZpbmdlcnByaW50",
             deviceId: "sample-phone", deviceToken: "", e2eeKeyB64Url: nil, relayUrl: nil, roomId: room,
             clientTicket: nil, cachedPushGrants: [:], syncedFcmToken: nil,
-            lastConnectedAtMs: currentTimeMs() - 2_400_000, alertHostTag: nil
+            lastConnectedAtMs: currentTimeMs() - 2_400_000, alertHostTag: nil, hostOs: nil
         )
     }
 }

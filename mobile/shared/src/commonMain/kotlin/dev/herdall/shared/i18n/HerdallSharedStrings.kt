@@ -11,6 +11,18 @@ import dev.herdall.shared.model.QuotaAutoResumeState
 import dev.herdall.shared.model.SteeringMode
 import dev.herdall.shared.model.WaitReason
 
+/** Where a phone's right is switched on at the computer. */
+internal enum class HostSwitch {
+    /** In the Mac app. */
+    APP,
+
+    /** With a `herdall` command, on Linux. */
+    COMMAND,
+
+    /** Linux has nothing for it. */
+    NONE,
+}
+
 internal object HerdallSharedStrings {
     private fun loc(): HerdallLocale = HerdallLocalization.currentLocale()
 
@@ -662,6 +674,7 @@ internal object HerdallSharedStrings {
         host: String?,
         inWindow: Boolean,
         locale: HerdallLocale = loc(),
+        switch: HostSwitch = HostSwitch.APP,
     ): String {
         val asking = askingPlace(host, inWindow, locale)
         return when (locale) {
@@ -675,7 +688,8 @@ internal object HerdallSharedStrings {
                     if (host == null) {
                         "Answering from Herdall is off. You can switch it on in Settings."
                     } else {
-                        "Answering from this device is off. You can switch it on in Herdall ${hostPlace(host, locale)}."
+                        "Answering from this device is off." +
+                            switchHint("it", "gate", host, switch, locale)
                     }
                 AnswerCapability.IN_TERMINAL -> "$agent is asking $asking."
             }
@@ -693,7 +707,7 @@ internal object HerdallSharedStrings {
                     if (host == null) {
                         "Herdall'dan cevaplama kapalı. Ayarlar'dan açabilirsin."
                     } else {
-                        "Bu cihazdan cevaplama kapalı. ${switchOnPlaceTr(host)} açabilirsin."
+                        "Bu cihazdan cevaplama kapalı." + switchHint("it", "gate", host, switch, locale)
                     }
                 AnswerCapability.IN_TERMINAL -> "$agent $asking cevap bekliyor."
             }
@@ -713,6 +727,20 @@ internal object HerdallSharedStrings {
             "Bilgisayarındaki Herdall'dan"
         } else {
             "$host üzerindeki Herdall'dan"
+        }
+
+    /** Where [what] is switched on, as a sentence after a space; empty when the computer has no switch for it. */
+    private fun switchHint(what: String, command: String, host: String, switch: HostSwitch, locale: HerdallLocale) =
+        when (switch) {
+            HostSwitch.NONE -> ""
+            HostSwitch.APP -> when (locale) {
+                HerdallLocale.EN -> " You can switch $what on in Herdall ${hostPlace(host, locale)}."
+                HerdallLocale.TR -> " ${switchOnPlaceTr(host)} açabilirsin."
+            }
+            HostSwitch.COMMAND -> when (locale) {
+                HerdallLocale.EN -> " You can switch $what on with “herdall $command” ${hostPlace(host, locale)}."
+                HerdallLocale.TR -> " ${sentenceStartTr(hostPlace(host, locale))} “herdall $command” komutuyla açabilirsin."
+            }
         }
 
     fun waitsOnHost(host: String?, locale: HerdallLocale = loc()): String? {
@@ -780,52 +808,73 @@ internal object HerdallSharedStrings {
         HerdallLocale.TR -> "$agent çalışırken not kabul etmiyor."
     }
 
-    fun notesOff(host: String?, locale: HerdallLocale = loc()): String = when (locale) {
+    fun notesOff(
+        host: String?,
+        locale: HerdallLocale = loc(),
+        switch: HostSwitch = HostSwitch.APP,
+    ): String = when (locale) {
         HerdallLocale.EN -> if (host == null) {
             "Notes are off. You can switch them on in Settings."
         } else {
-            "Notes from this device are off. You can switch them on in Herdall ${hostPlace(host, locale)}."
+            "Notes from this device are off." + switchHint("them", "", host, switch, locale)
         }
         HerdallLocale.TR -> if (host == null) {
             "Notlar kapalı. Ayarlar'dan açabilirsin."
         } else {
-            "Bu cihazdan not gönderme kapalı. ${switchOnPlaceTr(host)} açabilirsin."
+            "Bu cihazdan not gönderme kapalı." + switchHint("them", "", host, switch, locale)
         }
     }
 
-    fun repliesOff(host: String?, locale: HerdallLocale = loc()): String = when (locale) {
+    fun repliesOff(
+        host: String?,
+        locale: HerdallLocale = loc(),
+        switch: HostSwitch = HostSwitch.APP,
+    ): String = when (locale) {
         HerdallLocale.EN -> if (host == null) {
             "Replies are off. You can switch them on in Settings."
         } else {
-            "Replies from this device are off. You can switch them on in Herdall ${hostPlace(host, locale)}."
+            "Replies from this device are off." + switchHint("them", "", host, switch, locale)
         }
         HerdallLocale.TR -> if (host == null) {
             "Yanıtlar kapalı. Ayarlar'dan açabilirsin."
         } else {
-            "Bu cihazdan yanıt gönderme kapalı. ${switchOnPlaceTr(host)} açabilirsin."
+            "Bu cihazdan yanıt gönderme kapalı." + switchHint("them", "", host, switch, locale)
         }
     }
 
-    fun openRepliesOff(host: String?, locale: HerdallLocale = loc()): String = when (locale) {
+    fun openRepliesOff(
+        host: String?,
+        locale: HerdallLocale = loc(),
+        switch: HostSwitch = HostSwitch.APP,
+    ): String = when (locale) {
         HerdallLocale.EN -> if (host == null) {
             "Replies to open sessions are off. You can switch them on in Settings."
         } else {
-            "Replies to open sessions are off for this phone. You can switch them on in Herdall ${hostPlace(host, locale)}."
+            "Replies to open sessions are off for this phone." + switchHint("them", "replies", host, switch, locale)
         }
         HerdallLocale.TR -> if (host == null) {
             "Açık oturumlara yanıt kapalı. Ayarlar'dan açabilirsin."
         } else {
-            "Açık oturumlara yanıt bu telefon için kapalı. ${switchOnPlaceTr(host)} açabilirsin."
+            "Açık oturumlara yanıt bu telefon için kapalı." + switchHint("them", "replies", host, switch, locale)
         }
     }
 
     /** The agent could take replies in its open session, but that is switched off on the computer. */
-    fun openReplyNeedsSwitch(agent: String, host: String?, locale: HerdallLocale = loc()): String = when (locale) {
-        HerdallLocale.EN -> {
+    fun openReplyNeedsSwitch(
+        agent: String,
+        host: String?,
+        locale: HerdallLocale = loc(),
+        switch: HostSwitch = HostSwitch.APP,
+    ): String = when (locale) {
+        HerdallLocale.EN -> if (host != null && switch == HostSwitch.COMMAND) {
+            "$agent is still open. To send your reply there, run “herdall replies” ${hostPlace(host, locale)} first."
+        } else {
             val herdall = if (host == null) "Herdall" else "Herdall ${hostPlace(host, locale)}"
             "$agent is still open. $herdall can send your reply there once that is switched on."
         }
-        HerdallLocale.TR -> {
+        HerdallLocale.TR -> if (host != null && switch == HostSwitch.COMMAND) {
+            "$agent hâlâ açık. Yanıtını oraya göndermek için önce ${hostPlace(host, locale)} “herdall replies” çalıştır."
+        } else {
             val feature = if (host == null) "Bu özellik" else "Bu özellik ${hostPlace(host, locale)}"
             "$agent hâlâ açık. $feature açılınca Herdall yanıtını oraya gönderebilir."
         }

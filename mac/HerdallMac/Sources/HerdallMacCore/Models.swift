@@ -1092,10 +1092,12 @@ public struct HandoffConfig: Codable, Hashable, Sendable {
     public let allowRemoteIdleReply: Bool
     /// Messages into a session that is still open. The switch for this computer.
     public let openReplyEnabled: Bool
-    /// The same for the phones in `approvedDeviceIds`. Has no effect while `openReplyEnabled` is off.
+    /// The same for phones (`mayReplyToOpenSessions`). Has no effect while `openReplyEnabled` is off.
     public let allowRemoteOpenReply: Bool
     public let allowedRepoRoots: [String]
     public let approvedDeviceIds: [String]
+    /// Phones with that right when `herdall replies` changed it for one alone; nil means `approvedDeviceIds`.
+    public let openReplyDeviceIds: [String]?
 
     enum CodingKeys: String, CodingKey {
         case allowRemotePlanHandoff = "allow_remote_plan_handoff"
@@ -1104,6 +1106,7 @@ public struct HandoffConfig: Codable, Hashable, Sendable {
         case allowRemoteOpenReply = "allow_remote_open_reply"
         case allowedRepoRoots = "allowed_repo_roots"
         case approvedDeviceIds = "approved_device_ids"
+        case openReplyDeviceIds = "open_reply_device_ids"
     }
 
     public init(
@@ -1112,7 +1115,8 @@ public struct HandoffConfig: Codable, Hashable, Sendable {
         openReplyEnabled: Bool = false,
         allowRemoteOpenReply: Bool = false,
         allowedRepoRoots: [String] = [],
-        approvedDeviceIds: [String] = []
+        approvedDeviceIds: [String] = [],
+        openReplyDeviceIds: [String]? = nil
     ) {
         self.allowRemotePlanHandoff = allowRemotePlanHandoff
         self.allowRemoteIdleReply = allowRemoteIdleReply
@@ -1120,6 +1124,7 @@ public struct HandoffConfig: Codable, Hashable, Sendable {
         self.allowRemoteOpenReply = allowRemoteOpenReply
         self.allowedRepoRoots = allowedRepoRoots
         self.approvedDeviceIds = approvedDeviceIds
+        self.openReplyDeviceIds = openReplyDeviceIds
     }
 
     public init(from decoder: Decoder) throws {
@@ -1130,6 +1135,15 @@ public struct HandoffConfig: Codable, Hashable, Sendable {
         self.allowRemoteOpenReply = try c.decodeIfPresent(Bool.self, forKey: .allowRemoteOpenReply) ?? false
         self.allowedRepoRoots = try c.decodeIfPresent([String].self, forKey: .allowedRepoRoots) ?? []
         self.approvedDeviceIds = try c.decodeIfPresent([String].self, forKey: .approvedDeviceIds) ?? []
+        self.openReplyDeviceIds = try c.decodeIfPresent([String].self, forKey: .openReplyDeviceIds)
+    }
+
+    public func mayReplyToOpenSessions(_ deviceId: String) -> Bool {
+        openReplyEnabled && allowRemoteOpenReply && (openReplyDeviceIds ?? approvedDeviceIds).contains(deviceId)
+    }
+
+    func lists(_ deviceId: String) -> Bool {
+        approvedDeviceIds.contains(deviceId) || openReplyDeviceIds?.contains(deviceId) == true
     }
 }
 

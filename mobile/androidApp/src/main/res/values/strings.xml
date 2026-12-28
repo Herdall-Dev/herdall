@@ -165,7 +165,7 @@
     <string name="session_subagents">Subagents</string>
     <string name="session_changed_files">Changed files</string>
     <string name="session_all_files">All %1$d files</string>
-    <string name="session_preview_off">File preview is off. You can switch it on in Herdall on your computer.</string>
+    <string name="session_preview_off">File preview is off. On a Mac you can switch it on in Herdall.</string>
     <string name="lines_spoken">%1$d added, %2$d removed</string>
     <string name="step_done">Done</string>
     <string name="step_active">In progress</string>

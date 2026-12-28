@@ -1,6 +1,7 @@
 package dev.herdall.shared.model
 
 import dev.herdall.shared.i18n.HerdallSharedStrings
+import dev.herdall.shared.i18n.HostSwitch
 
 /**
  * The shared inbox model: one flat list ordered by whose move it is. Every client draws these rows
@@ -600,7 +601,18 @@ internal object InboxPresenter {
         val host = hostName?.let { hostDisplayName(it) }
         return AnswerState(
             capability = capability,
-            sentence = HerdallSharedStrings.answerSentence(capability, agent, host, inWindow),
+            sentence = HerdallSharedStrings.answerSentence(
+                capability,
+                agent,
+                host,
+                inWindow,
+                switch = when {
+                    !capabilities.isLinux -> HostSwitch.APP
+                    // `herdall gate` knows only Claude Code.
+                    session.agent == AgentKind.CLAUDE -> HostSwitch.COMMAND
+                    else -> HostSwitch.NONE
+                },
+            ),
             detail = if (capability == AnswerCapability.ONLY_IN_AGENT) {
                 HerdallSharedStrings.waitsOnHost(host)
             } else {
@@ -659,6 +671,10 @@ internal object InboxPresenter {
         val noteMode = session.agent.preferredNoteMode?.takeIf { capabilities.canSteer }
         val confirmation = noteMode?.let { noteConfirmation(session, it) }
 
+        // On Linux only replies to open sessions have a command.
+        val messageSwitch = if (capabilities.isLinux) HostSwitch.NONE else HostSwitch.APP
+        val replySwitch = if (capabilities.isLinux) HostSwitch.COMMAND else HostSwitch.APP
+
         fun note() = MessageBox(
             kind = MessageBoxKind.RUNNING_NOTE,
             placeholder = HerdallSharedStrings.noteBoxLabel(agent),
@@ -674,18 +690,22 @@ internal object InboxPresenter {
         fun resume() = when {
             !session.supportsIdleCliResume -> unavailable(HerdallSharedStrings.cannotContinueHere(agent, host))
             capabilities.remoteIdleReplyEnabled -> reply()
-            else -> unavailable(HerdallSharedStrings.repliesOff(host))
+            else -> unavailable(HerdallSharedStrings.repliesOff(host, switch = messageSwitch))
         }
 
         /** Never a note: an agent that has finished does not read it. */
         fun finished(route: String) = when (route) {
             "open" ->
-                if (capabilities.remoteOpenReplyEnabled) reply() else unavailable(HerdallSharedStrings.openRepliesOff(host))
+                if (capabilities.remoteOpenReplyEnabled) {
+                    reply()
+                } else {
+                    unavailable(HerdallSharedStrings.openRepliesOff(host, switch = replySwitch))
+                }
             "setup" -> unavailable(
                 if (capabilities.openReplyEnabled) {
                     HerdallSharedStrings.openReplyNeedsRestart()
                 } else {
-                    HerdallSharedStrings.openReplyNeedsSwitch(agent, host)
+                    HerdallSharedStrings.openReplyNeedsSwitch(agent, host, switch = replySwitch)
                 },
             )
             "stopped" -> unavailable(HerdallSharedStrings.stoppedByYou(agent))
@@ -717,7 +737,7 @@ internal object InboxPresenter {
 
             SessionStatus.RUNNING -> when {
                 session.agent.preferredNoteMode == null -> unavailable(HerdallSharedStrings.takesNoNotes(agent))
-                noteMode == null -> unavailable(HerdallSharedStrings.notesOff(host))
+                noteMode == null -> unavailable(HerdallSharedStrings.notesOff(host, switch = messageSwitch))
                 else -> note()
             }
 

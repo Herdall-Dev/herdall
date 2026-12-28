@@ -1647,6 +1647,7 @@ async fn relay_file_preview_caps_rpc_revocation_and_nonblocking_ping_pong() {
     .unwrap();
     assert_eq!(hello_inner["caps"]["file_preview_mode"], "all_touched");
     assert_eq!(hello_inner["caps"]["long_turn_notify_secs"], 60);
+    assert_eq!(hello_inner["caps"]["host_os"], std::env::consts::OS);
     let host_tag = hello_inner["caps"]["alert_host_tag"].as_str().unwrap();
     assert_eq!(host_tag.len(), 16);
 

@@ -1958,13 +1958,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "File preview is off. You can switch it on in Herdall on your computer."
+            "value": "File preview is off. On a Mac you can switch it on in Herdall."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dosya önizleme kapalı. Bilgisayarındaki Herdall'dan açabilirsin."
+            "value": "Dosya önizleme kapalı. Mac'te Herdall'dan açabilirsin."
           }
         }
       }

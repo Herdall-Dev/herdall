@@ -2530,6 +2530,7 @@ async fn handle_inner_hello(
         "file_preview_mode": file_preview_mode,
         "long_turn_notify_secs": ctx.apns.current_long_turn_secs(),
         "alert_host_tag": ctx.apns.alert_host_tag(),
+        "host_os": std::env::consts::OS,
     });
     if let Some(sess) = active_clients.get_mut(conn_id) {
         sess.authenticated = true;

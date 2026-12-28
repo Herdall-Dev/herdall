@@ -131,6 +131,10 @@ pub struct HandoffConfig {
     pub allowed_repo_roots: BTreeSet<String>,
     #[serde(default)]
     pub approved_device_ids: BTreeSet<String>,
+    /// The phones that may reply into open sessions, once that was changed for one phone alone
+    /// (`herdall replies`). `None`: the same phones as `approved_device_ids`, as before 1.2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open_reply_device_ids: Option<BTreeSet<String>>,
 }
 
 impl HandoffConfig {
@@ -150,9 +154,73 @@ impl HandoffConfig {
 
     /// Needs no allowed folder: it starts no program.
     pub fn can_device_open_reply(&self, device_id: &str) -> bool {
-        self.open_reply_enabled
-            && self.allow_remote_open_reply
-            && self.approved_device_ids.contains(device_id)
+        self.open_reply_enabled && self.is_open_reply_device(device_id)
+    }
+
+    /// The phone has the right, whether or not the main switch is on.
+    pub fn is_open_reply_device(&self, device_id: &str) -> bool {
+        self.allow_remote_open_reply && self.open_reply_list().contains(device_id)
+    }
+
+    fn open_reply_list(&self) -> &BTreeSet<String> {
+        self.open_reply_device_ids.as_ref().unwrap_or(&self.approved_device_ids)
+    }
+
+    pub fn apply(&mut self, patch: HandoffConfigPatch) {
+        fn set(to: &mut bool, from: Option<bool>) {
+            *to = from.unwrap_or(*to);
+        }
+        fn clean(id: Option<String>) -> Option<String> {
+            id.map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+        }
+        set(&mut self.open_reply_enabled, patch.open_reply_enabled);
+        set(&mut self.allow_remote_plan_handoff, patch.allow_remote_plan_handoff);
+        set(&mut self.allow_remote_idle_reply, patch.allow_remote_idle_reply);
+        if let Some(is_allowed) = patch.allow_remote_open_reply {
+            // The switch for all phones that may send messages.
+            self.allow_remote_open_reply = is_allowed;
+            self.open_reply_device_ids = None;
+        }
+        self.allowed_repo_roots.extend(clean(patch.add_repo_root));
+        if let Some(repo) = clean(patch.remove_repo_root) {
+            self.allowed_repo_roots.remove(&repo);
+        }
+        if let Some(id) = clean(patch.add_device_id) {
+            if let Some(own) = &mut self.open_reply_device_ids {
+                own.insert(id.clone());
+            }
+            self.approved_device_ids.insert(id);
+        }
+        if let Some(id) = clean(patch.remove_device_id) {
+            self.forget_device(&id);
+        }
+        if let Some(id) = clean(patch.add_open_reply_device_id) {
+            self.edit_open_reply_list(|own| own.insert(id));
+        }
+        if let Some(id) = clean(patch.remove_open_reply_device_id) {
+            self.edit_open_reply_list(|own| own.remove(&id));
+        }
+    }
+
+    /// Changes who may reply into open sessions and nothing else: the list of its own begins with
+    /// the phones that have the right now, and `approved_device_ids` stays as it is.
+    fn edit_open_reply_list(&mut self, change: impl FnOnce(&mut BTreeSet<String>) -> bool) {
+        let mut own = if self.allow_remote_open_reply {
+            self.open_reply_list().clone()
+        } else {
+            BTreeSet::new()
+        };
+        if !change(&mut own) {
+            return;
+        }
+        self.allow_remote_open_reply = !own.is_empty();
+        self.open_reply_device_ids = Some(own).filter(|own| !own.is_empty());
+    }
+
+    /// The phone loses every right of this config. False when it had none.
+    pub fn forget_device(&mut self, device_id: &str) -> bool {
+        let had_own = self.open_reply_device_ids.as_mut().is_some_and(|own| own.remove(device_id));
+        self.approved_device_ids.remove(device_id) || had_own
     }
 }
 
@@ -164,8 +232,12 @@ pub struct HandoffConfigPatch {
     pub allow_remote_open_reply: Option<bool>,
     pub add_repo_root: Option<String>,
     pub remove_repo_root: Option<String>,
+    /// All rights of this config that are switched on.
     pub add_device_id: Option<String>,
     pub remove_device_id: Option<String>,
+    /// Only replies into open sessions; for a phone with that right already nothing changes.
+    pub add_open_reply_device_id: Option<String>,
+    pub remove_open_reply_device_id: Option<String>,
 }
 
 pub fn load_handoff_config(paths: &HerdallPaths) -> HandoffConfig {
@@ -2237,5 +2309,49 @@ mod tests {
         assert!(!cfg.can_device_open_reply("dev-1"), "the main switch is off");
         cfg.open_reply_enabled = true;
         assert!(cfg.can_device_open_reply("dev-1") && !cfg.can_device_open_reply("dev-2"));
+    }
+
+    #[test]
+    fn open_replies_of_one_phone_change_no_other_right() {
+        let mut cfg = HandoffConfig {
+            allow_remote_idle_reply: true,
+            allow_remote_plan_handoff: true,
+            open_reply_enabled: true,
+            approved_device_ids: ["old".to_string()].into(),
+            allowed_repo_roots: ["/tmp".to_string()].into(),
+            ..Default::default()
+        };
+        let allow = |id: &str| HandoffConfigPatch { add_open_reply_device_id: Some(id.into()), ..Default::default() };
+        let revoke = |id: &str| HandoffConfigPatch { remove_open_reply_device_id: Some(id.into()), ..Default::default() };
+        let can = |cfg: &HandoffConfig, id: &str| {
+            (cfg.can_device_open_reply(id), cfg.can_device_idle_reply(id), cfg.can_device_launch_plan(id))
+        };
+
+        cfg.apply(revoke("old"));
+        assert_eq!(cfg.open_reply_device_ids, None, "nothing to take away");
+        cfg.apply(allow(" new "));
+        assert_eq!(can(&cfg, "new"), (true, false, false));
+        assert_eq!(can(&cfg, "old"), (false, true, true));
+        cfg.apply(allow("old"));
+        cfg.apply(revoke("old"));
+        assert_eq!(can(&cfg, "old"), (false, true, true));
+        cfg.apply(revoke("new"));
+        assert_eq!((cfg.allow_remote_open_reply, &cfg.open_reply_device_ids), (false, &None));
+
+        // The Mac app's switch means every phone that may send messages; one of them loses it.
+        cfg.apply(HandoffConfigPatch { add_device_id: Some("two".into()), ..Default::default() });
+        cfg.apply(HandoffConfigPatch { allow_remote_open_reply: Some(true), ..Default::default() });
+        cfg.apply(revoke("old"));
+        assert_eq!((can(&cfg, "old"), can(&cfg, "two")), ((false, true, true), (true, true, true)));
+        // The Mac app gives and takes all rights of a phone at once.
+        cfg.apply(HandoffConfigPatch { add_device_id: Some("three".into()), ..Default::default() });
+        assert_eq!(can(&cfg, "three"), (true, true, true));
+        cfg.apply(HandoffConfigPatch { remove_device_id: Some("three".into()), ..Default::default() });
+        assert_eq!(can(&cfg, "three"), (false, false, false));
+        assert!(cfg.forget_device("two") && !cfg.forget_device("two"));
+        assert_eq!(can(&cfg, "two"), (false, false, false));
+        assert!(!can(&cfg, "old").0, "the last one leaving does not bring the others back");
+        cfg.apply(HandoffConfigPatch { allow_remote_open_reply: Some(true), ..Default::default() });
+        assert!(can(&cfg, "old").0);
     }
 }
