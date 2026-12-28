@@ -677,6 +677,52 @@ mod tests {
         assert_eq!(session.session_key, "gemini:new");
     }
 
+    /// `window` compares these with the lines Gemini writes for each opening.
+    #[tokio::test]
+    async fn the_engine_remembers_when_a_gemini_window_opened_a_conversation() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let paths = HerdallPaths::from_root(tmp.path().join(".herdall"));
+        paths.ensure_dirs().unwrap();
+        let store = crate::store::SqliteStore::open_writer(&paths.db_path()).unwrap();
+        let engine = SessionEngine::start(store).unwrap();
+        let start = chrono::Utc::now().timestamp_millis() - 60_000;
+        for (second, pid, id, event, source) in [
+            (0, 100, "a", "SessionStart", "startup"),
+            (1, 100, "a", "BeforeAgent", ""),
+            (2, 100, "a", "AfterAgent", ""),
+            (3, 200, "a", "SessionStart", "resume"), // `gemini --resume` in a second window
+            (4, 200, "a", "BeforeAgent", ""),
+            (5, 200, "a", "AfterAgent", ""),
+            (6, 200, "b", "SessionStart", "clear"), // `/new`: a conversation that nobody opened before
+            (7, 200, "b", "BeforeAgent", ""),
+            (8, 200, "b", "AfterAgent", ""),
+            (9, 200, "a", "BeforeAgent", ""), // `/resume` tells only with the next prompt
+            (10, 200, "a", "AfterAgent", ""),
+            (11, 300, "b", "BeforeAgent", ""), // a window Herdall knows nothing about yet
+            (12, 300, "b", "AfterAgent", ""),
+        ] {
+            let mut payload = serde_json::json!({
+                "session_id": id, "cwd": "/tmp", "prompt": "x", "prompt_response": "Done",
+                "transcript_path": format!("/tmp/chats/session-1-{id}.jsonl"),
+            });
+            if !source.is_empty() {
+                payload["source"] = source.into();
+            }
+            let hook: RawHookEnvelope = serde_json::from_value(serde_json::json!({
+                "agent": "gemini", "event_hint": event, "received_at_ms": start + second * 1000,
+                "env_hints": {"agent_proc": {"pid": pid, "start_time_usec": 1_700_000_000_000_000u64}},
+                "payload": payload
+            }))
+            .unwrap();
+            engine.ingest(hook).await.unwrap();
+        }
+        for (key, expected) in [("gemini:a", vec![3, 9]), ("gemini:b", vec![])] {
+            let (_, host) = engine.list_reply_hosts(Some(key.into())).await.unwrap().pop().unwrap();
+            let seconds: Vec<i64> = host.opened_at_ms.iter().map(|at| (at - start) / 1000).collect();
+            assert_eq!(seconds, expected, "{key}");
+        }
+    }
+
     /// In a real pane of a private tmux server; skipped without tmux or python3.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_pasted_reply_ends_with_or_without_the_agents_hook() {

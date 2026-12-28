@@ -18,6 +18,9 @@ pub struct SessionHost {
     pub codex_home: Option<String>,
     /// The file Gemini keeps this conversation in.
     pub chat_file: Option<String>,
+    /// When a window came to this conversation from another one, or began with it (`gemini --resume`).
+    /// Only the last few.
+    pub opened_at_ms: Vec<i64>,
     // The rest is only set by `SessionEngine::list_reply_hosts`.
     pub last_event_at_ms: i64,
     pub is_working: bool,

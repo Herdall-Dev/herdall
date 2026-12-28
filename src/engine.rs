@@ -3234,8 +3234,9 @@ impl ActorState {
         // Register process identity & recent ancestors for strict ancestor folding and
         // out-of-order UDS retroactive ghost merge.
         if let Some(ap) = child_agent_proc {
+            let came_from = self.proc_to_session.get(&ap).map(|(key, _)| key.clone());
             self.record_session_agent_proc(&candidate.session_key, ap, event_ts);
-            self.record_session_host(&candidate.session_key, &envelope);
+            self.record_session_host(&candidate.session_key, &envelope, came_from);
         }
         if !ancestor_tuples.is_empty() && candidate.status != SessionStatus::Ended {
             self.record_recent_ancestors(&candidate.session_key, ancestor_tuples, event_ts);
@@ -5797,11 +5798,28 @@ impl ActorState {
         }
     }
 
-    fn record_session_host(&mut self, session_key: &str, envelope: &RawHookEnvelope) {
-        let Some(host) = SessionHost::from_hook(envelope) else {
+    /// `came_from` is the conversation the same process spoke of last.
+    fn record_session_host(&mut self, session_key: &str, envelope: &RawHookEnvelope, came_from: Option<String>) {
+        const KEPT_OPENINGS: usize = 8;
+        let Some(mut host) = SessionHost::from_hook(envelope) else {
             return;
         };
-        let before = self.session_hosts.insert(session_key.to_string(), host.clone());
+        let before = self.session_hosts.remove(session_key);
+        // Kept over an event that names no chat file.
+        host.opened_at_ms = before.as_ref().map(|b| b.opened_at_ms.clone()).unwrap_or_default();
+        if host.chat_file.is_some() {
+            let start = envelope.payload.get("source").and_then(|v| v.as_str());
+            let is_opened = match start.filter(|_| envelope.event_hint == "SessionStart") {
+                Some(source) => source == "resume",
+                None => came_from.is_some_and(|key| key != session_key && !self.child_to_parent.contains_key(&key)),
+            };
+            if is_opened {
+                host.opened_at_ms.push(envelope.received_at_ms);
+                let extra = host.opened_at_ms.len().saturating_sub(KEPT_OPENINGS);
+                host.opened_at_ms.drain(..extra);
+            }
+        }
+        self.session_hosts.insert(session_key.to_string(), host.clone());
         let is_known = before.is_some_and(|b| (b.process, &b.codex_home) == (host.process, &host.codex_home));
         if let Some(process) = host.process.filter(|_| !is_known) {
             let codex_home = host.codex_home.as_deref();
