@@ -183,6 +183,17 @@ herdall devices list
 herdall gate allow-device &lt;device-id&gt;</code></pre>
       </figure>
       <p>Then restart any Claude Code session that’s already open.</p>
+      <p>Replies to an agent that has finished are a separate right, and off too. When you turn them on, your message goes into the session you left open, as if you typed it there. Gemini CLI, Antigravity CLI and Grok Build need tmux for it.</p>
+      <figure class="code-figure">
+        <div class="code-figure-head">
+          <figcaption id="vps-replies-caption">Let one phone reply to open sessions</figcaption>
+          <button type="button" class="copy-button" command="--copy" commandfor="vps-replies-code" aria-label="Copy Let one phone reply to open sessions"><span data-copy-label>Copy</span></button><span class="visually-hidden" role="status"></span>
+        </div>
+        <pre role="region" aria-labelledby="vps-replies-caption" tabindex="0"><code id="vps-replies-code">herdall replies enable
+herdall devices list
+herdall replies allow-device &lt;device-id&gt;</code></pre>
+      </figure>
+      <p><code>herdall replies</code> shows who may reply. <code>herdall replies revoke-device</code> takes the right from one phone, and <code>herdall replies disable</code> turns it off for all.</p>
 
       <h2>Check on it</h2>
       <figure class="code-figure">

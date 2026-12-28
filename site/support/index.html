@@ -71,7 +71,7 @@
             "name": "How do I reply to an agent that has finished?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "On your Mac, open Settings -> Advanced and turn on Reply to open sessions under Replies. For your phone, also turn on Also from phones that may send messages, and set the phone to Watch, answer and send messages under Phones. Your reply then goes into the session you left open, as if you typed it there. Open OpenCode and Cline sessions again once, so they load the plugin. If you stopped Claude Code or Codex with Esc, type in its window to go on."
+              "text": "On your Mac, open Settings -> Advanced and turn on Reply to open sessions under Replies. For your phone, also turn on Also from phones that may send messages, and set the phone to Watch, answer and send messages under Phones. On Linux, run herdall replies enable, then herdall replies allow-device with your phone’s ID from herdall devices list. Your reply then goes into the session you left open, as if you typed it there. Open OpenCode and Cline sessions again once, so they load the plugin. If you stopped Claude Code or Codex with Esc, type in its window to go on."
             }
           },
           {
@@ -282,8 +282,15 @@ herdall pair</code></pre>
               <strong>Reply to open sessions</strong> under <strong>Replies</strong>. For your
               phone, also turn on <strong>Also from phones that may send messages</strong>, and set
               the phone to <strong>Watch, answer and send messages</strong> under
-              <strong>Phones</strong>. Your reply then goes into the session you left open, as if
-              you typed it there.
+              <strong>Phones</strong>.
+            </p>
+            <p>
+              On Linux, run <code>herdall replies enable</code>, then
+              <code>herdall replies allow-device</code> with your phone’s ID from
+              <code>herdall devices list</code>.
+            </p>
+            <p>
+              Your reply then goes into the session you left open, as if you typed it there.
             </p>
             <p>
               Open OpenCode and Cline sessions again once, so they load the plugin. If you stopped
