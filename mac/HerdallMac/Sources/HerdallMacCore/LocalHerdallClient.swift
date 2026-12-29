@@ -415,18 +415,19 @@ public final class LocalHerdallClient {
         }
     }
 
+    /// `kept_open` says that this app knows old news of open windows; without it the daemon leaves those out.
+    static func streamPath(detailSession: String?) -> String {
+        let path = "/v1/a2ui/stream?include_ended=false&kept_open=true"
+        guard let encoded = detailSession?.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else { return path }
+        return path + "&detail_session=\(encoded)"
+    }
+
     public func streamA2ui(
         detailSession: String?,
         onConnected: @Sendable @escaping () -> Void,
         onDataFrame: @Sendable @escaping (String) -> Void
     ) async throws {
-        var path = "/v1/a2ui/stream?include_ended=false"
-        if let ds = detailSession,
-           let encoded = ds.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)
-        {
-            path += "&detail_session=\(encoded)"
-        }
-        var req = try makeRequest(path: path)
+        var req = try makeRequest(path: Self.streamPath(detailSession: detailSession))
         req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
 
         let (bytes, resp) = try await streamSession.bytes(for: req)

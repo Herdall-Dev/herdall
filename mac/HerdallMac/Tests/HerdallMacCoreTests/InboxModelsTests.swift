@@ -928,6 +928,11 @@ final class InboxModelsTests: XCTestCase {
         XCTAssertTrue(again.withPage(HistoryResponse(), older: false).sessions.isEmpty)
     }
 
+    func testTheDaemonIsToldThatOldNewsIsUnderstood() {
+        XCTAssertEqual(LocalHerdallClient.streamPath(detailSession: nil), "/v1/a2ui/stream?include_ended=false&kept_open=true")
+        XCTAssertTrue(LocalHerdallClient.streamPath(detailSession: "claude:1").hasSuffix("&kept_open=true&detail_session=claude:1"))
+    }
+
     func testTheHistoryFollowsASessionThatWasBackInTheList() throws {
         let history = HistoryState(sessions: [
             try session("other", "ended", ageMin: 60, ["last_outcome_preview": "Other"]),

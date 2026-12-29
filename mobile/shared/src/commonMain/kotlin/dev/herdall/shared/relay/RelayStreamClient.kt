@@ -1115,13 +1115,7 @@ open class RelayStreamClient(
 
                                     // Immediately send encrypted `hello`
                                     val detailKey = getDetailSession()
-                                    val helloObj = buildJsonObject {
-                                        put("t", "hello")
-                                        put("device_token", config.deviceToken)
-                                        put("include_ended", includeEnded)
-                                        if (detailKey != null) put("detail_session", detailKey)
-                                        else put("detail_session", null as String?)
-                                    }
+                                    val helloObj = relayHello(config.deviceToken, includeEnded, detailKey)
                                     if (!enqueueEncrypted(helloObj)) {
                                         close(CloseReason(CloseReason.Codes.GOING_AWAY, "hello_send_failed"))
                                         break
@@ -1317,4 +1311,13 @@ open class RelayStreamClient(
         val path: String,
         val deferred: CompletableDeferred<FilePreviewResponse>,
     )
+}
+
+/** The first message to the computer. `kept_open`: this app knows old news of open windows. */
+internal fun relayHello(deviceToken: String, includeEnded: Boolean, detailSession: String?): JsonObject = buildJsonObject {
+    put("t", "hello")
+    put("device_token", deviceToken)
+    put("include_ended", includeEnded)
+    put("kept_open", true)
+    put("detail_session", detailSession)
 }

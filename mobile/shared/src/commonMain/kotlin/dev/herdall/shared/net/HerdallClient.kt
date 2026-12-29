@@ -285,11 +285,7 @@ open class HerdallClient(
             }
         }
         try {
-            val queryParts = mutableListOf("include_ended=$includeEnded")
-            if (!detailSession.isNullOrBlank()) {
-                queryParts.add("detail_session=${detailSession.encodeURLQueryComponent(encodeFull = true)}")
-            }
-            val url = "${baseUrl(host, config.tlsPort)}/v1/a2ui/stream?${queryParts.joinToString("&")}"
+            val url = "${baseUrl(host, config.tlsPort)}/v1/a2ui/stream?${a2uiStreamQuery(includeEnded, detailSession)}"
             client.prepareGet(url) {
                 header(HttpHeaders.Authorization, "Bearer ${config.deviceToken}")
                 header(HttpHeaders.Accept, "text/event-stream")
@@ -927,3 +923,8 @@ open class HerdallClient(
         }
     }
 }
+
+/** `kept_open` says that this app knows old news of open windows; without it the computer leaves those out. */
+internal fun a2uiStreamQuery(includeEnded: Boolean, detailSession: String?): String =
+    "include_ended=$includeEnded&kept_open=true" +
+        if (detailSession.isNullOrBlank()) "" else "&detail_session=${detailSession.encodeURLQueryComponent(encodeFull = true)}"

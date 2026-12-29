@@ -402,4 +402,17 @@ class DeliveryTest {
         assertEquals(SessionStatus.RUNNING, answered.status)
         assertFalse(answered.keptOpen)
     }
+
+    @Test
+    fun theComputerIsToldThatOldNewsIsUnderstood() {
+        assertEquals("include_ended=false&kept_open=true", dev.herdall.shared.net.a2uiStreamQuery(false, null))
+        assertEquals(
+            "include_ended=false&kept_open=true&detail_session=claude%3A1",
+            dev.herdall.shared.net.a2uiStreamQuery(false, "claude:1"),
+        )
+        assertEquals(
+            """{"t":"hello","device_token":"x","include_ended":false,"kept_open":true,"detail_session":null}""",
+            dev.herdall.shared.relay.relayHello("x", includeEnded = false, detailSession = null).toString(),
+        )
+    }
 }
