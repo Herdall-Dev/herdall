@@ -3535,6 +3535,7 @@ impl ActorState {
             self.store.apply_atomic(&candidate, None)?;
             self.seq = next_seq;
             self.retired_from_stream.remove(&sk);
+            self.mark_kept_open(&candidate, now_ms);
             self.sessions.insert(sk, candidate.clone());
             self.emit_stream_event(StreamEvent::SessionUpdated {
                 daemon_epoch: self.daemon_epoch.clone(),
@@ -5534,6 +5535,16 @@ impl ActorState {
             && !matches!(s.status, SessionStatus::Running | SessionStatus::WaitingInput)
     }
 
+    /// For a change that can make a session news without a new event (a pin, a usage-limit notice):
+    /// the change itself then goes out with the right mark, not the next sweep.
+    fn mark_kept_open(&mut self, s: &SessionSnapshot, now_ms: i64) {
+        if self.is_session_visible(s, now_ms) && !self.is_news(s, now_ms) {
+            self.kept_open.insert(s.session_key.clone(), s.last_event_at_ms);
+        } else {
+            self.kept_open.remove(&s.session_key);
+        }
+    }
+
     /// Moves sessions between news and "still open", and tells the clients about each move.
     fn refresh_kept_open(&mut self, now_ms: i64) {
         let mut moved = Vec::new();
@@ -5942,12 +5953,7 @@ impl ActorState {
             if is_visible {
                 self.retired_from_stream.remove(&session_key);
             }
-            // Pinning makes it news again, unpinning ends that: said with this very change.
-            if is_visible && !self.is_news(&candidate, now_ms) {
-                self.kept_open.insert(session_key.clone(), candidate.last_event_at_ms);
-            } else {
-                self.kept_open.remove(&session_key);
-            }
+            self.mark_kept_open(&candidate, now_ms);
             self.emit_stream_event(StreamEvent::SessionUpdated {
                 daemon_epoch: self.daemon_epoch.clone(),
                 seq: next_seq,
@@ -10198,6 +10204,13 @@ mod tests {
         assert_eq!(told(), [gone("failed")]);
         engine.set_session_pref("claude:failed".into(), Some(false), None, false, t0 + day).await.unwrap();
         assert_eq!(told(), [kept("failed")]);
+        // So does a usage-limit notice, which is no event of its own.
+        let notice = json!({
+            "session_id": "done", "cwd": "/tmp/demo", "hook_event_name": "Notification",
+            "notification_type": "quota_auto_resume_disabled", "message": "Auto-resume is off"
+        });
+        engine.ingest_and_wait(raw_env(AgentKind::Claude, "Notification", t0 + day, notice)).await.unwrap();
+        assert_eq!(told(), [gone("done")]);
 
         // The user's own "remove from list" beats an open window, until the next turn.
         engine.set_session_pref("claude:done".into(), None, None, true, t0 + day).await.unwrap();

@@ -417,6 +417,14 @@ impl MissionControlProjector {
                 if !self.sessions.contains_key(&session.session_key) {
                     let mut msgs = Vec::new();
                     self.push_derived_deltas(*seq, &mut msgs);
+                    // Not in the list, but its page can be open.
+                    if self.detail_created && self.detail_session.as_deref() == Some(session.session_key.as_str()) {
+                        msgs.push(A2uiMessage::update_data_model(
+                            session_detail_surface_id(&session.session_key),
+                            "/session",
+                            serde_json::to_value(session).unwrap_or(Value::Null),
+                        ));
+                    }
                     return msgs;
                 }
                 self.apply_stream_event(&StreamEvent::SessionRemoved {
@@ -922,6 +930,10 @@ mod tests {
             let left = value_of(proj.apply_stream_event(&update(2, "a")), "/sessions/a").unwrap();
             assert_eq!(serde_json::to_value(left).unwrap().is_null(), !knows);
             assert_eq!(value_of(proj.apply_stream_event(&update(3, "a")), "/sessions/a").is_some(), knows);
+            // Its open page goes on.
+            proj.set_detail_session(Some("a".into()));
+            proj.init_detail_surface(&session("a", true), vec![]);
+            assert!(value_of(proj.apply_stream_event(&update(4, "a")), "/session").is_some());
         }
     }
 
