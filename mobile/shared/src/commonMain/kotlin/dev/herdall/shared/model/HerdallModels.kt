@@ -409,6 +409,7 @@ data class HealthResponse(
         remoteIdleReplyEnabled = remoteIdleReplyEnabled,
         openReplyEnabled = openReplyEnabled,
         remoteOpenReplyEnabled = remoteOpenReplyEnabled,
+        historyEnabled = historyEnabled,
         filePreviewMode = filePreviewMode,
         longTurnNotifySecs = longTurnNotifySecs,
         alertHostTag = alertHostTag,
@@ -2087,7 +2088,7 @@ data class HistoryResponse(
     @SerialName("has_more") val hasMore: Boolean = false,
 )
 
-/** What the history page shows. */
+/** What the history page shows. Mirrored by `HistoryState` in `Models.swift`. */
 data class HistoryState(
     val sessions: List<SessionSnapshot> = emptyList(),
     val hasMore: Boolean = false,
@@ -2095,29 +2096,42 @@ data class HistoryState(
     /** The computer has answered at least once. */
     val isLoaded: Boolean = false,
     val error: String? = null,
+    /** The request that failed was for older sessions, not for the newest ones. */
+    val failedOlder: Boolean = false,
+    /** Loaded earlier and not on the pages now. Only so that an open one does not vanish. */
+    private val others: List<SessionSnapshot> = emptyList(),
 ) {
     /** Rows for the sessions that are not back in the list by now ([listed]). */
     fun rows(listed: Set<String>, nowMs: Long): List<InboxRow> =
         sessions.filter { it.sessionKey !in listed }
             .map { InboxPresenter.row(it, InboxSection.EARLIER, nowMs, hostName = null) }
 
-    fun session(sessionKey: String): SessionSnapshot? = sessions.firstOrNull { it.sessionKey == sessionKey }
+    fun session(sessionKey: String): SessionSnapshot? =
+        (sessions.asSequence() + others).firstOrNull { it.sessionKey == sessionKey }
 
-    /** The state after [page] arrived: added below when it is [older], else put in front of the older ones known. */
+    /** [detail] with the way a reply goes that the history knows: the computer keeps it only for listed sessions. */
+    fun withRoute(detail: SessionSnapshot): SessionSnapshot =
+        session(detail.sessionKey)?.let { detail.copy(replyRoute = it.replyRoute, keptOpen = true) } ?: detail
+
+    /**
+     * The state after [page] arrived: added below when it is [older], else the pages start over.
+     * A session can enter the history anywhere, so older pages from before could hide a gap.
+     */
     fun withPage(page: HistoryResponse, older: Boolean): HistoryState {
-        val oldest = page.sessions.lastOrNull()?.lastEventAtMs
-        val kept = when {
-            older -> emptyList()
-            // The page is all there is.
-            !page.hasMore || oldest == null -> emptyList()
-            else -> sessions.filter { it.lastEventAtMs < oldest }
-        }
-        val before = if (older) sessions else emptyList()
+        val shown = ((if (older) sessions else emptyList()) + page.sessions).distinctBy { it.sessionKey }
+        val keys = shown.mapTo(mutableSetOf()) { it.sessionKey }
         return HistoryState(
-            sessions = (before + page.sessions + kept).distinctBy { it.sessionKey },
-            hasMore = if (kept.isEmpty()) page.hasMore && page.sessions.isNotEmpty() else hasMore,
+            sessions = shown,
+            hasMore = page.hasMore && page.sessions.isNotEmpty(),
             isLoaded = true,
+            others = (sessions + others).filter { it.sessionKey !in keys }.distinctBy { it.sessionKey },
         )
+    }
+
+    /** Takes over what happened to sessions that were back in the list, so nothing older shows once they leave it. */
+    fun following(listed: Map<String, SessionSnapshot>): HistoryState {
+        fun List<SessionSnapshot>.updated() = map { listed[it.sessionKey]?.copy(keptOpen = true) ?: it }
+        return copy(sessions = sessions.updated().sortedByDescending { it.lastEventAtMs }, others = others.updated())
     }
 }
 

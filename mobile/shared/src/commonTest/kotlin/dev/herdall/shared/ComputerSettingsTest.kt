@@ -35,9 +35,11 @@ class ComputerSettingsTest {
         assertNull(old.alertHostTag)
         assertEquals(60L, old.announcesTurnsAfterSecs)
         val new = storeJson.decodeFromString<HealthResponse>(
-            """{"ok":true,"long_turn_notify_secs":0,"alert_host_tag":"cd3e173db37abb78"}""",
+            """{"ok":true,"long_turn_notify_secs":0,"alert_host_tag":"cd3e173db37abb78","history_enabled":true}""",
         ).toHostCapabilities()
         assertEquals(0L, new.announcesTurnsAfterSecs)
+        assertTrue(new.historyEnabled)
+        assertFalse(old.historyEnabled)
         assertEquals("cd3e173db37abb78", new.alertHostTag)
         val relay = storeJson.decodeFromString<HostCapabilities>("""{"long_turn_notify_secs":300,"alert_host_tag":"cd"}""")
         assertEquals(300L, relay.announcesTurnsAfterSecs)

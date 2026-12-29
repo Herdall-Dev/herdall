@@ -46,7 +46,7 @@ struct HistoryView: View {
                 if model.isOffline {
                     ActionLine(text: model.offlineText, action: L10n.commonRetry) { model.retryNow() }
                 } else if let error = history.error, !history.isBusy {
-                    ProblemLine(message: error, retry: { retry(history) })
+                    ProblemLine(message: error, retry: { model.retryHistory() })
                 } else if history.isBusy {
                     HStack {
                         Spacer()
@@ -70,9 +70,5 @@ struct HistoryView: View {
             model.loadHistory()
             try? await Task.sleep(for: .seconds(1))
         }
-    }
-
-    private func retry(_ history: HistoryState) {
-        if history.hasMore { model.loadOlderHistory() } else { model.loadHistory() }
     }
 }

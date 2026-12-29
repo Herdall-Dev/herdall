@@ -71,10 +71,7 @@ internal fun HistoryScreen(vm: HerdallAndroidViewModel, onBack: () -> Unit, onOp
                 }
                 history.isBusy -> Loading()
                 error != null -> Line(error) {
-                    TonalButton(
-                        stringResource(R.string.action_retry),
-                        if (history.hasMore) vm::loadOlderHistory else vm::loadHistory,
-                    )
+                    TonalButton(stringResource(R.string.action_retry), vm::retryHistory)
                 }
                 history.hasMore -> Line(null) {
                     TonalButton(stringResource(R.string.history_older), vm::loadOlderHistory)

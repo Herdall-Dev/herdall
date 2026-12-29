@@ -255,6 +255,7 @@ class HerdallAndroidViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadHistory() = controller.loadHistory()
     fun loadOlderHistory() = controller.loadOlderHistory()
+    fun retryHistory() = controller.retryHistory()
 
     fun clearHandoff() {
         _handoffTarget.value = null

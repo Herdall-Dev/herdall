@@ -184,7 +184,7 @@ class InboxModelsTest {
     }
 
     @Test
-    fun aNewHistoryPageKeepsTheOlderOnesThatWereLoaded() {
+    fun aNewHistoryPageStartsOverWithoutLosingAnOpenSession() {
         fun ended(key: String, ageMin: Long) = session(key, SessionStatus.ENDED, ageMin = ageMin)
         fun HistoryState.keys() = sessions.map { it.sessionKey }
         val first = HistoryState().withPage(HistoryResponse(listOf(ended("a", 1), ended("b", 2)), true), older = false)
@@ -193,11 +193,32 @@ class InboxModelsTest {
         val all = first.withPage(HistoryResponse(listOf(ended("b", 2), ended("c", 3))), older = true)
         assertEquals(listOf("a", "b", "c"), all.keys())
         assertFalse(all.hasMore)
+        // One may have come in behind the first page: it is asked for again.
         val again = all.withPage(HistoryResponse(listOf(ended("new", 0), ended("a", 1)), true), older = false)
-        assertEquals(listOf("new", "a", "b", "c"), again.keys())
-        assertFalse(again.hasMore)
-        assertEquals(listOf("new"), again.withPage(HistoryResponse(listOf(ended("new", 0))), older = false).keys())
+        assertEquals(listOf("new", "a"), again.keys())
+        assertTrue(again.hasMore)
+        assertEquals("c", again.session("c")?.sessionKey)
         assertTrue(again.withPage(HistoryResponse(), older = false).sessions.isEmpty())
+    }
+
+    @Test
+    fun theHistoryFollowsASessionThatWasBackInTheList() {
+        val history = HistoryState(
+            sessions = listOf(
+                session("other", SessionStatus.ENDED, outcome = "Other", ageMin = 60),
+                session("again", SessionStatus.ENDED, outcome = "Before", ageMin = 90).copy(replyRoute = "closed"),
+            ),
+        )
+        val live = session("again", SessionStatus.IDLE, outcome = "After", ageMin = 1).copy(replyRoute = "terminal")
+        val next = history.following(mapOf("again" to live, "new" to session("new", SessionStatus.IDLE)))
+        assertEquals(listOf("again", "other"), next.sessions.map { it.sessionKey })
+        assertEquals("After", next.session("again")?.lastOutcomePreview)
+        assertTrue(next.session("again")!!.keptOpen)
+        assertEquals(history, history.following(emptyMap()))
+
+        // The page of a session has no route of its own once it left the list.
+        assertEquals("closed", history.withRoute(live.copy(replyRoute = null)).replyRoute)
+        assertNull(history.withRoute(session("new", SessionStatus.IDLE)).replyRoute)
     }
 
     @Test

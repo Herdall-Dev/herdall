@@ -380,11 +380,26 @@ class DeliveryTest {
 
             client.pages.remove(80)
             client.page(80).complete(Result.success(HistoryResponse(listOf(ended("b", 80), ended("c", 70)))))
-            controller.loadOlderHistory()
+            controller.retryHistory()
             val all = settled()
             assertEquals(listOf("a", "b", "c"), all.sessions.map { it.sessionKey })
             assertFalse(all.hasMore)
             assertNull(all.error)
         }
+    }
+
+    @Test
+    fun aHistorySessionInTheSampleStoryCanBeAnsweredAndHandedOff() = check(FakeClient(), config = null) { controller ->
+        controller.enterDemoMode()
+        controller.loadHistory()
+        val key = controller.historyState.value.sessions.first().sessionKey
+        controller.requestHandoff(key)
+        assertEquals(key, controller.handoffState.value?.sessionKey)
+        controller.replyIdleSession(key, "Go on")
+        val answered = withContext(Dispatchers.Default) {
+            withTimeout(5_000) { controller.missionState.first { key in it.sessions } }
+        }.sessions.getValue(key)
+        assertEquals(SessionStatus.RUNNING, answered.status)
+        assertFalse(answered.keptOpen)
     }
 }

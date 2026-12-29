@@ -606,7 +606,9 @@ final class HerdallAppModel {
 
     /// The freshest snapshot of a session: the open detail first, then the list, then the history.
     func session(_ key: String) -> SessionSnapshot? {
-        if let detail = detailState?.session, detail.sessionKey == key { return detail }
+        if let detail = detailState?.session, detail.sessionKey == key {
+            return isListed(key) ? detail : historyState.withRoute(detail: detail)
+        }
         return missionState.sessions[key] ?? historyState.session(sessionKey: key)
     }
 
@@ -616,6 +618,8 @@ final class HerdallAppModel {
     func loadHistory() { controller.loadHistory() }
 
     func loadOlderHistory() { controller.loadOlderHistory() }
+
+    func retryHistory() { controller.retryHistory() }
 
     func confirm(_ text: String, symbol: String = "checkmark") {
         confirmationTask?.cancel()

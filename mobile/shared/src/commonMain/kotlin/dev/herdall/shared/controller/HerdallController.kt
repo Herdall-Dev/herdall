@@ -60,6 +60,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -1745,14 +1746,25 @@ class HerdallController(
         }
     }
 
+    init {
+        scope.launch {
+            store.missionState.collect { mission -> _historyState.update { it.following(mission.sessions) } }
+        }
+    }
+
     /** Loads the newest page of the history again; what is on screen stays until it is here. */
     fun loadHistory() = requestHistory(older = false)
 
     fun loadOlderHistory() = requestHistory(older = true)
 
+    /** Repeats the request that failed. */
+    fun retryHistory() = requestHistory(older = _historyState.value.failedOlder)
+
     private fun requestHistory(older: Boolean) {
         if (_isDemoMode.value) {
-            _historyState.value = HistoryState(sessions = DemoMissionData.history(), isLoaded = true)
+            if (!_historyState.value.isLoaded) {
+                _historyState.value = HistoryState(sessions = DemoMissionData.history(), isLoaded = true)
+            }
             return
         }
         val before = _historyState.value
@@ -1762,7 +1774,7 @@ class HerdallController(
         }
         val (cfg, transport) = target
         if (cfg == null) return
-        _historyState.value = before.copy(isBusy = true, error = null)
+        _historyState.update { it.copy(isBusy = true, error = null) }
         val beforeMs = if (older) before.sessions.lastOrNull()?.lastEventAtMs else null
         scope.launch {
             val res = when (transport) {
@@ -1776,12 +1788,10 @@ class HerdallController(
             lock.withLock {
                 if (request != historyRequest) return@withLock
                 res.onSuccess { page ->
-                    _historyState.value = before.withPage(page, older)
+                    _historyState.update { it.withPage(page, older) }
                 }.onFailure { err ->
-                    _historyState.value = before.copy(
-                        isBusy = false,
-                        error = hostProblemText(err, HostAction.HISTORY),
-                    )
+                    val text = hostProblemText(err, HostAction.HISTORY)
+                    _historyState.update { it.copy(isBusy = false, error = text, failedOlder = older) }
                     if (err is DeviceRevokedException) handleRevoked()
                 }
             }
@@ -1935,7 +1945,8 @@ class HerdallController(
         val request = lock.withLock { ++handoffRequest }
         if (_isDemoMode.value) {
             val mission = store.missionState.value
-            val sess = sessionKey?.let { mission.sessions[it] } ?: mission.stageSessions.firstOrNull()
+            val sess = if (sessionKey == null) mission.stageSessions.firstOrNull()
+            else mission.sessions[sessionKey] ?: _historyState.value.session(sessionKey)
             if (sess == null) {
                 _handoffError.value = HerdallSharedStrings.hostProblem(HostProblem.SESSION_GONE, HostAction.BRIEF)
                 return

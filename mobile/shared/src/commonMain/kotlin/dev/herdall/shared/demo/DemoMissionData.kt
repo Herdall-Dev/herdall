@@ -579,6 +579,7 @@ object DemoMissionData {
         waiting = null,
         lastTurnDurationMs = null,
         replyRoute = null,
+        keptOpen = false,
         statusChangedAtMs = now,
         lastEventAtMs = now,
         digest = session.digest?.copy(phase = ActivityPhase.EDITING, headline = headline),
