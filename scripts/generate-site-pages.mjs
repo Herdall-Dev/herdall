@@ -1045,7 +1045,7 @@ herdall relay url https://your-relay.example.com`,
           <li><strong>History:</strong> A new button next to the settings on iPhone, Android and Mac shows the sessions of the last 30 days that were closed or that you removed. After 7 days only the summary is left.</li>
           <li><strong>Claude Desktop:</strong> A session stays until you archive it, or until you haven’t used it for 7 days.</li>
           <li><strong>Where Herdall Can’t Tell:</strong> In Cursor, Windsurf, Cline in VS Code, and the Antigravity and Grok apps, Herdall doesn’t know what’s still open. Finished sessions leave the list after a while, as before, and are now in the history.</li>
-          <li><strong>Update Both:</strong> You need 1.3.0 on your computer and on your phone to see this there.</li>
+          <li><strong>Update Both:</strong> You need 1.3.0 on your computer and on your phone to see this there. The stores can get the phone update a few days later.</li>
         </ul>
       </section>
       <section class="changelog-entry">
