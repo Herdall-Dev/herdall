@@ -11,6 +11,7 @@ import dev.herdall.shared.model.FilePreviewResponse
 import dev.herdall.shared.model.GateDecision
 import dev.herdall.shared.model.GateExtendResponse
 import dev.herdall.shared.model.HandoffResponse
+import dev.herdall.shared.model.HistoryResponse
 import dev.herdall.shared.model.HealthResponse
 import dev.herdall.shared.model.HostCapabilities
 import dev.herdall.shared.model.HostRefusedException
@@ -589,6 +590,30 @@ open class HerdallClient(
                 )
             }
             Result.success(Unit)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
+        } finally {
+            client.close()
+        }
+    }
+
+    /** One page of the sessions that left the list; [beforeMs] is the last event of the oldest known one. */
+    open suspend fun fetchHistory(config: PairedHostConfig, host: String, beforeMs: Long?): Result<HistoryResponse> {
+        val client = clientFactory(config.fingerprintB64Url, 5_000L, 10_000L)
+        return try {
+            val query = beforeMs?.let { "?before_ms=$it" }.orEmpty()
+            val resp = client.get("${baseUrl(host, config.tlsPort)}/v1/history$query") {
+                header(HttpHeaders.Authorization, "Bearer ${config.deviceToken}")
+            }
+            when (resp.status) {
+                HttpStatusCode.OK -> Result.success(json.decodeFromString<HistoryResponse>(resp.bodyAsText()))
+                HttpStatusCode.Unauthorized -> Result.failure(DeviceRevokedException())
+                else -> Result.failure(
+                    HerdallHttpException(resp.status.value, "History unavailable (HTTP ${resp.status.value})")
+                )
+            }
         } catch (ce: CancellationException) {
             throw ce
         } catch (t: Throwable) {

@@ -17,6 +17,7 @@ import dev.herdall.shared.model.FilePreviewResult
 import dev.herdall.shared.model.GateDecision
 import dev.herdall.shared.model.HandoffCandidate
 import dev.herdall.shared.model.HandoffResponse
+import dev.herdall.shared.model.HistoryState
 import dev.herdall.shared.model.HostAction
 import dev.herdall.shared.model.HostCapabilities
 import dev.herdall.shared.model.HostNoReplyException
@@ -219,6 +220,11 @@ class HerdallController(
     private val _handoffError = MutableStateFlow<String?>(null)
     val handoffError: StateFlow<String?> = _handoffError.asStateFlow()
 
+    /** Counts history requests: an answer for another computer or to an older request is dropped. */
+    private var historyRequest = 0
+    private val _historyState = MutableStateFlow(HistoryState())
+    val historyState: StateFlow<HistoryState> = _historyState.asStateFlow()
+
     private val _discoveredLanHost = MutableStateFlow<String?>(null)
     val discoveredLanHost: StateFlow<String?> = _discoveredLanHost.asStateFlow()
 
@@ -250,6 +256,7 @@ class HerdallController(
             remoteIdleReplyEnabled = true,
             openReplyEnabled = true,
             remoteOpenReplyEnabled = true,
+            historyEnabled = true,
             filePreviewMode = "all_touched",
         )
         val demoState = DemoMissionData.buildInitialMissionState()
@@ -262,6 +269,7 @@ class HerdallController(
         _isDemoMode.value = false
         _hostCapabilities.value = HostCapabilities()
         clearHandoff()
+        clearHistory()
         store.reset()
         val cfg = _pairedHost.value
         if (cfg == null) {
@@ -562,6 +570,7 @@ class HerdallController(
                 lanProbeBackoff.clear()
                 _hostCapabilities.value = HostCapabilities()
                 clearHandoff()
+                clearHistory()
                 clearError()
                 recomputeFcmSyncedLocked()
                 store.reset()
@@ -608,6 +617,7 @@ class HerdallController(
             lanProbeBackoff.clear()
             _hostCapabilities.value = HostCapabilities()
             clearHandoff()
+            clearHistory()
             clearError()
             recomputeFcmSyncedLocked()
             store.setWatchedDetailSession(null)
@@ -669,6 +679,7 @@ class HerdallController(
         lanProbeBackoff.clear()
         _hostCapabilities.value = HostCapabilities()
         clearHandoff()
+        clearHistory()
         store.setWatchedDetailSession(null)
         store.reset()
         val nextActive = persistFleetLocked(remaining, remaining.firstOrNull()?.hostId)
@@ -713,7 +724,7 @@ class HerdallController(
             mutateDemoSessions { map ->
                 map[sessionKey]?.let { map[sessionKey] = DemoMissionData.withFreshGate(it, DemoMissionData.nowMs()) }
             }
-            val sess = missionState.value.sessions[sessionKey]
+            val sess = missionState.value.sessions[sessionKey] ?: _historyState.value.session(sessionKey)
             store.setDirectDetailState(sess?.let { DemoMissionData.buildDetailState(it) })
             return
         }
@@ -1386,13 +1397,13 @@ class HerdallController(
     fun replyIdleSession(sessionKey: String, text: String): Boolean {
         val clean = text.trim()
         if (clean.isEmpty()) return false
-        val agentName = missionState.value.sessions[sessionKey]?.plainAgentName
-            ?: HerdallSharedStrings.genericAgentName()
+        val known = missionState.value.sessions[sessionKey] ?: _historyState.value.session(sessionKey)
+        val agentName = known?.plainAgentName ?: HerdallSharedStrings.genericAgentName()
         if (_isDemoMode.value) {
             _messageDelivered.value = true
             _actionError.value = null
             mutateDemoSessions { map ->
-                map[sessionKey]?.let { map[sessionKey] = DemoMissionData.afterReply(it, clean, DemoMissionData.nowMs()) }
+                known?.let { map[sessionKey] = DemoMissionData.afterReply(it, clean, DemoMissionData.nowMs()) }
             }
             _inboxNotice.value = HerdallSharedStrings.replyResumedNotice(agentName, demo = true)
             return true
@@ -1732,6 +1743,54 @@ class HerdallController(
                 lock.withLock { _ruleRevokeBusyKeys.value = _ruleRevokeBusyKeys.value - busyKey }
             }
         }
+    }
+
+    /** Loads the newest page of the history again; what is on screen stays until it is here. */
+    fun loadHistory() = requestHistory(older = false)
+
+    fun loadOlderHistory() = requestHistory(older = true)
+
+    private fun requestHistory(older: Boolean) {
+        if (_isDemoMode.value) {
+            _historyState.value = HistoryState(sessions = DemoMissionData.history(), isLoaded = true)
+            return
+        }
+        val before = _historyState.value
+        if (older && (before.isBusy || !before.hasMore)) return
+        val (request, target) = lock.withLock {
+            ++historyRequest to (_pairedHost.value to activeTransport)
+        }
+        val (cfg, transport) = target
+        if (cfg == null) return
+        _historyState.value = before.copy(isBusy = true, error = null)
+        val beforeMs = if (older) before.sessions.lastOrNull()?.lastEventAtMs else null
+        scope.launch {
+            val res = when (transport) {
+                is ActiveTransport.Relay -> transport.handle.fetchHistory(beforeMs)
+                is ActiveTransport.Direct -> client.fetchHistory(cfg, transport.host, beforeMs)
+                null -> {
+                    val h = lock.withLock { activeHost ?: cfg.hosts.firstOrNull() }
+                    if (h != null) client.fetchHistory(cfg, h, beforeMs) else Result.failure(HostUnreachableException())
+                }
+            }
+            lock.withLock {
+                if (request != historyRequest) return@withLock
+                res.onSuccess { page ->
+                    _historyState.value = before.withPage(page, older)
+                }.onFailure { err ->
+                    _historyState.value = before.copy(
+                        isBusy = false,
+                        error = hostProblemText(err, HostAction.HISTORY),
+                    )
+                    if (err is DeviceRevokedException) handleRevoked()
+                }
+            }
+        }
+    }
+
+    private fun clearHistory() = lock.withLock {
+        historyRequest++
+        _historyState.value = HistoryState()
     }
 
     fun clearHandoff() = lock.withLock {

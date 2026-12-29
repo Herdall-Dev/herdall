@@ -18,6 +18,8 @@ import dev.herdall.shared.model.GateQuestionItem
 import dev.herdall.shared.model.GateQuestionOption
 import dev.herdall.shared.model.HandoffCandidate
 import dev.herdall.shared.model.HandoffResponse
+import dev.herdall.shared.model.HistoryResponse
+import dev.herdall.shared.model.HistoryState
 import dev.herdall.shared.model.HostCapabilities
 import dev.herdall.shared.model.InboxFormat
 import dev.herdall.shared.model.InboxSection
@@ -159,6 +161,59 @@ class InboxModelsTest {
             state(session("run", SessionStatus.RUNNING)).inboxSections(emptyMap(), now).map { it.section },
         )
         assertTrue(state().inboxSections(emptyMap(), now).isEmpty())
+    }
+
+    @Test
+    fun oldNewsOfAnOpenWindowIsEarlierHoweverItEnded() {
+        val mission = state(
+            session("done", SessionStatus.IDLE, outcome = "All good").copy(keptOpen = true),
+            session("err", SessionStatus.ERROR, error = "Boom").copy(keptOpen = true),
+            session("wait", SessionStatus.WAITING_INPUT, waiting = waitingSince(1)).copy(keptOpen = true),
+        )
+        val groups = mission.inboxSections(emptyMap(), now)
+        assertEquals(listOf(InboxSection.NEEDS_YOU, InboxSection.EARLIER), groups.map { it.section })
+        assertEquals(setOf("done", "err"), groups[1].rows.map { it.sessionKey }.toSet())
+        assertTrue(groups[1].rows.none { it.isUnread })
+        assertTrue(mission.dismissibleErrorSessions.isEmpty())
+        // The page of the session still says how it ended.
+        val failed = session("err", SessionStatus.ERROR, error = "Boom")
+        assertEquals(
+            failed.detailStatusLine("studio-mac", now),
+            failed.copy(keptOpen = true).detailStatusLine("studio-mac", now),
+        )
+    }
+
+    @Test
+    fun aNewHistoryPageKeepsTheOlderOnesThatWereLoaded() {
+        fun ended(key: String, ageMin: Long) = session(key, SessionStatus.ENDED, ageMin = ageMin)
+        fun HistoryState.keys() = sessions.map { it.sessionKey }
+        val first = HistoryState().withPage(HistoryResponse(listOf(ended("a", 1), ended("b", 2)), true), older = false)
+        assertEquals(listOf("a", "b"), first.keys())
+        assertTrue(first.hasMore && first.isLoaded)
+        val all = first.withPage(HistoryResponse(listOf(ended("b", 2), ended("c", 3))), older = true)
+        assertEquals(listOf("a", "b", "c"), all.keys())
+        assertFalse(all.hasMore)
+        val again = all.withPage(HistoryResponse(listOf(ended("new", 0), ended("a", 1)), true), older = false)
+        assertEquals(listOf("new", "a", "b", "c"), again.keys())
+        assertFalse(again.hasMore)
+        assertEquals(listOf("new"), again.withPage(HistoryResponse(listOf(ended("new", 0))), older = false).keys())
+        assertTrue(again.withPage(HistoryResponse(), older = false).sessions.isEmpty())
+    }
+
+    @Test
+    fun historyRowsLeaveOutWhatIsBackInTheList() {
+        val history = HistoryState(
+            sessions = listOf(
+                session("back", SessionStatus.IDLE, outcome = "All good"),
+                session("gone", SessionStatus.ENDED, outcome = "Shipped", ageMin = 3 * 24 * 60),
+            ),
+        )
+        val row = history.rows(setOf("back"), now).single()
+        assertEquals(listOf("gone", "3d", "Shipped"), listOf(row.sessionKey, row.timeLabel, row.line))
+        assertFalse(row.isUnread)
+        assertEquals("back", history.session("back")?.sessionKey)
+        assertNull(history.session("other"))
+        assertTrue(DemoMissionData.history(now).all { it.keptOpen && it.replyRoute == "closed" })
     }
 
     @Test

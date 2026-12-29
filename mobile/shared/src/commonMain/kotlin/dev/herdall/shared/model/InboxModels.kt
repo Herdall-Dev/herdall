@@ -336,6 +336,7 @@ internal object InboxPresenter {
 
     fun section(session: SessionSnapshot, seenOutcomes: Map<String, Long>): InboxSection = when {
         session.status == SessionStatus.WAITING_INPUT -> InboxSection.NEEDS_YOU
+        session.keptOpen -> InboxSection.EARLIER
         session.status == SessionStatus.ERROR -> InboxSection.FAILED
         session.status == SessionStatus.RUNNING -> InboxSection.WORKING
         hasUnseenOutcome(session, seenOutcomes) -> InboxSection.DONE
@@ -431,8 +432,8 @@ internal object InboxPresenter {
     }
 
     fun detailStatus(session: SessionSnapshot, hostName: String?, nowMs: Long): String {
-        // Seen or unseen makes no difference to the words here: both finished.
-        val section = section(session, emptyMap())
+        // Seen or unseen makes no difference to the words here: both finished. How it ended does.
+        val section = section(session.copy(keptOpen = false), emptyMap())
         val since = sinceMs(session, section)
         if (since <= 0L) return agentOnHost(session, hostName)
         val minutes = InboxFormat.minutesBetween(since, nowMs)

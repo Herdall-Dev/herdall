@@ -8,6 +8,7 @@ import dev.herdall.shared.model.FilePreviewResponse
 import dev.herdall.shared.model.GateDecision
 import dev.herdall.shared.model.GateExtendResponse
 import dev.herdall.shared.model.HandoffResponse
+import dev.herdall.shared.model.HistoryResponse
 import dev.herdall.shared.model.HostCapabilities
 import dev.herdall.shared.model.HostNoReplyException
 import dev.herdall.shared.model.HostProblem
@@ -142,6 +143,8 @@ interface RelaySessionHandle {
         targetAgent: AgentKind,
     ): Result<Unit>
     suspend fun fetchHandoff(sessionKey: String?, targetAgent: AgentKind?): Result<HandoffResponse>
+    suspend fun fetchHistory(beforeMs: Long?): Result<HistoryResponse> =
+        Result.failure(UnsupportedOperationException("History is not supported on this relay handle"))
     suspend fun fetchFilePreview(
         sessionKey: String,
         path: String,
@@ -453,6 +456,7 @@ open class RelayStreamClient(
                 var pendingHandshake: PendingHandshake? = null
                 val pendingRpcs = mutableMapOf<String, CompletableDeferred<Result<Unit>>>()
                 val pendingHandoffs = mutableMapOf<String, CompletableDeferred<Result<HandoffResponse>>>()
+                val pendingHistories = mutableMapOf<String, CompletableDeferred<Result<HistoryResponse>>>()
                 val pendingGateExtends = mutableMapOf<String, CompletableDeferred<Result<GateExtendResponse>>>()
                 val pendingFilePreviews = mutableMapOf<String, PendingFilePreview>()
                 var rpcCounter = 0L
@@ -466,6 +470,12 @@ open class RelayStreamClient(
                         geCopy
                     }
                     for (d in gateExtendsToFail) {
+                        d.complete(Result.failure(HostNoReplyException(reason)))
+                    }
+                    val historiesToFail = cipherMutex.withLock {
+                        pendingHistories.values.toList().also { pendingHistories.clear() }
+                    }
+                    for (d in historiesToFail) {
                         d.complete(Result.failure(HostNoReplyException(reason)))
                     }
                     val (toFail, handoffsToFail, previewsToFail) = cipherMutex.withLock {
@@ -898,6 +908,30 @@ open class RelayStreamClient(
                             }
                     }
 
+                    override suspend fun fetchHistory(beforeMs: Long?): Result<HistoryResponse> {
+                        val (callId, deferred) = cipherMutex.withLock {
+                            rpcCounter += 1L
+                            val id = "r-hist-$rpcCounter"
+                            val d = CompletableDeferred<Result<HistoryResponse>>()
+                            pendingHistories[id] = d
+                            id to d
+                        }
+                        val obj = buildJsonObject {
+                            put("t", "history_req")
+                            put("call_id", callId)
+                            if (beforeMs != null) put("before_ms", beforeMs)
+                        }
+                        if (!enqueueEncrypted(obj)) {
+                            cipherMutex.withLock { pendingHistories.remove(callId) }
+                            return Result.failure(HostUnreachableException("Relay session not ready"))
+                        }
+                        return withTimeoutOrNull(10_000L) { deferred.await() }
+                            ?: run {
+                                cipherMutex.withLock { pendingHistories.remove(callId) }
+                                Result.failure(HostNoReplyException("Relay history request timed out"))
+                            }
+                    }
+
                     override suspend fun fetchFilePreview(
                         sessionKey: String,
                         path: String,
@@ -1135,6 +1169,19 @@ open class RelayStreamClient(
                                                     deferred.complete(Result.failure(HostRefusedException(code, err ?: "Handoff unavailable")))
                                                 }
                                             }
+                                        }
+                                        "history_res" -> {
+                                            val callId = inner["call_id"]?.jsonPrimitive?.contentOrNull ?: continue
+                                            val deferred = cipherMutex.withLock { pendingHistories.remove(callId) } ?: continue
+                                            val page = inner["history"]?.let { elem ->
+                                                runCatching { json.decodeFromJsonElement<HistoryResponse>(elem) }.getOrNull()
+                                            }
+                                            val code = inner["error_code"]?.jsonPrimitive?.contentOrNull
+                                            val err = inner["error"]?.jsonPrimitive?.contentOrNull
+                                            deferred.complete(
+                                                if (page != null) Result.success(page)
+                                                else Result.failure(HostRefusedException(code, err ?: "History unavailable"))
+                                            )
                                         }
                                         "file_preview_res" -> {
                                             val callId = inner["call_id"]?.jsonPrimitive?.contentOrNull ?: continue

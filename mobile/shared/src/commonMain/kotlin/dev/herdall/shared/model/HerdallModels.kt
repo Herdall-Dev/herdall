@@ -296,7 +296,7 @@ data class CatchUpDigest(
                     waiting++
                     if (notes.size < 4) notes.add("${s.displayTitle} waiting for input")
                 }
-                if (s.status == SessionStatus.ERROR) {
+                if (s.status == SessionStatus.ERROR && !s.keptOpen) {
                     errors++
                     if (s.isQuotaLimitError) quotaHit++
                     if (notes.size < 4) notes.add("${s.displayTitle} hit an error")
@@ -336,6 +336,8 @@ data class HostCapabilities(
     @SerialName("open_reply_enabled") val openReplyEnabled: Boolean = false,
     /** This phone may send them. */
     @SerialName("remote_open_reply_enabled") val remoteOpenReplyEnabled: Boolean = false,
+    /** The computer can tell its older sessions. */
+    @SerialName("history_enabled") val historyEnabled: Boolean = false,
     @SerialName("file_preview_mode") val filePreviewMode: String? = null,
     /** Null for computers from before this was sent. Read it with [announcesTurnsAfterSecs]. */
     @SerialName("long_turn_notify_secs") val longTurnNotifySecs: Long? = null,
@@ -389,6 +391,8 @@ data class HealthResponse(
     @SerialName("open_reply_enabled") val openReplyEnabled: Boolean = false,
     /** This phone may send them. */
     @SerialName("remote_open_reply_enabled") val remoteOpenReplyEnabled: Boolean = false,
+    /** The computer can tell its older sessions. */
+    @SerialName("history_enabled") val historyEnabled: Boolean = false,
     @SerialName("file_preview_mode") val filePreviewMode: String? = null,
     @SerialName("file_preview_remote_enabled") val filePreviewRemoteEnabled: Boolean = false,
     @SerialName("long_turn_notify_secs") val longTurnNotifySecs: Long? = null,
@@ -1281,6 +1285,11 @@ data class SessionSnapshot(
      * open-ended on the wire. Null while it works or waits, and always for older computers.
      */
     @SerialName("reply_route") val replyRoute: String? = null,
+    /**
+     * Old news, only here because the session is still open on the computer (or from the history).
+     * It is filed under "earlier" and never counted or announced.
+     */
+    @SerialName("kept_open") val keptOpen: Boolean = false,
 ) {
     /** Non-expired active low-risk allow rules sorted by soonest expiry then pattern. */
     fun visibleAllowRules(nowMs: Long): List<ActiveAllowRuleInfo> =
@@ -2071,6 +2080,47 @@ enum class TransportKind {
 
 }
 
+/** One page of the sessions that left the list, newest first (`GET /v1/history`). */
+@Serializable
+data class HistoryResponse(
+    val sessions: List<SessionSnapshot> = emptyList(),
+    @SerialName("has_more") val hasMore: Boolean = false,
+)
+
+/** What the history page shows. */
+data class HistoryState(
+    val sessions: List<SessionSnapshot> = emptyList(),
+    val hasMore: Boolean = false,
+    val isBusy: Boolean = false,
+    /** The computer has answered at least once. */
+    val isLoaded: Boolean = false,
+    val error: String? = null,
+) {
+    /** Rows for the sessions that are not back in the list by now ([listed]). */
+    fun rows(listed: Set<String>, nowMs: Long): List<InboxRow> =
+        sessions.filter { it.sessionKey !in listed }
+            .map { InboxPresenter.row(it, InboxSection.EARLIER, nowMs, hostName = null) }
+
+    fun session(sessionKey: String): SessionSnapshot? = sessions.firstOrNull { it.sessionKey == sessionKey }
+
+    /** The state after [page] arrived: added below when it is [older], else put in front of the older ones known. */
+    fun withPage(page: HistoryResponse, older: Boolean): HistoryState {
+        val oldest = page.sessions.lastOrNull()?.lastEventAtMs
+        val kept = when {
+            older -> emptyList()
+            // The page is all there is.
+            !page.hasMore || oldest == null -> emptyList()
+            else -> sessions.filter { it.lastEventAtMs < oldest }
+        }
+        val before = if (older) sessions else emptyList()
+        return HistoryState(
+            sessions = (before + page.sessions + kept).distinctBy { it.sessionKey },
+            hasMore = if (kept.isEmpty()) page.hasMore && page.sessions.isNotEmpty() else hasMore,
+            isLoaded = true,
+        )
+    }
+}
+
 const val MAX_SEEN_OUTCOMES: Int = 200
 
 /**
@@ -2078,6 +2128,7 @@ const val MAX_SEEN_OUTCOMES: Int = 200
  * that has not yet been acknowledged at its current [SessionSnapshot.lastEventAtMs].
  */
 fun hasUnseenOutcome(session: SessionSnapshot, seenOutcomes: Map<String, Long>): Boolean {
+    if (session.keptOpen) return false
     if (session.status == SessionStatus.WAITING_INPUT || session.status == SessionStatus.ERROR) return false
     if (!session.isCompletedState && session.status != SessionStatus.IDLE) return false
     val hasOutcome = session.outcomeClosingQuestion != null ||

@@ -21,6 +21,7 @@ enum class HostAction {
     REPLY,
     BRIEF,
     CLEAR_ERROR,
+    HISTORY,
     OTHER;
 
     /** Doing it twice would do it twice, so an unknown result must be checked on the computer first. */

@@ -185,7 +185,7 @@ object LiveSurfaceProjector {
         val active = needsYou + failed + working
         val shown = active.ifEmpty {
             (rows(InboxSection.DONE) + rows(InboxSection.EARLIER))
-                .filter { it.sessionKey == lastActiveSessionKey }
+                .filter { it.sessionKey == lastActiveSessionKey && !it.session.keptOpen }
         }
         if (shown.isEmpty()) return null
 

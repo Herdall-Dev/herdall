@@ -316,6 +316,7 @@ internal object HerdallSharedStrings {
                 HostAction.REPLY -> "Your reply was not accepted. Try again."
                 HostAction.BRIEF -> "Couldn't prepare the brief. Try again."
                 HostAction.CLEAR_ERROR -> "Couldn't clear the error. Try again."
+                HostAction.HISTORY -> "Couldn't load the history. Try again."
                 HostAction.OTHER -> "That did not work. Try again."
             }
         }
@@ -364,6 +365,7 @@ internal object HerdallSharedStrings {
                 HostAction.REPLY -> "Yanıtın kabul edilmedi. Tekrar dene."
                 HostAction.BRIEF -> "Özet hazırlanamadı. Tekrar dene."
                 HostAction.CLEAR_ERROR -> "Hata temizlenemedi. Tekrar dene."
+                HostAction.HISTORY -> "Geçmiş yüklenemedi. Tekrar dene."
                 HostAction.OTHER -> "Bu işlem olmadı. Tekrar dene."
             }
         }

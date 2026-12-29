@@ -87,6 +87,50 @@ object DemoMissionData {
         return rebuildState(sessions.associateBy { it.sessionKey }, quotas(now), FLIGHT_LOG)
     }
 
+    /** Sessions of the sample story that left the list. */
+    fun history(now: Long = nowMs()): List<SessionSnapshot> {
+        fun ended(
+            id: String, agent: AgentKind, repo: String, title: String, ask: String, result: String, hoursAgo: Long,
+        ) = SessionSnapshot(
+            sessionKey = "demo:history-$id",
+            agent = agent,
+            surface = AgentSurface.CLI,
+            projectName = repo,
+            projectRoot = "/Users/demo/code/$repo",
+            repoRoot = "/Users/demo/code/$repo",
+            gitBranch = "main",
+            status = SessionStatus.ENDED,
+            agentTitle = title,
+            initialGoal = ask,
+            lastPromptPreview = ask,
+            lastOutcomePreview = result,
+            lastOutcomeDetail = result,
+            replyRoute = "closed",
+            keptOpen = true,
+            startedAtMs = now - (hoursAgo * 60 + 20) * MIN,
+            statusChangedAtMs = now - hoursAgo * 60 * MIN,
+            lastEventAtMs = now - hoursAgo * 60 * MIN,
+            lastTurnDurationMs = 11 * MIN,
+        )
+        return listOf(
+            ended(
+                "flaky", AgentKind.CLAUDE, "api-gateway", "Fix the flaky login test",
+                "The login test fails about once in ten runs. Find out why and fix it.",
+                "The test shared one clock with two others. It has its own now and passed 200 runs.", 5,
+            ),
+            ended(
+                "icons", AgentKind.CODEX, "landing", "Shrink the icon files",
+                "Make the icons on the landing page smaller without changing how they look.",
+                "All 34 icons are SVG now. The page loads 410 KB less.", 26,
+            ),
+            ended(
+                "backup", AgentKind.ANTIGRAVITY, "ops-scripts", "Check the nightly backup",
+                "Does the nightly backup still work? Restore one to a scratch database.",
+                "Last night's backup restored without errors in 4 minutes.", 73,
+            ),
+        )
+    }
+
     // The longest wait comes first in the inbox, so the request a visitor can answer waits longest.
     private fun login(now: Long): SessionSnapshot = SessionSnapshot(
         sessionKey = LOGIN_KEY,

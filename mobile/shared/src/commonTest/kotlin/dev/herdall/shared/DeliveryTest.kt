@@ -6,7 +6,11 @@ import dev.herdall.shared.i18n.HerdallLocalization
 import dev.herdall.shared.model.AgentKind
 import dev.herdall.shared.model.ConnectionState
 import dev.herdall.shared.model.GateDecision
+import dev.herdall.shared.model.AgentSurface
 import dev.herdall.shared.model.HandoffResponse
+import dev.herdall.shared.model.HistoryResponse
+import dev.herdall.shared.model.SessionSnapshot
+import dev.herdall.shared.model.SessionStatus
 import dev.herdall.shared.model.PairedHostConfig
 import dev.herdall.shared.model.PairedHostsStoreState
 import dev.herdall.shared.model.SteeringMode
@@ -48,6 +52,16 @@ class DeliveryTest {
             sessionKey: String?,
             targetAgent: AgentKind?,
         ): Result<HandoffResponse> = brief(targetAgent).await()
+
+        val pages = mutableMapOf<Long?, CompletableDeferred<Result<HistoryResponse>>>()
+
+        fun page(beforeMs: Long?) = pages.getOrPut(beforeMs) { CompletableDeferred() }
+
+        override suspend fun fetchHistory(
+            config: PairedHostConfig,
+            host: String,
+            beforeMs: Long?,
+        ): Result<HistoryResponse> = page(beforeMs).await()
 
         override suspend fun decideGate(
             config: PairedHostConfig,
@@ -334,6 +348,43 @@ class DeliveryTest {
             assertTrue(controller.steeringBusy.value)
             client.steeringGate!!.complete(Unit)
             controller.steeringBusy.until { !it }
+        }
+    }
+
+    private fun ended(key: String, at: Long) = SessionSnapshot(
+        sessionKey = key,
+        agent = AgentKind.CLAUDE,
+        surface = AgentSurface.CLI,
+        projectName = "demo",
+        status = SessionStatus.ENDED,
+        lastEventAtMs = at,
+    )
+
+    @Test
+    fun olderHistoryIsAddedAndAProblemKeepsWhatIsThere() {
+        val client = FakeClient()
+        check(client) { controller ->
+            suspend fun settled() = withContext(Dispatchers.Default) {
+                withTimeout(5_000) { controller.historyState.first { !it.isBusy } }
+            }
+            client.page(null).complete(Result.success(HistoryResponse(listOf(ended("a", 90), ended("b", 80)), true)))
+            controller.loadHistory()
+            assertEquals(listOf("a", "b"), settled().sessions.map { it.sessionKey })
+
+            client.page(80).complete(Result.failure(IllegalStateException("x")))
+            controller.loadOlderHistory()
+            val failed = settled()
+            assertEquals("Couldn't load the history. Try again.", failed.error)
+            assertEquals(listOf("a", "b"), failed.sessions.map { it.sessionKey })
+            assertTrue(failed.hasMore)
+
+            client.pages.remove(80)
+            client.page(80).complete(Result.success(HistoryResponse(listOf(ended("b", 80), ended("c", 70)))))
+            controller.loadOlderHistory()
+            val all = settled()
+            assertEquals(listOf("a", "b", "c"), all.sessions.map { it.sessionKey })
+            assertFalse(all.hasMore)
+            assertNull(all.error)
         }
     }
 }

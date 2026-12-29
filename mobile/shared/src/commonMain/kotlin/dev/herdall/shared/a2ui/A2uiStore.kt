@@ -100,7 +100,7 @@ data class MissionControlUiState(
 
     val alertSessions: List<SessionSnapshot>
         get() = orderedSessions
-            .filter { it.status == SessionStatus.WAITING_INPUT || it.status == SessionStatus.ERROR }
+            .filter { it.status == SessionStatus.WAITING_INPUT || (it.status == SessionStatus.ERROR && !it.keptOpen) }
             .sortedWith(
                 compareBy<SessionSnapshot> { if (it.status == SessionStatus.WAITING_INPUT) 0 else 1 }
                     .thenByDescending { it.lastEventAtMs }
