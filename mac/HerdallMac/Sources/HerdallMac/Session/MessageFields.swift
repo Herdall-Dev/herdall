@@ -74,7 +74,7 @@ private struct BoxReason: View {
     @Environment(MacAppModel.self) private var model
 
     private var notesAreOff: Bool {
-        session.status == .running && !(model.access.steering.enabled && model.access.steering.allowLocalMac)
+        session.cloud == nil && session.status == .running && !(model.access.steering.enabled && model.access.steering.allowLocalMac)
     }
 
     var body: some View {
@@ -82,7 +82,10 @@ private struct BoxReason: View {
             Text(reason)
                 .foregroundStyle(Theme.quiet)
                 .fixedSize(horizontal: false, vertical: true)
-            if notesAreOff {
+            if session.cloud != nil, session.hasTerminal {
+                Spacer(minLength: 0)
+                Button(session.terminalTitle) { model.goToTerminal(session) }
+            } else if notesAreOff {
                 Spacer(minLength: 0)
                 Button("Turn on notes") { Task { await model.setNotesOnThisMac(true) } }
                     .disabled(model.setupBusy)
@@ -103,8 +106,16 @@ private struct BoxReason: View {
 }
 
 extension SessionSnapshot {
-    /// "Go to terminal", or the app's name for sessions that live in a window.
-    var terminalTitle: String { asksInWindow ? "Go to \(plainAgentName)" : "Go to terminal" }
+    /// "Go to terminal", or the app's name for sessions that live in a window or in the cloud.
+    var terminalTitle: String {
+        if cloud != nil { return "Open in \(plainAgentName)" }
+        return asksInWindow ? "Go to \(plainAgentName)" : "Go to terminal"
+    }
+
+    var terminalSymbol: String { cloud == nil ? "terminal" : "arrow.up.forward.app" }
+
+    /// False for a cloud session whose page nobody knows.
+    var hasTerminal: Bool { cloud == nil || cloud?.openableURL != nil }
 
     /// Hands a request back to where the agent itself asks.
     var answerThereTitle: String { asksInWindow ? "Answer in \(plainAgentName)" : "Answer in the terminal" }

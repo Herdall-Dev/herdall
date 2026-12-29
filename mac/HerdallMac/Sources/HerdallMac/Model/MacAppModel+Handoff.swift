@@ -8,7 +8,7 @@ extension MacAppModel {
     /// Fetches the brief, so a failed row can say who could take over. Again only after the session moved on.
     func prepareHandoff(for session: SessionSnapshot) {
         let key = session.sessionKey
-        guard handoffResponses[key] == nil || handoffFetchedAt[key] != session.lastEventAtMs else { return }
+        guard session.cloud == nil, handoffResponses[key] == nil || handoffFetchedAt[key] != session.lastEventAtMs else { return }
         Task { _ = try? await freshHandoff(for: key) }
     }
 
@@ -21,16 +21,17 @@ extension MacAppModel {
     }
 
     func handoffChoices(for sessionKey: String) -> [HandoffChoice] {
-        guard let response = handoffResponses[sessionKey] else { return [] }
+        guard session(sessionKey)?.cloud == nil, let response = handoffResponses[sessionKey] else { return [] }
         return missionState.handoffChoices(response: response, nowMs: Self.nowMs)
     }
 
     /// Wait or hand off, for a session its limit stopped.
     func limitAdvice(for session: SessionSnapshot, nowMs: Int64) -> LimitAdvice? {
-        session.limitAdvice(quotas: missionState.quotas, nowMs: nowMs)
+        session.cloud == nil ? session.limitAdvice(quotas: missionState.quotas, nowMs: nowMs) : nil
     }
 
     func openHandoff(for sessionKey: String, target: AgentKind? = nil) {
+        guard session(sessionKey)?.cloud == nil else { return }
         agentsToStart = daemon.agentsToStartInTerminal()
         handoff = HandoffState(
             sessionKey: sessionKey,

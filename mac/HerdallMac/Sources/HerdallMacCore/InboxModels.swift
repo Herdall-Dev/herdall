@@ -487,6 +487,9 @@ extension SessionSnapshot {
         return agent == .grok && surface != .cli ? "Cursor" : agent.plainName(locale: locale)
     }
 
+    /// "Claude in the cloud", nil for a session that runs on this computer.
+    public var cloudAgentName: String? { cloud == nil ? nil : InboxStrings(.en).agentInCloud(plainAgentName) }
+
     /// Which inbox section the session belongs to right now.
     public func inboxSection(seenOutcomes: [String: Int64]) -> InboxSection {
         switch status {
@@ -596,7 +599,7 @@ extension SessionSnapshot {
     /// Reads `windows` and not `visibleWindows`, which drops a window one minute after its reset. Once
     /// the daemon has sent numbers without the window, the reset time is gone and the answer is `.handOff`.
     public func limitAdvice(quotas: [AgentQuota], nowMs: Int64) -> LimitAdvice? {
-        guard isQuotaLimitError else { return nil }
+        guard isQuotaLimitError, cloud == nil else { return nil }
         let exhausted = (quotas.first { $0.agent == agent }?.windows ?? []).filter { window in
             window.remainingPct <= 0 && window.resetsAtMs.map { $0 + limitResetGraceMs >= nowMs } ?? true
         }
@@ -720,6 +723,8 @@ struct InboxPresenter {
 
     private func agentOnHost(_ session: SessionSnapshot) -> String {
         let agent = session.plainAgentName(locale: locale)
+        // The computer that lists a cloud session is not the one it runs on.
+        if session.cloud != nil { return strings.agentInCloud(agent) }
         guard hostName?.trimmed != nil, let host else { return agent }
         let trHost = strings.isDefaultHost(host) ? "bilgisayarında" : host
         return strings.pick("\(agent) on \(host)", "\(agent), \(trHost)")
@@ -915,6 +920,11 @@ struct InboxPresenter {
 
     func answerState(_ session: SessionSnapshot, _ capabilities: HostCapabilities) -> AnswerState? {
         guard session.status == .waitingInput else { return nil }
+        if session.cloud != nil {
+            return AnswerState(
+                capability: .inTerminal, sentence: strings.answerInCloud(session.plainAgentName(locale: locale)), detail: nil
+            )
+        }
         let capability = answerCapability(session, capabilities)
         return AnswerState(
             capability: capability,
@@ -968,6 +978,11 @@ struct InboxPresenter {
             MessageBox(kind: .unavailable, reason: reason, canTurnOnOpenReplies: canTurnOnOpenReplies)
         }
 
+        if session.cloud != nil {
+            return unavailable(
+                session.status == .waitingInput ? strings.answerInCloud(agent) : strings.replyInCloud(agent)
+            )
+        }
         switch session.status {
         case .waitingInput:
             let answer = answerState(session, capabilities)
@@ -1300,6 +1315,22 @@ struct InboxStrings {
         return pick(
             "\(agent) is still open. Herdall \(hostPlace(host)) can send your reply there once that is switched on.",
             "\(agent) hâlâ açık. Bu özellik \(hostPlace(host)) açılınca Herdall yanıtını oraya gönderebilir."
+        )
+    }
+
+    func agentInCloud(_ agent: String) -> String { pick("\(agent) in the cloud", "\(agent), bulutta") }
+
+    func replyInCloud(_ agent: String) -> String {
+        pick(
+            "\(agent) runs in the cloud. Open the session there to write to it.",
+            "\(agent) bulutta çalışıyor. Yazmak için oturumu orada aç."
+        )
+    }
+
+    func answerInCloud(_ agent: String) -> String {
+        pick(
+            "\(agent) runs in the cloud. Open the session there to answer.",
+            "\(agent) bulutta çalışıyor. Cevaplamak için oturumu orada aç."
         )
     }
 

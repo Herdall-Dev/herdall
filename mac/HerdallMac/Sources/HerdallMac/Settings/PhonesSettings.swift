@@ -70,9 +70,11 @@ struct PhonesSettings: View {
         return Section {
             Picker("This phone can", selection: .remote(current) { await model.setLevel($0, for: phone.deviceId) }) {
                 if current == .custom {
-                    choice("Custom", "\(model.access.rightsLine(of: phone.deviceId)) Pick a level to replace it.").tag(PhoneLevel.custom)
+                    ChoiceLabel(title: "Custom", explanation: "\(model.access.rightsLine(of: phone.deviceId)) Pick a level to replace it.").tag(PhoneLevel.custom)
                 }
-                ForEach(PhoneLevel.choices, id: \.self) { choice($0.title, model.access.explanation(of: $0)).tag($0) }
+                ForEach(PhoneLevel.choices, id: \.self) {
+                    ChoiceLabel(title: $0.title, explanation: model.access.explanation(of: $0)).tag($0)
+                }
             }
             .pickerStyle(.radioGroup)
             if let reach = model.access.reachLine(of: phone.deviceId) {
@@ -81,14 +83,6 @@ struct PhonesSettings: View {
         } header: {
             Text("\(phone.deviceName)  \(Text(seen(phone)).fontWeight(.regular).foregroundStyle(Theme.quiet))")
         }
-    }
-
-    private func choice(_ title: String, _ explanation: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-            Text(explanation).font(.callout).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.vertical, 3)
     }
 
     private var folders: some View {

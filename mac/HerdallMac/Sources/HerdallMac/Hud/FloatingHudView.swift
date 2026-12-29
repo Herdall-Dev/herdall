@@ -32,7 +32,7 @@ struct FloatingHudView: View {
                     Button { open(row) } label: { RowLabel(row: row, layout: .sidebar(place: row.agentName)) }
                         .buttonStyle(.plain)
                         .accessibilityLabel(row.accessibilityLabel)
-                        .accessibilityHint(row.section == .working ? "Goes to the terminal" : "Opens it in Herdall")
+                        .accessibilityHint(hint(row))
                         .contextMenu { SessionMenu(session: row.session) }
                 }
                 if current.count > rows.count {
@@ -45,6 +45,11 @@ struct FloatingHudView: View {
             .readableGlass(in: .rect(cornerRadius: 20))
         }
         .onHover { isHovered = $0 }
+    }
+
+    private func hint(_ row: InboxRow) -> String {
+        guard row.section == .working, row.session.hasTerminal else { return "Opens it in Herdall" }
+        return row.session.cloud == nil ? "Goes to the terminal" : "Opens it in \(row.agentName)"
     }
 
     private var summary: String {

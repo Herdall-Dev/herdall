@@ -254,6 +254,14 @@ enum Harness {
                     note: "Opened in the terminal. Claude starts there and waits for your OK."
                 )
             },
+            panel("cloud-asks", [SampleData.inCloud(SampleData.login()), SampleData.sync()], open: "login"),
+            panel("cloud-question", [SampleData.inCloud(SampleData.question(), url: nil)], open: "csv"),
+            panel("cloud-working", [SampleData.inCloud(SampleData.sync())], open: "sync") { $0.access.steering = SteeringConfig() },
+            panel("cloud-failed", [SampleData.inCloud(SampleData.failed)], open: failedKey),
+            panel("cloud-done", [SampleData.inCloud(SampleData.docs)], open: "docs") { $0.openedKeys = ["docs"] },
+            window("cloud-asks", "login", [SampleData.inCloud(SampleData.login()), SampleData.sync()]),
+            window("cloud-done", "docs", [SampleData.inCloud(SampleData.docs), SampleData.sync()]),
+            window("small-cloud-failed", failedKey, [SampleData.inCloud(SampleData.failed)], small: true),
             window("limit-wait", failedKey, [SampleData.failedClaude, SampleData.sync()], waitsForLimit),
             window("small-limit-wait", failedKey, [SampleData.failedClaude], small: true, waitsForLimit),
             window("done", "docs"),
@@ -284,7 +292,13 @@ enum Harness {
                 model.access.handoff = HandoffConfig()
             },
             settings(.phones, "phones-none") { $0.pairedDevices = [] },
-            settings(.agents, height: 760),
+            settings(.agents, height: 860) { $0.cloud = SampleData.cloudOff },
+            settings(.agents, "cloud-on", height: 1100) { $0.cloud = SampleData.cloud("both") },
+            settings(.agents, "cloud-old", height: 900) { model in
+                model.cloudMessage = plainSentence(for: HelperError.failed("error: unrecognized subcommand 'cloud'"))
+            },
+            Scenario(name: "cloud-environment", view: AnyView(CloudEnvironmentSheet(cloud: SampleData.cloud("both")).environment(makeModel()))),
+            Scenario(name: "cloud-phone", view: AnyView(CloudPhoneSheet(cloud: SampleData.cloud("both")).environment(makeModel()))),
             settings(.alerts),
             settings(.general, height: 860),
             settings(.advanced, height: 2100),

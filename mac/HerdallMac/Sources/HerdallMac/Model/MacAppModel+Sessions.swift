@@ -7,7 +7,8 @@ extension MacAppModel {
     // MARK: - What is possible
 
     func capabilities(for session: SessionSnapshot) -> HostCapabilities {
-        .local(gate: access.gate, steering: access.steering, handoff: access.handoff, agent: session.agent)
+        guard session.cloud == nil else { return HostCapabilities(isLocal: true) }
+        return .local(gate: access.gate, steering: access.steering, handoff: access.handoff, agent: session.agent)
     }
 
     /// "You can answer Claude from here", once per agent until the user has decided.
@@ -235,7 +236,12 @@ extension MacAppModel {
 
     // MARK: - Terminal
 
+    /// To the page of a cloud session, or at least to what Herdall knows about it.
     func goToTerminal(_ session: SessionSnapshot) {
+        if let cloud = session.cloud {
+            if let url = cloud.openableURL { NSWorkspace.shared.open(url) } else { showInWindow(session.sessionKey) }
+            return
+        }
         let extra = setupStatus?.agents.first { $0.agent == session.agent }?.bundleIds ?? []
         Task {
             let hints = try? await client.fetchTeleportHints(sessionKey: session.sessionKey)
@@ -263,7 +269,9 @@ extension MacAppModel {
         return URL(fileURLWithPath: root).appendingPathComponent(expanded)
     }
 
+    /// The files of a cloud session are on its machine; the same path here would be another file.
     func openFile(_ path: String, in session: SessionSnapshot) {
+        guard session.cloud == nil else { return }
         let url = fileURL(path, in: session)
         guard FileManager.default.fileExists(atPath: url.path) else {
             showProblem("\(url.lastPathComponent) is no longer there.", for: session.sessionKey)
@@ -273,6 +281,7 @@ extension MacAppModel {
     }
 
     func revealFile(_ path: String, in session: SessionSnapshot) {
+        guard session.cloud == nil else { return }
         NSWorkspace.shared.activateFileViewerSelecting([fileURL(path, in: session)])
     }
 

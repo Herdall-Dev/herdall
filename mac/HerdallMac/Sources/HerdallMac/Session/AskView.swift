@@ -160,8 +160,10 @@ private struct ElsewhereView: View {
             .foregroundStyle(Theme.quiet)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button(session.terminalTitle) { model.goToTerminal(session) }
-                .controlSize(.large)
+            if session.hasTerminal {
+                Button(session.terminalTitle) { model.goToTerminal(session) }
+                    .controlSize(.large)
+            }
         }
     }
 }

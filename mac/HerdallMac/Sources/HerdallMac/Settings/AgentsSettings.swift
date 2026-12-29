@@ -16,6 +16,7 @@ struct AgentsSettings: View {
             } header: {
                 SettingsHeader(note: "Herdall adds its own hook to the agents you tick and backs up any file it changes. Restart sessions that are already open.")
             }
+            CloudSection()
             Section {
                 ForEach(GateConfig.gateCapableAgents, id: \.self) { agent in
                     Toggle(isOn: .remote(

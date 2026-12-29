@@ -173,6 +173,26 @@ enum SampleData {
         docs.merging(["agent": "claude", "model": "claude-opus-4-5", "reply_route": route]) { _, new in new }
     }
 
+    /// The same session on a cloud machine, as the daemon lists it.
+    static func inCloud(_ session: JSON, url: String? = "https://claude.ai/code/session_sample") -> JSON {
+        var waiting = session["waiting"] as? JSON
+        waiting?["gate"] = nil
+        return session.merging([
+            "agent": "claude", "model": "claude-opus-4-5", "reply_route": "cloud",
+            "cloud": url.map { ["url": $0] } ?? [:], "waiting": waiting ?? NSNull(),
+            "approval_posture": ["posture": "ungated", "label": "Bypass"],
+        ] as JSON) { _, new in new }
+    }
+
+    static let cloudOff: CloudStatus = decode(["on": false])
+
+    static func cloud(_ place: String) -> CloudStatus {
+        decode([
+            "on": true, "show": place, "allowed_domain": "relay.example.com",
+            "variable": "HERDALL_CLOUD_LINK=sample", "setup_script": "curl -fsSL https://example.com/install.sh | sh\n\"$HOME/.herdall/bin/herdall\" cloud install || true",
+        ].merging(place == "computer" ? [:] : ["phone_link": "herdall://cloud?v=1&k=sample"]) { $1 })
+    }
+
     static let openReply: OpenReplyStatus = decode([
         "enabled": true,
         "agents": [

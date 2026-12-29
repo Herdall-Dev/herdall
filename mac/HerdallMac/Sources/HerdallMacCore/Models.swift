@@ -1861,24 +1861,7 @@ public struct PullRequestInfo: Codable, Hashable, Sendable {
     /// The link to open in the browser: only a well-formed `https://` URL, checked like KMP
     /// `openableUrl` (no trimming, at most 512 UTF-8 bytes, no whitespace or control characters,
     /// lowercase `https://` prefix, non-empty host). Anything else renders as static text.
-    public var openableURL: URL? {
-        guard let raw = url, !raw.isEmpty, raw.utf8.count <= Self.maxURLBytes else { return nil }
-        if raw.unicodeScalars.contains(where: { $0.properties.isWhitespace || $0.properties.generalCategory == .control }) {
-            return nil
-        }
-        guard raw.hasPrefix("https://") else { return nil }
-        let afterScheme = raw.dropFirst("https://".count)
-        let host = afterScheme.prefix { $0 != "/" && $0 != "?" && $0 != "#" }
-        guard !host.isEmpty, !host.hasPrefix("@"), !host.hasPrefix(":") else { return nil }
-        guard let parsed = URL(string: raw),
-              parsed.scheme == "https",
-              let parsedHost = parsed.host, !parsedHost.isEmpty
-        else { return nil }
-        return parsed
-    }
-
-    /// Same cap as KMP `MAX_PULL_REQUEST_URL_BYTES` and the daemon's emit validation.
-    static let maxURLBytes = 512
+    public var openableURL: URL? { openableHttpsURL(url) }
 
     /// "Open pull request 1234, approved" for a link, "Merge request 1234" for static text.
     public var accessibilityLabel: String {
@@ -1889,6 +1872,34 @@ public struct PullRequestInfo: Codable, Hashable, Sendable {
         }
         return label
     }
+}
+
+/// Same cap as KMP `MAX_PULL_REQUEST_URL_BYTES` and the daemon's emit validation.
+let maxOpenableURLBytes = 512
+
+func openableHttpsURL(_ url: String?) -> URL? {
+    guard let raw = url, !raw.isEmpty, raw.utf8.count <= maxOpenableURLBytes else { return nil }
+    if raw.unicodeScalars.contains(where: { $0.properties.isWhitespace || $0.properties.generalCategory == .control }) {
+        return nil
+    }
+    guard raw.hasPrefix("https://") else { return nil }
+    let afterScheme = raw.dropFirst("https://".count)
+    let host = afterScheme.prefix { $0 != "/" && $0 != "?" && $0 != "#" }
+    guard !host.isEmpty, !host.hasPrefix("@"), !host.hasPrefix(":") else { return nil }
+    guard let parsed = URL(string: raw),
+          parsed.scheme == "https",
+          let parsedHost = parsed.host, !parsedHost.isEmpty
+    else { return nil }
+    return parsed
+}
+
+/// Where a cloud session runs.
+public struct CloudOrigin: Codable, Hashable, Sendable {
+    /// The page of the session at its own service.
+    public let url: String?
+
+    /// The page to open in the browser, `https` only.
+    public var openableURL: URL? { openableHttpsURL(url) }
 }
 
 /// Agent-reported line totals for the whole session.
@@ -2000,10 +2011,12 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
     /// Old news, only here because the session is still open on the computer (or from the history).
     /// It is filed under "Earlier" and never counted or announced.
     public var keptOpen: Bool
+    /// Set when the session runs on a cloud machine. It can be watched from here, not answered.
+    public let cloud: CloudOrigin?
 
     enum CodingKeys: String, CodingKey {
         case sessionKey = "session_key"
-        case agent, surface, cwd, status, model, seq, waiting, pinned, muted, digest, run, usage, rhythm, advisories, watched
+        case agent, surface, cwd, status, model, seq, waiting, pinned, muted, digest, run, usage, rhythm, advisories, watched, cloud
         case projectName = "project_name"
         case projectRoot = "project_root"
         case gitBranch = "git_branch"
@@ -2109,6 +2122,7 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
         self.activeAllowRules = (try? c.decodeIfPresent([ActiveAllowRuleInfo].self, forKey: .activeAllowRules)) ?? []
         self.replyRoute = try? c.decodeIfPresent(String.self, forKey: .replyRoute)
         self.keptOpen = (try? c.decodeIfPresent(Bool.self, forKey: .keptOpen)) ?? false
+        self.cloud = try? c.decodeIfPresent(CloudOrigin.self, forKey: .cloud)
     }
 
     /// Non-expired active low-risk allow rules sorted by soonest expiry then pattern.
@@ -2370,7 +2384,8 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
         nowMs: Int64,
         thresholdPct: Int = 25
     ) -> ProactiveHandoffSignal? {
-        if isCustomRun { return nil }
+        // The work of a cloud session is on its machine, so nothing here can take it over.
+        if isCustomRun || cloud != nil { return nil }
         if isQuotaLimitError { return .quotaExhausted }
         if status == .ended { return nil }
         if advisories.contains(where: { $0.kind == .fixLoop }) {

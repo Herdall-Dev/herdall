@@ -41,24 +41,29 @@ struct FailedActions: View {
     @Environment(MacAppModel.self) private var model
 
     var body: some View {
-        let best = model.handoffChoices(for: session.sessionKey).first(where: \.isRecommended)
         VStack(alignment: .leading, spacing: 8) {
             ProgressLine(session: session)
-            TimelineView(.periodic(from: .now, by: 30)) { context in
-                let waits = model.limitAdvice(for: session, nowMs: context.date.ms)?.kind == .wait
-                HStack(spacing: 8) {
-                    if showsTerminal { Button(session.terminalTitle) { model.goToTerminal(session) } }
-                    Spacer(minLength: 0)
-                    if waits {
-                        // Waiting comes first, so nothing here asks to be clicked. The page has the brief.
-                        handOffButton(best)
-                    } else {
-                        Button("Copy brief") { model.copyBrief(for: session.sessionKey) }
-                        handOffButton(best).primaryButtonStyle()
-                    }
+            // Says why nobody here can take it over, with the way to its page.
+            if session.cloud != nil { InlineMessageField(session: session) } else { ways }
+        }
+    }
+
+    private var ways: some View {
+        let best = model.handoffChoices(for: session.sessionKey).first(where: \.isRecommended)
+        return TimelineView(.periodic(from: .now, by: 30)) { context in
+            let waits = model.limitAdvice(for: session, nowMs: context.date.ms)?.kind == .wait
+            HStack(spacing: 8) {
+                if showsTerminal { Button(session.terminalTitle) { model.goToTerminal(session) } }
+                Spacer(minLength: 0)
+                if waits {
+                    // Waiting comes first, so nothing here asks to be clicked. The page has the brief.
+                    handOffButton(best)
+                } else {
+                    Button("Copy brief") { model.copyBrief(for: session.sessionKey) }
+                    handOffButton(best).primaryButtonStyle()
                 }
-                .controlSize(.large)
             }
+            .controlSize(.large)
         }
     }
 

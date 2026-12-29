@@ -34,9 +34,12 @@ struct SessionCommands: Commands {
                     .keyboardShortcut(.delete)
                     .disabled(gate == nil || draft.isDenying)
                 Divider()
-                Button(session.terminalTitle) { model.goToTerminal(session) }.keyboardShortcut("t")
+                Button(session.terminalTitle) { model.goToTerminal(session) }
+                    .keyboardShortcut("t")
+                    .disabled(!session.hasTerminal)
                 Button("Hand off\u{2026}") { model.openHandoff(for: session.sessionKey) }
                     .keyboardShortcut("h", modifiers: [.command, .option, .shift])
+                    .disabled(session.cloud != nil)
                 Button(session.muted ? "Unmute" : "Mute") {
                     model.muteSession(session.sessionKey, muted: !session.muted)
                 }

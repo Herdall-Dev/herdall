@@ -27,6 +27,7 @@ struct SettingsView: View {
         .frame(width: 560, height: 560)
         .tracksDockPresence(.settings)
         .task { await model.refreshSetupAndDevices() }
+        .task { await model.refreshCloud() }
         .onChange(of: model.settingsTab) { model.setupMessage = nil }
         .alert(
             model.accessQuestion?.title ?? "",
@@ -64,6 +65,20 @@ struct SettingsForm<Content: View>: View {
         }
         .formStyle(.grouped)
         .disabled(model.setupBusy)
+    }
+}
+
+/// One choice of a radio group with a line that explains it.
+struct ChoiceLabel: View {
+    let title: String
+    let explanation: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            Text(explanation).font(.callout).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 3)
     }
 }
 

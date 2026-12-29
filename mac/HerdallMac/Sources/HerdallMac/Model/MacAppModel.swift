@@ -65,6 +65,10 @@ final class MacAppModel {
     var longTurnSeconds = AlertTracker.defaultLongTurnSeconds
     var pairedDevices: [PairedDeviceInfo] = []
     var catchUpDigest: CatchUpDigest?
+    /// Nil until the command has answered.
+    var cloud: CloudStatus?
+    /// The last result, shown next to the switch: what went wrong, or what is left to do.
+    var cloudMessage: String?
 
     // MARK: What the screens show
     /// The one open row in the panel.
@@ -365,7 +369,11 @@ final class MacAppModel {
     }
 
     func reconcileAwakeGuard(forceReport: Bool) {
-        let activeCount = missionState.summary.running + missionState.summary.waiting
+        // Cloud sessions go on without this Mac.
+        let cloudCount = missionState.sessions.values.filter {
+            $0.cloud != nil && ($0.status == .running || $0.status == .waitingInput)
+        }.count
+        let activeCount = max(0, missionState.summary.running + missionState.summary.waiting - cloudCount)
         let policy = SmartAwakeGuard.Policy(
             enabled: awakeGuardEnabled,
             onlyOnACPower: awakeGuardOnlyOnAC,

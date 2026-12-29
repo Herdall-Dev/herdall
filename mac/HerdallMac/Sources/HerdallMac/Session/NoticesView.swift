@@ -73,7 +73,7 @@ struct NoticesView: View {
         if let line = session.quotaAutoResumeLine(nowMs: nowMs) {
             list.append(Notice(id: "auto-resume", text: line))
         }
-        if let badge = session.approvalPostureBadge {
+        if session.cloud == nil, let badge = session.approvalPostureBadge {
             list.append(Notice(
                 id: "posture",
                 text: session.isRemoteApprovalOff ? "This session does not ask Herdall before it acts." : badge

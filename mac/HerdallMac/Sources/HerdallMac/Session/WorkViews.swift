@@ -120,7 +120,7 @@ struct LineCount: View {
     }
 }
 
-/// Every file the session touched. A click opens it; the menu shows it in Finder or copies its path.
+/// Every file the session touched. A click opens one on this Mac; the menu shows it in Finder or copies its path.
 struct FilesView: View {
     let session: SessionSnapshot
     @Environment(MacAppModel.self) private var model
@@ -150,37 +150,43 @@ struct FilesView: View {
     private func row(_ path: String) -> some View {
         let file = classifyTouchedPath(path)
         let delta = session.fileDeltas[path]
-        return Button { model.openFile(path, in: session) } label: {
-            HStack(spacing: 8) {
-                Text(shortPath(path))
-                    .font(.callout.monospaced())
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                if let badge = file.badgeLabel {
-                    Text(badge.lowercased()).font(.callout).foregroundStyle(Theme.quiet)
-                }
-                Spacer(minLength: 8)
-                if let delta {
-                    // Two columns, so the counts line up from row to row.
-                    HStack(spacing: 8) {
-                        Text(delta.added > 0 ? "+\(delta.added)" : "").foregroundStyle(Theme.addedText)
-                        Text(delta.removed > 0 ? "\u{2212}\(delta.removed)" : "")
-                            .foregroundStyle(Theme.removedText)
-                            .frame(minWidth: 34, alignment: .trailing)
-                    }
-                    .font(.callout.monospaced())
-                }
+        let label = HStack(spacing: 8) {
+            Text(shortPath(path))
+                .font(.callout.monospaced())
+                .lineLimit(1)
+                .truncationMode(.middle)
+            if let badge = file.badgeLabel {
+                Text(badge.lowercased()).font(.callout).foregroundStyle(Theme.quiet)
             }
-            .padding(.horizontal, 11)
-            .frame(minHeight: 28)
-            .contentShape(.rect)
+            Spacer(minLength: 8)
+            if let delta {
+                // Two columns, so the counts line up from row to row.
+                HStack(spacing: 8) {
+                    Text(delta.added > 0 ? "+\(delta.added)" : "").foregroundStyle(Theme.addedText)
+                    Text(delta.removed > 0 ? "\u{2212}\(delta.removed)" : "")
+                        .foregroundStyle(Theme.removedText)
+                        .frame(minWidth: 34, alignment: .trailing)
+                }
+                .font(.callout.monospaced())
+            }
         }
-        .buttonStyle(.plain)
-        .help("Open \(path)")
-        .contextMenu {
-            Button("Open") { model.openFile(path, in: session) }
-            Button("Show in Finder") { model.revealFile(path, in: session) }
-            Button("Copy path") { model.copyToPasteboard(model.fileURL(path, in: session).path) }
+        .padding(.horizontal, 11)
+        .frame(minHeight: 28)
+        .contentShape(.rect)
+        return Group {
+            if session.cloud == nil {
+                Button { model.openFile(path, in: session) } label: { label }
+                    .buttonStyle(.plain)
+                    .help("Open \(path)")
+                    .contextMenu {
+                        Button("Open") { model.openFile(path, in: session) }
+                        Button("Show in Finder") { model.revealFile(path, in: session) }
+                        Button("Copy path") { model.copyToPasteboard(model.fileURL(path, in: session).path) }
+                    }
+            } else {
+                // The file is on the cloud machine, so there is nothing to open.
+                label.accessibilityElement(children: .ignore)
+            }
         }
         .accessibilityLabel([
             path, file.badgeLabel, delta.map { LineTotals(added: Int64($0.added), removed: Int64($0.removed)).accessibilityLabel },

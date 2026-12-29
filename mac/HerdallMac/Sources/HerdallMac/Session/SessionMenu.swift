@@ -11,8 +11,12 @@ struct SessionMenu: View {
 
     var body: some View {
         if !skipsToolbarItems {
-            Button(session.terminalTitle, systemImage: "terminal") { model.goToTerminal(session) }
-            Button("Hand off\u{2026}", systemImage: "arrow.left.arrow.right") { model.openHandoff(for: key) }
+            if session.hasTerminal {
+                Button(session.terminalTitle, systemImage: session.terminalSymbol) { model.goToTerminal(session) }
+            }
+            if isHere {
+                Button("Hand off\u{2026}", systemImage: "arrow.left.arrow.right") { model.openHandoff(for: key) }
+            }
             if isListed {
                 Button(session.muted ? "Unmute" : "Mute", systemImage: session.muted ? "bell" : "bell.slash") {
                     model.muteSession(key, muted: !session.muted)
@@ -28,9 +32,11 @@ struct SessionMenu: View {
             Button(session.pinned ? "Unpin" : "Pin to the top", systemImage: session.pinned ? "pin.slash" : "pin") {
                 model.pinSession(key, pinned: !session.pinned)
             }
-            Toggle("Notify me when it is done", systemImage: "bell.badge", isOn: Binding(
-                get: { session.watched }, set: { model.notifyWhenDone(key, on: $0) }
-            ))
+            if isHere {
+                Toggle("Notify me when it is done", systemImage: "bell.badge", isOn: Binding(
+                    get: { session.watched }, set: { model.notifyWhenDone(key, on: $0) }
+                ))
+            }
             Divider()
         }
         // While it works the message box takes notes too, but only the sheet can hold one until the turn ends.
@@ -41,15 +47,17 @@ struct SessionMenu: View {
             Button("Pause at the next step", systemImage: "pause") { model.pause(session) }
                 .disabled(session.brakePending)
         }
-        Button("Activity log\u{2026}", systemImage: "list.bullet") { model.openSheet(.activityLog(key)) }
-        Button("Copy brief", systemImage: "doc.on.doc") { model.copyBrief(for: key) }
-        if let plan = session.activePlanPath {
+        if isHere {
+            Button("Activity log\u{2026}", systemImage: "list.bullet") { model.openSheet(.activityLog(key)) }
+            Button("Copy brief", systemImage: "doc.on.doc") { model.copyBrief(for: key) }
+        }
+        if isHere, let plan = session.activePlanPath {
             Button("Open the plan", systemImage: "doc.text") { model.openFile(plan, in: session) }
         }
         if let url = session.pullRequest?.openableURL {
             Link(session.pullRequest?.isMergeRequest == true ? "Open the merge request" : "Open the pull request", destination: url)
         }
-        if let root = session.projectRoot ?? session.cwd {
+        if isHere, let root = session.projectRoot ?? session.cwd {
             Button("Show the folder in Finder", systemImage: "folder") { model.revealFile(root, in: session) }
         }
         if isListed, session.canDismiss {
@@ -66,6 +74,9 @@ struct SessionMenu: View {
     }
 
     private var key: String { session.sessionKey }
+
+    /// The steps, files and process of a cloud session are on its own machine.
+    private var isHere: Bool { session.cloud == nil }
 
     /// A session from the history has no place in the list to pin, mute or remove.
     private var isListed: Bool { model.isListed(key) }

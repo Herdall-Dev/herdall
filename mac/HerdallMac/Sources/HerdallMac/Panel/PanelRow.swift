@@ -44,6 +44,7 @@ struct RowLabel: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(row.title).fontWeight(.semibold).lineLimit(isOpen ? 3 : 1)
+                    if row.session.cloud != nil { small("cloud.fill", "In the cloud") }
                     if row.isPinned { small("pin.fill", "Pinned") }
                     if row.isMuted { small("bell.slash.fill", "Muted") }
                     if row.session.watched { small("bell.badge.fill", "Will notify when done") }
@@ -53,9 +54,9 @@ struct RowLabel: View {
                 switch layout {
                 case .panel where row.section == .needsYou:
                     Text(row.line).font(.callout).lineLimit(isOpen ? 4 : 1)
-                    Text("\(row.repoName) · \(row.agentName)").font(.callout).quietInRow().lineLimit(1)
+                    Text(row.place).font(.callout).quietInRow().lineLimit(1)
                 case .panel:
-                    Text("\(row.line) · \(row.repoName) · \(row.agentName)")
+                    Text("\(row.line) · \(row.place)")
                         .font(.callout).quietInRow().lineLimit(isOpen ? 3 : 1)
                 case .sidebar(let place):
                     Text("\(row.line) · \(place)").font(.callout).quietInRow().lineLimit(1)
@@ -109,7 +110,7 @@ private struct OpenRow: View {
         ProgressLine(session: session)
         InlineMessageField(session: session)
         HStack(spacing: 8) {
-            Button(session.terminalTitle) { model.goToTerminal(session) }
+            if session.cloud == nil { Button(session.terminalTitle) { model.goToTerminal(session) } }
             if model.capabilities(for: session).canSteer {
                 Button("Pause") { model.pause(session) }
                     .disabled(session.brakePending)

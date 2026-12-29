@@ -83,10 +83,14 @@ struct SessionDetail: View {
         // Without a title the buttons would start on the left.
         ToolbarItem(placement: .principal) { Spacer() }
         ToolbarItemGroup(placement: .primaryAction) {
-            Button(session.terminalTitle, systemImage: "terminal") { model.goToTerminal(session) }
-                .help(session.terminalTitle)
-            Button("Hand off", systemImage: "arrow.left.arrow.right") { model.openHandoff(for: session.sessionKey) }
-                .help("Hand off to another agent or a new session")
+            if session.hasTerminal {
+                Button(session.terminalTitle, systemImage: session.terminalSymbol) { model.goToTerminal(session) }
+                    .help(session.terminalTitle)
+            }
+            if session.cloud == nil {
+                Button("Hand off", systemImage: "arrow.left.arrow.right") { model.openHandoff(for: session.sessionKey) }
+                    .help("Hand off to another agent or a new session")
+            }
             if model.isListed(session.sessionKey) {
                 Button(session.muted ? "Unmute" : "Mute", systemImage: session.muted ? "bell.slash.fill" : "bell.slash") {
                     model.muteSession(session.sessionKey, muted: !session.muted)
@@ -128,7 +132,7 @@ private struct DetailHeader: View {
 
     private var line: String {
         let host = model.missionState.host.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let agent = host.isEmpty ? session.plainAgentName : "\(session.plainAgentName) on \(host)"
+        let agent = session.cloudAgentName ?? (host.isEmpty ? session.plainAgentName : "\(session.plainAgentName) on \(host)")
         return [
             session.repoBranchLine, agent, session.usage?.contextUsedPct.map { "context \($0)% full" },
         ].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
@@ -174,7 +178,7 @@ private struct DetailFacts: View {
             add("This turn", "\(stats.reads) read, \(stats.edits) edited, \(stats.commands) run")
         }
         for (name, value) in (session.run?.metrics ?? [:]).sorted(by: { $0.key < $1.key }) { add(name, value) }
-        add("Approvals", session.approvalPosture?.label)
+        if session.cloud == nil { add("Approvals", session.approvalPosture?.label) }
         add("Folder", (session.cwd ?? session.projectRoot).map(tildePath))
         return list
     }

@@ -51,6 +51,35 @@ final class DaemonManager {
         backend.resolveHelperBinary()
     }
 
+    /// Runs the herdall command next to this app's daemon and returns what it printed.
+    func runHelper(_ arguments: [String]) async throws -> Data {
+        guard let binary = resolveHelperBinary() else { throw HelperError.notFound }
+        let herdallHome = client.herdallRoot.path
+        return try await withCheckedThrowingContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let proc = Process()
+                proc.executableURL = binary
+                proc.arguments = arguments
+                proc.environment = ProcessInfo.processInfo.environment.merging(["HERDALL_HOME": herdallHome]) { $1 }
+                let output = Pipe()
+                let problem = Pipe()
+                proc.standardInput = FileHandle.nullDevice
+                proc.standardOutput = output
+                proc.standardError = problem
+                do { try proc.run() } catch { return continuation.resume(throwing: HelperError.notFound) }
+                // One after the other: both are far shorter than what a pipe holds.
+                let printed = output.fileHandleForReading.readDataToEndOfFile()
+                let complaint = problem.fileHandleForReading.readDataToEndOfFile()
+                proc.waitUntilExit()
+                if proc.terminationStatus == 0 {
+                    continuation.resume(returning: printed)
+                } else {
+                    continuation.resume(throwing: HelperError.failed(String(decoding: complaint, as: UTF8.self)))
+                }
+            }
+        }
+    }
+
     func ensureDaemonRunning() async -> Bool {
         await coordinator.ensureDaemonRunning()
     }

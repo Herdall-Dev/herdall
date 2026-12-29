@@ -12,6 +12,8 @@ public func plainSentence(for error: Error) -> String {
         return code.flatMap { PlainError.coded[$0] } ?? PlainError.sentence(status: status, body: body)
     case LocalClientError.replyUnconfirmed:
         return PlainError.replyUnconfirmed
+    case let error as HelperError:
+        return PlainError.sentence(error)
     case LocalClientError.invalidResponse, is DecodingError:
         return PlainError.unexpected
     case let error as URLError:
@@ -61,6 +63,24 @@ private enum PlainError {
         ("only supports Tier-1", "This agent cannot continue from here."),
         ("relay URL", "This is not a valid address. It must start with https://."),
     ]
+
+    private static let needsNewer =
+        "Cloud sessions need a newer Herdall than the one running on this Mac. Update Herdall, or restart your Mac if you just did."
+
+    /// Parts of what `herdall cloud` writes when it fails (`src/cli/cloud.rs`), and of what an older command says to it.
+    private static let helper: [(part: String, sentence: String)] = [
+        ("unrecognized subcommand", needsNewer),
+        ("unexpected argument", needsNewer),
+        ("older than this command", needsNewer),
+        ("the relay could not be told", "The relay could not be reached, so cloud sessions are still on. Try again."),
+        ("cloud sessions are off", "Cloud sessions were turned off already."),
+        ("parse the cloud link", "The cloud link on this Mac is damaged. Delete ~/.herdall/cloud.json, then turn cloud sessions on again."),
+    ]
+
+    static func sentence(_ error: HelperError) -> String {
+        guard case .failed(let output) = error else { return "Herdall's command was not found on this Mac. Install Herdall again." }
+        return helper.first { output.contains($0.part) }?.sentence ?? "Something went wrong in Herdall. Try again."
+    }
 
     static func sentence(status: Int, body: String) -> String {
         if let match = known.first(where: { body.localizedCaseInsensitiveContains($0.part) }) { return match.sentence }
