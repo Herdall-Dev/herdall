@@ -1736,6 +1736,13 @@ impl ActorState {
     fn emit_stream_event(&mut self, mut ev: StreamEvent) {
         if let StreamEvent::SessionUpdated { session, .. } = &mut ev {
             session.kept_open = self.is_kept_open(session);
+            // A change to a session that left the list must not put it back: nothing would remove it again.
+            if self.retired_from_stream.contains(&session.session_key) {
+                if !matches!(session.status, SessionStatus::Running | SessionStatus::WaitingInput) {
+                    return;
+                }
+                self.retired_from_stream.remove(&session.session_key);
+            }
         }
         if self.replay_ring.len() == REPLAY_RING_CAP {
             if let Some(dropped) = self.replay_ring.pop_front() {
@@ -5932,6 +5939,9 @@ impl ActorState {
                 folded_into_parent: false,
             });
         } else {
+            if self.is_session_visible(&candidate, now_ms) {
+                self.retired_from_stream.remove(&session_key);
+            }
             self.emit_stream_event(StreamEvent::SessionUpdated {
                 daemon_epoch: self.daemon_epoch.clone(),
                 seq: next_seq,
@@ -10166,6 +10176,16 @@ mod tests {
         // One that was archived by mistake comes back.
         engine.set_open_sessions(open(&["done", "failed"]), t0 + day).await.unwrap();
         assert_eq!(told(), [kept("failed")]);
+
+        // Muting one from the history does not put it back into the list; pinning does.
+        engine.set_session_pref("claude:closed".into(), None, Some(true), false, t0 + day).await.unwrap();
+        assert!(told().is_empty());
+        engine.set_session_pref("claude:closed".into(), Some(true), None, false, t0 + day).await.unwrap();
+        assert_eq!(told(), [gone("closed")]);
+        assert_eq!(listed(t0 + day).await[0], gone("closed"));
+        engine.set_session_pref("claude:closed".into(), Some(false), None, false, t0 + day).await.unwrap();
+        engine.sweep_stale(t0 + day).await.unwrap();
+        told();
 
         // The user's own "remove from list" beats an open window, until the next turn.
         engine.set_session_pref("claude:done".into(), None, None, true, t0 + day).await.unwrap();

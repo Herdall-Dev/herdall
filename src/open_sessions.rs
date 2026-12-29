@@ -234,17 +234,29 @@ pub struct HistoryResponse {
     pub has_more: bool,
 }
 
+/// Where a page of about `max` ends. Never between two of the same time: the next page starts
+/// below the time of the last one.
+pub(crate) fn page_end<T>(items: &[T], max: usize, time: impl Fn(&T) -> i64) -> usize {
+    let mut end = max.min(items.len());
+    while end > 0 && end < items.len() && time(&items[end]) == time(&items[end - 1]) {
+        end += 1;
+    }
+    end
+}
+
 /// One page of the sessions that are not in the list.
 pub async fn history(desk: &ReplyDesk, before_ms: Option<i64>, now_ms: i64) -> Result<HistoryResponse> {
     let mut found = desk.engine.list_history(before_ms, now_ms).await?;
-    let has_more = found.len() > HISTORY_PAGE;
-    found.truncate(HISTORY_PAGE);
+    let end = page_end(&found, HISTORY_PAGE, |(s, _)| s.last_event_at_ms);
+    let has_more = found.len() > end;
+    found.truncate(end);
     let sessions = desk
         .routes(found)
         .await
         .into_iter()
         .map(|(mut session, _, _, route)| {
-            session.reply_route = route.map(str::to_string);
+            // Nobody knows its process, and it left the list: a note would wait there for nobody.
+            session.reply_route = Some(route.unwrap_or("closed").to_string());
             session.kept_open = true;
             session
         })
@@ -257,6 +269,15 @@ mod tests {
     use super::*;
 
     const DAY: i64 = 24 * 60 * 60 * 1000;
+
+    #[test]
+    fn a_page_never_ends_between_two_of_the_same_time() {
+        let end = |times: &[i64], max| page_end(times, max, |t| *t);
+        assert_eq!(end(&[9, 8, 7], 2), 2);
+        assert_eq!(end(&[9, 8, 8, 8, 7], 2), 4);
+        assert_eq!(end(&[8, 8], 1), 2);
+        assert_eq!((end(&[], 5), end(&[9, 8], 5)), (0, 2));
+    }
 
     fn session(agent: AgentKind, surface: AgentSurface, status: SessionStatus) -> SessionSnapshot {
         let mut s: SessionSnapshot = serde_json::from_value(serde_json::json!({

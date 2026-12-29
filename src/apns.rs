@@ -1034,16 +1034,8 @@ impl ApnsDispatcher {
         let long_turn_secs = self.current_long_turn_secs();
         let now_ms = Utc::now().timestamp_millis();
         if let Ok((_, mut initial_sessions)) = engine.list_sessions(false, now_ms).await {
+            alerted_transitions.extend(alert_keys(&initial_sessions, long_turn_secs));
             initial_sessions.retain(|s| !s.kept_open);
-            for s in &initial_sessions {
-                if is_alertable_state(s, long_turn_secs) {
-                    alerted_transitions.insert((
-                        s.session_key.clone(),
-                        s.status.as_str().to_string(),
-                        alert_since_ms(s),
-                    ));
-                }
-            }
             if let Some(st) =
                 project_live_surface_for_apns(&initial_sessions, &self.host_name, None, now_ms)
             {
@@ -1283,6 +1275,8 @@ impl ApnsDispatcher {
         let Ok((_, mut visible_sessions)) = engine.list_sessions(false, now_ms).await else {
             return;
         };
+        let long_turn_secs = self.current_long_turn_secs();
+        let current_alert_keys = alert_keys(&visible_sessions, long_turn_secs);
         // Old news of an open window rings nobody and keeps no Live Activity up.
         visible_sessions.retain(|s| !s.kept_open);
         let Ok((_, all_sessions)) = engine.list_sessions(true, now_ms).await else {
@@ -1296,18 +1290,6 @@ impl ApnsDispatcher {
         }
 
         // 1. Background Alert pushes for newly entered unmuted WaitingInput / Error / long-turn Ready sessions
-        let long_turn_secs = self.current_long_turn_secs();
-        let current_alert_keys: HashSet<(String, String, i64)> = visible_sessions
-            .iter()
-            .filter(|s| is_alertable_state(s, long_turn_secs))
-            .map(|s| {
-                (
-                    s.session_key.clone(),
-                    s.status.as_str().to_string(),
-                    alert_since_ms(s),
-                )
-            })
-            .collect();
         alerted_transitions.retain(|k| current_alert_keys.contains(k));
 
         for s in &visible_sessions {
@@ -1991,6 +1973,16 @@ fn is_user_canceled_reason(reason: Option<&str>) -> bool {
             "user_canceled" | "user_cancelled" | "canceled" | "cancelled"
         )
     })
+}
+
+/// What a phone may already have been told. Old news counts too: pinned, it is news again, and
+/// must not ring a second time.
+fn alert_keys(sessions: &[SessionSnapshot], long_turn_secs: u64) -> HashSet<(String, String, i64)> {
+    sessions
+        .iter()
+        .filter(|s| is_alertable_state(s, long_turn_secs))
+        .map(|s| (s.session_key.clone(), s.status.as_str().to_string(), alert_since_ms(s)))
+        .collect()
 }
 
 fn is_alertable_state(session: &SessionSnapshot, long_turn_notify_secs: u64) -> bool {
@@ -3290,6 +3282,20 @@ mod tests {
     use crate::store::PushTokenUpdate;
     use ring::signature::{KeyPair, UnparsedPublicKey, ECDSA_P256_SHA256_FIXED};
     use tempfile::TempDir;
+
+    #[test]
+    fn old_news_stays_among_the_alerts_a_phone_already_had() {
+        let mut failed: SessionSnapshot = serde_json::from_value(serde_json::json!({
+            "session_key": "claude:old", "agent": "claude", "surface": "cli", "project_name": "demo", "status": "error",
+            "seq": 1, "turn_seq": 1, "active_tools": [], "active_subagents": [], "files_touched": [],
+            "started_at_ms": 1_000, "status_changed_at_ms": 2_000, "last_event_at_ms": 2_000
+        }))
+        .unwrap();
+        let first = alert_keys(std::slice::from_ref(&failed), 60);
+        assert_eq!(first.len(), 1);
+        failed.kept_open = true;
+        assert_eq!(alert_keys(&[failed], 60), first, "pinning it later must not ring again");
+    }
 
     #[test]
     fn signs_and_verifies_apns_es256_jwt_and_caches_within_window() {

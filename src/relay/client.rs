@@ -16,7 +16,7 @@ use crate::inbox::{
 };
 use crate::paths::HerdallPaths;
 use crate::open_reply::dispatch::{Caller, ReplyDesk};
-use crate::open_sessions::HistoryResponse;
+use crate::open_sessions::{page_end, HistoryResponse};
 use crate::phone_error;
 use crate::steering::{SteeringBroker, SteeringMode};
 use crate::protocol::{
@@ -304,24 +304,34 @@ fn inner_fits_outer_h2c_budget(conn_id: &str, inner: &Value) -> bool {
 
 /// The newest sessions of the page that fit into one frame; the phone asks for the rest again.
 fn fitted_history_reply(conn_id: &str, call_id: &str, mut page: HistoryResponse) -> Value {
+    let reply = |page: &HistoryResponse| json!({ "t": "history_res", "call_id": call_id, "ok": true, "history": page });
     page.sessions.iter_mut().for_each(strip_relay_private_fields);
+    let whole = reply(&page);
+    if inner_fits_outer_h2c_budget(conn_id, &whole) {
+        return whole;
+    }
+    // One that would not even fit alone goes without its long parts, or is left out.
+    page.sessions.retain_mut(|session| {
+        let fits = |session: &SessionSnapshot| {
+            let alone = HistoryResponse { sessions: vec![session.clone()], has_more: false };
+            inner_fits_outer_h2c_budget(conn_id, &reply(&alone))
+        };
+        fits(session) || {
+            session.last_outcome_detail = None;
+            session.plan_steps.clear();
+            fits(session)
+        }
+    });
+    // Never an empty page that says there is more: the phone would ask forever.
+    page.has_more &= !page.sessions.is_empty();
     loop {
-        let reply = json!({ "t": "history_res", "call_id": call_id, "ok": true, "history": page });
-        if page.sessions.is_empty() || inner_fits_outer_h2c_budget(conn_id, &reply) {
-            return reply;
+        let fitted = reply(&page);
+        if page.sessions.len() <= 1 || inner_fits_outer_h2c_budget(conn_id, &fitted) {
+            return fitted;
         }
-        if let [only] = page.sessions.as_mut_slice() {
-            if only.last_outcome_detail.is_none() && only.plan_steps.is_empty() {
-                // Never an empty page that says there is more: the phone would ask forever.
-                page.sessions.clear();
-                page.has_more = false;
-                continue;
-            }
-            only.last_outcome_detail = None;
-            only.plan_steps.clear();
-            continue;
-        }
-        page.sessions.truncate(page.sessions.len() / 2);
+        let half = page.sessions.len() / 2;
+        let end = page_end(&page.sessions, half, |s| s.last_event_at_ms);
+        page.sessions.truncate(if end < page.sessions.len() { end } else { half });
         page.has_more = true;
     }
 }
@@ -2837,7 +2847,11 @@ mod tests {
     fn a_history_page_fits_one_frame_and_says_that_more_is_left() {
         let page = |count: usize, chars: usize| HistoryResponse {
             sessions: (0..count)
-                .map(|i| make_large_session(&format!("claude:h-{i}"), SessionStatus::Ended, chars, 20))
+                .map(|i| {
+                    let mut s = make_large_session(&format!("claude:h-{i}"), SessionStatus::Ended, chars, 20);
+                    s.last_event_at_ms = 1_000 - i as i64;
+                    s
+                })
                 .collect(),
             has_more: false,
         };
@@ -2856,6 +2870,13 @@ mod tests {
         huge.sessions[0].last_outcome_preview = Some("x".repeat(600 * 1024));
         let huge = fitted_history_reply("c", "1", huge);
         assert_eq!((huge["history"]["sessions"].as_array().unwrap().len(), &huge["history"]["has_more"]), (0, &json!(false)));
+        // Nor hide the ones behind it.
+        let mut mixed = page(3, 10);
+        mixed.sessions[0].last_outcome_preview = Some("x".repeat(600 * 1024));
+        mixed.has_more = true;
+        let mixed = fitted_history_reply("c", "1", mixed);
+        assert_eq!(mixed["history"]["sessions"].as_array().unwrap().len(), 2);
+        assert_eq!(mixed["history"]["has_more"], true);
     }
 
     #[test]
