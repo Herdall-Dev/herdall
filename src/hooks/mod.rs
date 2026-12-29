@@ -470,6 +470,13 @@ fn is_herdall_agent_handler(handler: &Value, agent: AgentKind) -> bool {
         .is_some_and(|c| c.contains(&emit_needle) || c.contains(&gate_needle))
 }
 
+fn is_herdall_cloud_start_handler(handler: &Value) -> bool {
+    handler
+        .get("command")
+        .and_then(Value::as_str)
+        .is_some_and(|c| c.contains("herdall") && c.ends_with(" cloud start"))
+}
+
 fn is_herdall_grok_handler(handler: &Value) -> bool {
     is_herdall_agent_handler(handler, AgentKind::Grok)
 }
@@ -2158,6 +2165,36 @@ pub fn install_hooks(opts: &HookActionOptions) -> Result<Vec<HookActionReport>> 
     }
 
     Ok(reports)
+}
+
+/// Cloud machines only: Claude Code starts Herdall there with each session, because nothing that a
+/// setup script starts survives into the session. Lives in the user settings of that machine, so
+/// no repository has to change.
+pub fn install_cloud_start_hook(home: &Path, paths: &HerdallPaths, bin: &Path) -> Result<()> {
+    let config = claude_config_path(home);
+    let mut root = read_json_object_or_empty(&config)?;
+    let command = format!("{} cloud start", quote_bin(bin));
+    let groups = root
+        .entry("hooks")
+        .or_insert_with(|| json!({}))
+        .as_object_mut()
+        .and_then(|hooks| hooks.entry("SessionStart").or_insert_with(|| json!([])).as_array_mut())
+        .with_context(|| format!("unexpected hooks in {}", config.display()))?;
+    // Only the handler of an earlier install goes. Everything else in there is the user's.
+    groups.retain_mut(|group| {
+        let Some(handlers) = group.get_mut("hooks").and_then(Value::as_array_mut) else {
+            return true;
+        };
+        let before = handlers.len();
+        handlers.retain(|h| !is_herdall_cloud_start_handler(h));
+        handlers.len() == before || !handlers.is_empty()
+    });
+    groups.push(json!({
+        "matcher": "startup|resume",
+        "hooks": [{ "type": "command", "command": command, "timeout": 15 }],
+    }));
+    write_if_changed(&config, &serde_json::to_vec_pretty(&root)?, &paths.backups_dir(), Some("claude"), false)?;
+    Ok(())
 }
 
 pub fn uninstall_hooks(opts: &HookActionOptions) -> Result<Vec<HookActionReport>> {

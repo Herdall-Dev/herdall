@@ -4,6 +4,7 @@ pub mod antigravity_log;
 pub mod apns;
 pub mod bridge;
 pub mod cli;
+pub mod cloud;
 pub mod codex_turn_errors;
 pub mod emit;
 pub mod engine;

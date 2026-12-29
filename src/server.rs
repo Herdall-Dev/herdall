@@ -21,6 +21,10 @@ use crate::bridge::{
     save_bridge_config, BridgeConfig, DEFAULT_BRIDGE_BIND, DEFAULT_BRIDGE_PORT,
 };
 use crate::emit::{send_ping, MAX_STDIN_BYTES};
+use crate::cloud::publish::Publisher;
+use crate::cloud::view::CloudWatcher;
+use crate::cloud::wishes::tell_machines;
+use crate::cloud::{load_config, CloudConfig, CloudHandle, MachineLink};
 use crate::engine::{SessionEngine, StreamInit};
 use crate::file_preview::{
     load_file_preview_config, save_file_preview_config, FilePreviewConfig, FilePreviewRequest,
@@ -57,7 +61,7 @@ use crate::protocol::{
 use crate::relay::client::{run_relay_client, RelayClientContext};
 use crate::relay::crypto::{mint_device_ticket, mint_pairing_ticket};
 use crate::relay::{
-    load_or_init_relay_config, RelayConfigPatch, RelayHandle, RelayStatusResponse,
+    load_or_init_relay_config, RelayConfig, RelayConfigPatch, RelayHandle, RelayStatusResponse,
 };
 use crate::service::service_status;
 use crate::store::{SqliteStore, EVENT_TTL_MS};
@@ -66,7 +70,7 @@ use axum::extract::{DefaultBodyLimit, Path as AxumPath, Query, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use chrono::Utc;
 use hyper_util::rt::{TokioIo, TokioTimer};
@@ -122,6 +126,7 @@ pub struct AppState {
     pub tls_fingerprint: Option<String>,
     pub apns: Arc<ApnsDispatcher>,
     pub relay: RelayHandle,
+    pub cloud: CloudHandle,
     pub gate: Arc<GateBroker>,
     pub steering: Arc<SteeringBroker>,
     pub replies: ReplyDesk,
@@ -1480,6 +1485,24 @@ async fn admin_relay_rotate_handler(
     Ok(Json(updated))
 }
 
+/// Stores the cloud link of this computer (`null` removes it). `herdall cloud` and the Mac app make
+/// it; the relay is told by them.
+async fn admin_cloud_update_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(cfg): Json<Option<CloudConfig>>,
+) -> Result<StatusCode, (StatusCode, String)> {
+    if state.mode != ListenerMode::Loopback {
+        return Err((StatusCode::FORBIDDEN, "loopback only".into()));
+    }
+    verify_request_async(&state, &headers).await.map_err(|s| (s, "unauthorized".into()))?;
+    if let Some(cfg) = &cfg {
+        cfg.link.viewer().map_err(|e| (StatusCode::BAD_REQUEST, format!("{e:#}")))?;
+    }
+    state.cloud.set(cfg).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("{e:#}")))?;
+    Ok(StatusCode::OK)
+}
+
 async fn admin_apns_status_handler(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -1507,10 +1530,12 @@ pub async fn build_handoff_response(
     target_agent: Option<AgentKind>,
 ) -> Result<HandoffResponse, StatusCode> {
     let now_ms = Utc::now().timestamp_millis();
-    let (_seq, sessions, quotas, _flight_log) = engine
+    let (_seq, mut sessions, quotas, _flight_log) = engine
         .list_mission_snapshot(true, now_ms)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    // The work of a cloud session is on its machine, and the folders it names are not ours.
+    sessions.retain(|s| s.cloud.is_none());
 
     let session = if let Some(key) = session_key {
         let trimmed = key.trim();
@@ -2148,7 +2173,7 @@ async fn steering_enqueue_handler(
     let actor = authorize_steering_actor(&state, &headers).await?;
     if state
         .engine
-        .get_session(req.session_key.clone())
+        .get_local_session(req.session_key.clone())
         .await
         .ok()
         .flatten()
@@ -2217,7 +2242,7 @@ async fn steering_brake_handler(
     let actor = authorize_steering_actor(&state, &headers).await?;
     if state
         .engine
-        .get_session(req.session_key.clone())
+        .get_local_session(req.session_key.clone())
         .await
         .ok()
         .flatten()
@@ -2342,11 +2367,12 @@ async fn admin_channel_pop_handler(
     {
         Some(sk) => Some(sk.to_string()),
         None => {
-            let (_, sessions, _, _) = state
+            let (_, mut sessions, _, _) = state
                 .engine
                 .list_mission_snapshot(false, now_ms)
                 .await
                 .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+            sessions.retain(|s| s.cloud.is_none());
             // Prefer a Claude session that actually has queued notes; fall back to any Claude session
             // without ever stealing steering notes queued for non-Claude agents.
             sessions
@@ -2398,6 +2424,10 @@ async fn inbox_upload_handler(
     let session_key = req.session_key.trim().to_string();
     if session_key.is_empty() {
         return Err((StatusCode::BAD_REQUEST, "missing session_key".into()));
+    }
+    if state.engine.runs_on_cloud(session_key.clone()).await {
+        let error = crate::cloud::not_listening();
+        return Err((StatusCode::BAD_REQUEST, error.to_string()));
     }
     let bytes = decode_b64_flexible(&req.data_b64)
         .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
@@ -2554,7 +2584,7 @@ async fn session_file_preview_handler(
     let authed_device = verify_request_async(&state, &headers).await?;
     let exists = state
         .engine
-        .get_session(session_key.clone())
+        .get_local_session(session_key.clone())
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .is_some();
@@ -2605,7 +2635,7 @@ async fn handoff_launch_handler(
 
     let sess = state
         .engine
-        .get_session(req.session_key.clone())
+        .get_local_session(req.session_key.clone())
         .await
         .ok()
         .flatten()
@@ -2848,6 +2878,10 @@ pub fn build_router(state: AppState) -> Router {
                 .layer(DefaultBodyLimit::max(MAX_POST_BODY_BYTES)),
         )
         .route("/v1/admin/relay/rotate", post(admin_relay_rotate_handler))
+        .route(
+            "/v1/admin/cloud",
+            put(admin_cloud_update_handler).layer(DefaultBodyLimit::max(MAX_POST_BODY_BYTES)),
+        )
         .route(
             "/v1/devices/push-tokens",
             post(register_push_tokens_handler).layer(DefaultBodyLimit::max(MAX_POST_BODY_BYTES)),
@@ -3151,7 +3185,7 @@ async fn handle_uds_connection(
                         return;
                     };
                     let sk = crate::protocol::make_session_key(envelope.agent, &sid);
-                    if let Ok(Some(existing)) = engine.get_session(sk).await {
+                    if let Ok(Some(existing)) = engine.get_local_session(sk).await {
                         existing
                     } else {
                         let mut boot = envelope.clone();
@@ -3678,14 +3712,20 @@ pub struct RunningServer {
     pub(crate) gate: Arc<GateBroker>,
 }
 
-pub async fn start_daemon_server(paths: HerdallPaths, port: u16) -> Result<RunningServer> {
+/// `machine` is set on a cloud machine: it is no computer to pair with, it only writes its sessions
+/// to the cloud board and alerts the phones that are registered there.
+pub async fn start_daemon_server(
+    paths: HerdallPaths,
+    port: u16,
+    machine: Option<MachineLink>,
+) -> Result<RunningServer> {
     let home_dir = std::env::var("HOME")
         .ok()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| paths.root.parent().unwrap_or(&paths.root).to_path_buf());
-    start_daemon_server_with_home(paths, home_dir, port).await
+    start_server(paths, home_dir, port, machine).await
 }
 
 pub async fn start_daemon_server_with_home(
@@ -3693,6 +3733,16 @@ pub async fn start_daemon_server_with_home(
     home_dir: PathBuf,
     port: u16,
 ) -> Result<RunningServer> {
+    start_server(paths, home_dir, port, None).await
+}
+
+async fn start_server(
+    paths: HerdallPaths,
+    home_dir: PathBuf,
+    port: u16,
+    machine: Option<MachineLink>,
+) -> Result<RunningServer> {
+    let publisher_board = machine.as_ref().map(MachineLink::publisher).transpose()?;
     paths.ensure_dirs()?;
     // 1. Acquire single-instance flock BEFORE touching UDS, TCP, or SQLite.
     let daemon_lock: DaemonLock = paths.acquire_daemon_lock()?;
@@ -3716,14 +3766,17 @@ pub async fn start_daemon_server_with_home(
     // 4. Always load/create persistent TLS identity so `fp` is available for Relay-only pairing too,
     //    and optionally bind the LAN/Tailscale Remote TLS Bridge (`~/.herdall/bridge.json`).
     let endpoints = detect_host_endpoints();
-    let host_name = detect_display_name();
+    let host_name = match machine {
+        Some(_) => "Cloud".to_string(),
+        None => detect_display_name(),
+    };
     let identity = load_or_create_tls_identity(&paths, &endpoints)?;
     let fp_b64 = identity.fingerprint_sha256_b64url.clone();
     let fp_short = short_fingerprint_hex(&identity.cert_der);
     let tls_fingerprint = Some(fp_b64.clone());
 
     let bridge_cfg = load_bridge_config(&paths)?;
-    let (tls_setup, tls_addr) = if bridge_cfg.enabled {
+    let (tls_setup, tls_addr) = if bridge_cfg.enabled && machine.is_none() {
         let bind_target = format!("{}:{}", bridge_cfg.bind_addr, bridge_cfg.tls_port);
         let tls_listener = TcpListener::bind(&bind_target)
             .await
@@ -3747,7 +3800,21 @@ pub async fn start_daemon_server_with_home(
     };
 
     // 4b. Load or initialize Remote E2EE Relay config (`~/.herdall/relay.json`, 0600).
-    let relay_cfg = load_or_init_relay_config(&paths)?;
+    let relay_cfg = match &machine {
+        // The relay takes the write token as a room secret, so phones can allow alerts from here.
+        Some(link) => RelayConfig {
+            enabled: true,
+            url: link.relay_url.clone(),
+            host_secret: link.publish_token()?,
+            push_privacy_mode: false,
+        },
+        None => load_or_init_relay_config(&paths)?,
+    };
+    let cloud_cfg = load_config(&paths).unwrap_or_else(|e| {
+        warn!("cloud sessions are not shown: {e:#}");
+        None
+    });
+    let cloud = CloudHandle::new(paths.clone(), cloud_cfg);
     let relay_handle = RelayHandle::new(paths.clone(), relay_cfg);
 
     // Run one initial retention prune cleanly through the actor.
@@ -3844,6 +3911,7 @@ pub async fn start_daemon_server_with_home(
         tls_fingerprint: tls_fingerprint.clone(),
         apns: apns.clone(),
         relay: relay_handle.clone(),
+        cloud: cloud.clone(),
         gate: gate_broker.clone(),
         steering: steering_broker.clone(),
         replies: reply_desk.clone(),
@@ -4030,11 +4098,31 @@ pub async fn start_daemon_server_with_home(
             db_path: db_path.clone(),
             home_dir: relay_home_dir,
             host_name: host_name.clone(),
-            tls_fingerprint: fp_b64,
+            tls_fingerprint: fp_b64.clone(),
         };
         let relay_stop = stop_watch_rx.clone();
+        let publisher = publisher_board
+            .map(|board| Publisher::new(engine.clone(), relay_handle.clone(), board, db_path.clone()))
+            .transpose()?;
+        let wishes = tell_machines(
+            engine.clone(),
+            cloud.clone(),
+            relay_handle.clone(),
+            fp_b64,
+            stop_watch_rx.clone(),
+        );
+        let watcher = CloudWatcher::new(engine.clone(), cloud);
         let relay_task = tokio::spawn(async move {
-            run_relay_client(relay_ctx, relay_stop).await;
+            match publisher {
+                Some(publisher) => publisher.run(relay_stop).await,
+                None => {
+                    tokio::join!(
+                        run_relay_client(relay_ctx, relay_stop.clone()),
+                        watcher.run(relay_stop),
+                        wishes,
+                    );
+                }
+            }
         });
 
         let routes_task = tokio::spawn(reply_desk.clone().keep_routes(stop_watch_rx.clone()));
@@ -4216,12 +4304,12 @@ mod tests {
     async fn uds_ping_flock_security_headers_rest_and_sse_replay() {
         let tmp = short_tempdir();
         let paths = HerdallPaths::from_root(tmp.path().join("d"));
-        let server = start_daemon_server(paths.clone(), 0).await.unwrap();
+        let server = start_daemon_server(paths.clone(), 0, None).await.unwrap();
         let token = paths.read_token().unwrap();
         let base = format!("http://{}", server.http_addr);
 
         // Second daemon on same HERDALL_HOME is rejected by flock
-        assert!(start_daemon_server(paths.clone(), 0).await.is_err());
+        assert!(start_daemon_server(paths.clone(), 0, None).await.is_err());
 
         // UDS Ping succeeds via spawn_blocking
         let sock = paths.socket_path();
@@ -4637,6 +4725,7 @@ mod tests {
                 "test".into(),
             )),
             relay: RelayHandle::new(paths.clone(), load_or_init_relay_config(&paths).unwrap()),
+            cloud: CloudHandle::new(paths.clone(), None),
             gate: Arc::new(GateBroker::new(paths.clone(), "test-epoch")),
             steering: Arc::new(SteeringBroker::from_paths(paths.clone())),
             inbox: Arc::new(InboxManager::new(paths.clone())),
@@ -4668,7 +4757,7 @@ mod tests {
     async fn custom_run_lifecycle_sticky_merge_rhythm_and_heartbeat_ttl() {
         let tmp = tempfile::TempDir::new().unwrap();
         let paths = HerdallPaths::from_root(tmp.path().join(".herdall"));
-        let server = start_daemon_server(paths.clone(), 0).await.unwrap();
+        let server = start_daemon_server(paths.clone(), 0, None).await.unwrap();
         let base = format!("http://{}", server.http_addr);
         let token = paths.read_token().unwrap();
         let client = reqwest::Client::new();
@@ -4855,6 +4944,7 @@ mod tests {
             pairing: PairingManager::new(),
             apns: Arc::new(ApnsDispatcher::from_paths(&paths, r_db, "test".into())),
             relay: RelayHandle::new(paths.clone(), load_or_init_relay_config(&paths).unwrap()),
+            cloud: CloudHandle::new(paths.clone(), None),
             gate: Arc::new(GateBroker::new(paths.clone(), "test-epoch")),
             steering: Arc::new(SteeringBroker::from_paths(paths.clone())),
             inbox: Arc::new(InboxManager::new(paths.clone())),
@@ -4966,6 +5056,7 @@ mod tests {
             pairing,
             apns: Arc::new(ApnsDispatcher::from_paths(&paths, db.clone(), "test".into())),
             relay: RelayHandle::new(paths.clone(), load_or_init_relay_config(&paths).unwrap()),
+            cloud: CloudHandle::new(paths.clone(), None),
             gate: gate.clone(),
             steering: Arc::new(SteeringBroker::from_paths(paths.clone())),
             inbox: Arc::new(InboxManager::new(paths.clone())),

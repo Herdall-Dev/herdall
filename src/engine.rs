@@ -58,6 +58,8 @@ pub const ENDED_VISIBLE_MS: i64 = 2 * 60 * 1000;
 pub const IDLE_VISIBLE_MS: i64 = 20 * 60 * 1000;
 pub const STALE_VISIBLE_MS: i64 = 60 * 60 * 1000;
 pub const ERROR_VISIBLE_MS: i64 = 2 * 60 * 60 * 1000;
+/// Longer than for local sessions: people look after cloud work when they come back to it.
+pub const CLOUD_VISIBLE_MS: i64 = 24 * 60 * 60 * 1000;
 pub const COMPLETED_RUN_VISIBLE_MS: i64 = 4 * 60 * 60 * 1000;
 /// How far back the history goes.
 pub const HISTORY_MS: i64 = 30 * 24 * 60 * 60 * 1000;
@@ -203,6 +205,16 @@ enum ActorCmd {
     GetHostPower {
         reply: oneshot::Sender<Option<HostPowerState>>,
     },
+    SetCloudSession {
+        session: Box<SessionSnapshot>,
+        written_at_ms: i64,
+        now_ms: i64,
+        reply: oneshot::Sender<()>,
+    },
+    RemoveCloudSession {
+        session_key: String,
+        reply: oneshot::Sender<()>,
+    },
     SetSessionWatched {
         session_key: String,
         watched: bool,
@@ -283,6 +295,9 @@ const GEMINI_PARALLEL_BEFORE_TOOL_WINDOW_MS: i64 = 2_000;
 struct ActorState {
     store: SqliteStore,
     sessions: HashMap<String, SessionSnapshot>,
+    /// Sessions on cloud machines and when their machine last wrote them (`crate::cloud`). They are
+    /// only listed: kept apart so that nothing here ever folds, sweeps, answers or stores them.
+    cloud_sessions: HashMap<String, (SessionSnapshot, i64)>,
     prefs: HashMap<String, SessionPref>,
     /// Active (already-filtered) account quotas keyed by agent.
     quotas: BTreeMap<AgentKind, AgentQuota>,
@@ -934,6 +949,7 @@ impl SessionEngine {
         let state = ActorState {
             store,
             sessions,
+            cloud_sessions: HashMap::new(),
             prefs,
             quotas,
             quotas_path,
@@ -1076,6 +1092,17 @@ impl SessionEngine {
         rx.await.map_err(|_| anyhow!("session actor dropped reply"))
     }
 
+    /// For everything that acts on a session. One on a cloud machine cannot be acted on, and what it
+    /// says about folders must never lead to something on this computer.
+    pub async fn get_local_session(&self, session_key: String) -> Result<Option<SessionSnapshot>> {
+        Ok(self.get_session(session_key).await?.filter(|s| s.cloud.is_none()))
+    }
+
+    /// Unknown keys and a session that also runs here count as local.
+    pub async fn runs_on_cloud(&self, session_key: String) -> bool {
+        matches!(self.get_session(session_key).await, Ok(Some(s)) if s.cloud.is_some())
+    }
+
     pub async fn replay_or_snapshot(
         &self,
         since_seq: Option<u64>,
@@ -1170,6 +1197,35 @@ impl SessionEngine {
             .await
             .map_err(|_| anyhow!("session actor closed"))?;
         rx.await.map_err(|_| anyhow!("session actor dropped reply"))?
+    }
+
+    /// Lists a session that runs on a cloud machine, or updates it. One that also runs here wins.
+    pub async fn set_cloud_session(
+        &self,
+        session: SessionSnapshot,
+        written_at_ms: i64,
+        now_ms: i64,
+    ) -> Result<()> {
+        let (tx, rx) = oneshot::channel();
+        self.cmd_tx
+            .send(ActorCmd::SetCloudSession {
+                session: Box::new(session),
+                written_at_ms,
+                now_ms,
+                reply: tx,
+            })
+            .await
+            .map_err(|_| anyhow!("session actor closed"))?;
+        rx.await.map_err(|_| anyhow!("session actor dropped reply"))
+    }
+
+    pub async fn remove_cloud_session(&self, session_key: String) -> Result<()> {
+        let (tx, rx) = oneshot::channel();
+        self.cmd_tx
+            .send(ActorCmd::RemoveCloudSession { session_key, reply: tx })
+            .await
+            .map_err(|_| anyhow!("session actor closed"))?;
+        rx.await.map_err(|_| anyhow!("session actor dropped reply"))
     }
 
     pub async fn set_session_watched(
@@ -1552,7 +1608,11 @@ impl ActorState {
                 let _ = reply.send((self.seq, list, quotas, flight_log));
             }
             ActorCmd::GetSession { session_key, reply } => {
-                let _ = reply.send(self.sessions.get(&session_key).cloned());
+                let found = self
+                    .sessions
+                    .get(&session_key)
+                    .or_else(|| self.cloud_sessions.get(&session_key).map(|(s, _)| s));
+                let _ = reply.send(found.cloned());
             }
             ActorCmd::ReplayOrSnapshot {
                 since_seq,
@@ -1578,6 +1638,7 @@ impl ActorState {
             }
             ActorCmd::SweepStale { now_ms, reply } => {
                 let staled = self.sweep_stale(now_ms);
+                self.sweep_silent_cloud_sessions(now_ms);
                 let _ = reply.send(staled);
             }
             ActorCmd::PruneExpired {
@@ -1662,6 +1723,21 @@ impl ActorState {
             }
             ActorCmd::GetHostPower { reply } => {
                 let _ = reply.send(self.host_power.clone());
+            }
+            ActorCmd::SetCloudSession { session, written_at_ms, now_ms, reply } => {
+                self.handle_set_cloud_session(*session, written_at_ms, now_ms);
+                let _ = reply.send(());
+            }
+            ActorCmd::RemoveCloudSession { session_key, reply } => {
+                let is_removed = self.cloud_sessions.remove(&session_key).is_some();
+                // A session that also runs here is the one on the lists, and it stays.
+                if is_removed && !self.sessions.contains_key(&session_key) {
+                    self.retire_from_stream(session_key.clone());
+                    // No session is left that could come back by mistake, and machines choose the
+                    // keys, so the marks must not pile up.
+                    self.retired_from_stream.remove(&session_key);
+                }
+                let _ = reply.send(());
             }
             ActorCmd::SetSessionWatched {
                 session_key,
@@ -2855,6 +2931,7 @@ impl ActorState {
                 repo_root: None,
                 active_allow_rules: Vec::new(),
                 reply_route: None,
+                cloud: None,
                 kept_open: false,
             });
 
@@ -4174,6 +4251,7 @@ impl ActorState {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            cloud: None,
             kept_open: false,
         }
     }
@@ -5048,6 +5126,7 @@ impl ActorState {
                 repo_root: None,
                 active_allow_rules: Vec::new(),
                 reply_route: None,
+                cloud: None,
                 kept_open: false,
             });
 
@@ -5508,6 +5587,9 @@ impl ActorState {
             return true;
         }
         let age_ms = now_ms - s.last_event_at_ms;
+        if s.cloud.is_some() {
+            return s.pinned || age_ms <= CLOUD_VISIBLE_MS;
+        }
         match s.status {
             SessionStatus::Running | SessionStatus::WaitingInput => true,
             SessionStatus::Ended => {
@@ -5598,24 +5680,102 @@ impl ActorState {
     /// in real time without reconnecting.
     fn retire_unlisted(&mut self, now_ms: i64) {
         let retire_keys: Vec<String> = self
-            .sessions
-            .iter()
+            .listed()
             .filter(|(k, s)| {
                 !self.is_session_visible(s, now_ms) && !self.retired_from_stream.contains(*k)
             })
             .map(|(k, _)| k.clone())
             .collect();
         for key in retire_keys {
-            self.retired_from_stream.insert(key.clone());
-            let next_seq = self.seq.saturating_add(1);
-            self.seq = next_seq;
-            self.emit_stream_event(StreamEvent::SessionRemoved {
-                daemon_epoch: self.daemon_epoch.clone(),
-                seq: next_seq,
-                session_key: key,
-                folded_into_parent: false,
-            });
+            self.retire_from_stream(key);
         }
+    }
+
+    fn retire_from_stream(&mut self, session_key: String) {
+        self.retired_from_stream.insert(session_key.clone());
+        self.seq = self.seq.saturating_add(1);
+        self.emit_stream_event(StreamEvent::SessionRemoved {
+            daemon_epoch: self.daemon_epoch.clone(),
+            seq: self.seq,
+            session_key,
+            folded_into_parent: false,
+        });
+    }
+
+    /// Every session that can be on a list: the ones here, then the ones on cloud machines.
+    fn listed(&self) -> impl Iterator<Item = (&String, &SessionSnapshot)> {
+        let cloud = self
+            .cloud_sessions
+            .iter()
+            .filter(|(key, _)| !self.sessions.contains_key(*key))
+            .map(|(key, (s, _))| (key, s));
+        self.sessions.iter().chain(cloud)
+    }
+
+    fn handle_set_cloud_session(&mut self, mut session: SessionSnapshot, written_at_ms: i64, now_ms: i64) {
+        let key = session.session_key.clone();
+        if let Some(pref) = self.prefs.get(&key) {
+            session.pinned = pref.pinned;
+            session.muted = pref.muted;
+        }
+        self.cloud_sessions.insert(key, (session.clone(), written_at_ms));
+        self.publish_cloud_session(session, now_ms);
+    }
+
+    fn publish_cloud_session(&mut self, mut session: SessionSnapshot, now_ms: i64) {
+        let key = session.session_key.clone();
+        if self.sessions.contains_key(&key) {
+            return;
+        }
+        if !self.is_session_visible(&session, now_ms) {
+            if !self.retired_from_stream.contains(&key) {
+                self.retire_from_stream(key);
+            }
+            return;
+        }
+        // The short working state between two finished turns may never have come through.
+        self.retired_from_stream.remove(&key);
+        self.seq = self.seq.saturating_add(1);
+        session.seq = self.seq;
+        if let Some((kept, _)) = self.cloud_sessions.get_mut(&key) {
+            kept.seq = self.seq;
+        }
+        self.emit_stream_event(StreamEvent::SessionUpdated {
+            daemon_epoch: self.daemon_epoch.clone(),
+            seq: self.seq,
+            session: Box::new(session),
+            flight_log: None,
+        });
+    }
+
+    fn sweep_silent_cloud_sessions(&mut self, now_ms: i64) {
+        let silent: Vec<SessionSnapshot> = self
+            .cloud_sessions
+            .values_mut()
+            .filter_map(|(s, at)| crate::cloud::mark_silent(s, *at, now_ms).then(|| s.clone()))
+            .collect();
+        for session in silent {
+            self.publish_cloud_session(session, now_ms);
+        }
+    }
+
+    fn set_cloud_session_pref(&mut self, pref: SessionPref, dismiss: bool, now_ms: i64) -> Result<Option<SessionSnapshot>> {
+        let key = pref.session_key.clone();
+        // Only the preference is stored: the session itself belongs to the board.
+        self.store.upsert_session_pref(&pref)?;
+        let Some((session, _)) = self.cloud_sessions.get_mut(&key) else {
+            return Ok(None);
+        };
+        session.pinned = pref.pinned;
+        session.muted = pref.muted;
+        let session = session.clone();
+        self.prefs.insert(key.clone(), pref);
+        if dismiss {
+            self.retire_from_stream(key);
+        } else {
+            self.publish_cloud_session(session.clone(), now_ms);
+        }
+        Ok(Some(session))
     }
 
     fn list_history(&self, before_ms: Option<i64>, now_ms: i64) -> Vec<(SessionSnapshot, SessionHost)> {
@@ -5634,10 +5794,9 @@ impl ActorState {
 
     fn filter_sessions(&self, include_ended: bool, now_ms: i64) -> Vec<SessionSnapshot> {
         let mut out: Vec<SessionSnapshot> = self
-            .sessions
-            .values()
-            .filter(|s| include_ended || self.is_session_visible(s, now_ms))
-            .cloned()
+            .listed()
+            .filter(|(_, s)| include_ended || self.is_session_visible(s, now_ms))
+            .map(|(_, s)| s.clone())
             .map(|mut s| {
                 s.kept_open = self.is_open(&s) && !self.is_news(&s, now_ms);
                 s
@@ -5884,7 +6043,10 @@ impl ActorState {
         dismiss: bool,
         now_ms: i64,
     ) -> Result<Option<SessionSnapshot>> {
-        let Some(mut candidate) = self.sessions.get(&session_key).cloned() else {
+        let local = self.sessions.get(&session_key);
+        let is_cloud = local.is_none();
+        let known = local.or_else(|| self.cloud_sessions.get(&session_key).map(|(s, _)| s));
+        let Some(mut candidate) = known.cloned() else {
             return Ok(None);
         };
         let mut pref = self
@@ -5922,6 +6084,9 @@ impl ActorState {
             pref.pinned = false;
         }
         pref.updated_at_ms = now_ms;
+        if is_cloud {
+            return self.set_cloud_session_pref(pref, dismiss, now_ms);
+        }
 
         let next_seq = self.seq.saturating_add(1);
         candidate.pinned = pref.pinned;
@@ -10048,6 +10213,99 @@ mod tests {
             .unwrap();
         assert!(snap.seq > seq_before_restart);
         engine2.shutdown_and_drain().await;
+    }
+
+    fn cloud_item(s: SessionSnapshot) -> crate::cloud::SessionItem {
+        crate::cloud::SessionItem { v: 1, session: Some(s), url: None }
+    }
+
+    /// A session as a cloud machine would write it.
+    async fn cloud_session(status: SessionStatus, now: i64) -> SessionSnapshot {
+        let tmp = TempDir::new().unwrap();
+        let machine = SessionEngine::start(SqliteStore::open_writer(&tmp.path().join("vm.db")).unwrap()).unwrap();
+        let payload = json!({ "session_id": "c1", "prompt": "Fix the login page", "cwd": "/home/user/app" });
+        let mut s = machine
+            .ingest_and_wait(raw_env(AgentKind::Claude, "UserPromptSubmit", now, payload))
+            .await
+            .unwrap()
+            .unwrap();
+        s.status = status;
+        s
+    }
+
+    #[tokio::test]
+    async fn a_cloud_session_is_listed_but_never_touched_or_stored() {
+        let tmp = TempDir::new().unwrap();
+        let db = tmp.path().join("cloud.db");
+        let engine = SessionEngine::start(SqliteStore::open_writer(&db).unwrap()).unwrap();
+        let now = chrono::Utc::now().timestamp_millis();
+        let item = cloud_item(cloud_session(SessionStatus::Running, now).await);
+        let s = crate::cloud::adopt_session(item, now, now, false).unwrap();
+        engine.set_cloud_session(s, now, now).await.unwrap();
+
+        let (_, listed) = engine.list_sessions(false, now).await.unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].reply_route.as_deref(), Some("cloud"));
+        assert!(engine.get_teleport_hints("claude:c1".into()).await.unwrap().is_none());
+        assert!(engine.resolve_session_file_path("claude:c1", "/etc/hosts").await.unwrap().is_none());
+
+        // A machine that went quiet is not at work any more.
+        engine.sweep_stale(now + crate::cloud::SILENT_MS + 1).await.unwrap();
+        let (_, listed) = engine.list_sessions(false, now).await.unwrap();
+        assert_eq!(listed[0].status, SessionStatus::Stale);
+
+        engine.shutdown_and_drain().await;
+        let again = SessionEngine::start(SqliteStore::open_writer(&db).unwrap()).unwrap();
+        assert!(again.list_sessions(true, now).await.unwrap().1.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_dismissed_cloud_session_comes_back_with_its_next_turn() {
+        let tmp = TempDir::new().unwrap();
+        let engine = SessionEngine::start(SqliteStore::open_writer(&tmp.path().join("d.db")).unwrap()).unwrap();
+        let now = chrono::Utc::now().timestamp_millis();
+        let mut s = cloud_session(SessionStatus::Ended, now).await;
+        let adopt = |s: &SessionSnapshot| {
+            crate::cloud::adopt_session(cloud_item(s.clone()), now, now, false).unwrap()
+        };
+        engine.set_cloud_session(adopt(&s), now, now).await.unwrap();
+        // The pause of the machine is a finished turn for the user, not an end.
+        assert_eq!(engine.list_sessions(false, now).await.unwrap().1[0].status, SessionStatus::Idle);
+
+        engine.set_session_pref("claude:c1".into(), None, None, true, now + 1).await.unwrap();
+        assert!(engine.list_sessions(false, now + 1).await.unwrap().1.is_empty());
+        engine.set_cloud_session(adopt(&s), now, now + 2).await.unwrap();
+        assert!(engine.list_sessions(false, now + 2).await.unwrap().1.is_empty());
+
+        // Only the end of the next turn arrived; its short working state was skipped.
+        s.last_event_at_ms = now + 10;
+        let mut events = engine.subscribe();
+        engine.set_cloud_session(adopt(&s), now, now + 10).await.unwrap();
+        assert_eq!(engine.list_sessions(false, now + 10).await.unwrap().1.len(), 1);
+        assert!(matches!(events.recv().await.unwrap(), StreamEvent::SessionUpdated { .. }));
+
+        engine.remove_cloud_session("claude:c1".into()).await.unwrap();
+        assert!(matches!(events.recv().await.unwrap(), StreamEvent::SessionRemoved { .. }));
+    }
+
+    #[tokio::test]
+    async fn a_session_that_runs_here_hides_its_cloud_copy() {
+        let tmp = TempDir::new().unwrap();
+        let engine = SessionEngine::start(SqliteStore::open_writer(&tmp.path().join("l.db")).unwrap()).unwrap();
+        let now = chrono::Utc::now().timestamp_millis();
+        let payload = json!({ "session_id": "c1", "prompt": "Local work", "cwd": "/tmp" });
+        engine.ingest_and_wait(raw_env(AgentKind::Claude, "UserPromptSubmit", now, payload)).await.unwrap();
+        let item = cloud_item(cloud_session(SessionStatus::Idle, now).await);
+        let cloud = crate::cloud::adopt_session(item, now, now, false).unwrap();
+        engine.set_cloud_session(cloud, now, now).await.unwrap();
+        let (_, listed) = engine.list_sessions(false, now).await.unwrap();
+        assert_eq!(listed.len(), 1);
+        assert!(listed[0].cloud.is_none());
+
+        // The copy leaves the board, the session here stays: nobody is told that it is gone.
+        let mut events = engine.subscribe();
+        engine.remove_cloud_session("claude:c1".into()).await.unwrap();
+        assert!(events.try_recv().is_err());
     }
 
     #[tokio::test]

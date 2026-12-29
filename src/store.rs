@@ -464,6 +464,15 @@ impl SqliteStore {
         Ok(())
     }
 
+    /// Forgets a device completely. A paired one is revoked instead, so its token stays refused.
+    pub fn delete_device(&self, device_id: &str) -> Result<()> {
+        for table in ["device_push_tokens", "paired_devices"] {
+            self.conn
+                .execute(&format!("DELETE FROM {table} WHERE device_id = ?1"), params![device_id])?;
+        }
+        Ok(())
+    }
+
     pub fn revoke_device(&self, device_id: &str, now_ms: i64) -> Result<bool> {
         let n = self.conn.execute(
             "UPDATE paired_devices SET revoked_at_ms = ?2 WHERE device_id = ?1 AND revoked_at_ms IS NULL",
@@ -1396,6 +1405,7 @@ mod tests {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            cloud: None,
             kept_open: false,
         }
     }

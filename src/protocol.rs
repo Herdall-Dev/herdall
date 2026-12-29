@@ -1220,10 +1220,27 @@ pub struct SessionSnapshot {
     /// is while the agent works. Not restored from SQLite.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reply_route: Option<String>,
+    /// Set for a session on a cloud machine, which this device only watches.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloud: Option<CloudOrigin>,
     /// Old news that is only still listed because the session is open on the computer. Clients
     /// file it under "earlier" and never count or announce it. Set on the way out, never stored.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub kept_open: bool,
+}
+
+/// Where a cloud session runs (`crate::cloud`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CloudOrigin {
+    /// The session's page at its own service, where the user can answer it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// The machine itself alerts the phones, so this device must not do it again.
+    #[serde(default, skip)]
+    pub alerts_elsewhere: bool,
+    /// It was on the board before this device looked, so it is no news to anybody.
+    #[serde(default, skip)]
+    pub already_told: bool,
 }
 
 /// Active RAM-only low-risk session allow rule exposed for mobile/desktop audit and 1-tap revoke.
@@ -1604,6 +1621,7 @@ mod tests {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            cloud: None,
             kept_open: false,
         };
         assert_eq!(snap.display_badge(), "RUN");

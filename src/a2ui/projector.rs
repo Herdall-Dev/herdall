@@ -714,6 +714,7 @@ mod tests {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            cloud: None,
             kept_open: false,
         }
     }

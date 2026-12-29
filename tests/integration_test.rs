@@ -79,7 +79,7 @@ async fn end_to_end_live_sse_replay_auth_grok_guard_and_rest() {
     let tmp = short_tempdir();
     let herdall_home = tmp.path().join("h");
     let paths = HerdallPaths::from_root(herdall_home.clone());
-    let server = start_daemon_server(paths.clone(), 0).await.unwrap();
+    let server = start_daemon_server(paths.clone(), 0, None).await.unwrap();
     let token = paths.read_token().unwrap();
     let base = format!("http://{}", server.http_addr);
 
@@ -529,7 +529,7 @@ async fn end_to_end_phase2_tls_pairing_a2ui_stream_and_actions() {
     )
     .unwrap();
 
-    let server = start_daemon_server(paths.clone(), 0).await.unwrap();
+    let server = start_daemon_server(paths.clone(), 0, None).await.unwrap();
     let master_token = paths.read_token().unwrap();
     let loopback_base = format!("http://{}", server.http_addr);
     let tls_addr = server.tls_addr.expect("TLS bridge should be bound");
@@ -796,7 +796,7 @@ async fn end_to_end_humanized_summary_cross_agent_folding_and_approval_raw_comma
     let tmp = short_tempdir();
     let herdall_home = tmp.path().join("h");
     let paths = HerdallPaths::from_root(herdall_home.clone());
-    let server = start_daemon_server(paths.clone(), 0).await.unwrap();
+    let server = start_daemon_server(paths.clone(), 0, None).await.unwrap();
     let token = paths.read_token().unwrap();
     let base = format!("http://{}", server.http_addr);
 
@@ -941,7 +941,7 @@ async fn e2e_uds_ancestor_folding_retroactive_ghost_merge_and_grandchild_rollup(
     let tmp = short_tempdir();
     let herdall_home = tmp.path().join("h");
     let paths = HerdallPaths::from_root(herdall_home.clone());
-    let server = start_daemon_server(paths.clone(), 0).await.unwrap();
+    let server = start_daemon_server(paths.clone(), 0, None).await.unwrap();
     let token = paths.read_token().unwrap();
     let base = format!("http://{}", server.http_addr);
 
@@ -1323,7 +1323,7 @@ async fn file_preview_admin_api_health_endpoint_and_remote_router_isolation() {
             fake_home.clone(),
             paths.clone(),
         ),
-        engine,
+        engine: engine.clone(),
         paths: paths.clone(),
         home_dir: fake_home,
         db_path: r_db.clone(),
@@ -1341,6 +1341,7 @@ async fn file_preview_admin_api_health_endpoint_and_remote_router_isolation() {
             r_db,
             "Test".into(),
         )),
+        cloud: herdall::cloud::CloudHandle::new(paths.clone(), None),
         relay: herdall::relay::RelayHandle::new(
             paths.clone(),
             herdall::relay::load_or_init_relay_config(&paths).unwrap(),
@@ -1355,6 +1356,30 @@ async fn file_preview_admin_api_health_endpoint_and_remote_router_isolation() {
         file_preview_svc: std::sync::Arc::new(herdall::file_preview::FilePreviewService::new()),
         mode: ListenerMode::RemoteTls,
     };
+    // 9. A picture for a session on a cloud machine is refused before anything is stored.
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let item = serde_json::from_value(serde_json::json!({ "v": 1, "session": {
+        "session_key": "claude:cloud", "agent": "claude", "surface": "cli", "project_name": "app", "status": "idle",
+        "seq": 1, "turn_seq": 1, "started_at_ms": now_ms, "status_changed_at_ms": now_ms, "last_event_at_ms": now_ms
+    }}))
+    .unwrap();
+    let session = herdall::cloud::adopt_session(item, now_ms, now_ms, false).unwrap();
+    engine.set_cloud_session(session, now_ms, now_ms).await.unwrap();
+    let inbox = remote_state.inbox.clone();
+    let local_router = herdall::server::build_router(AppState { mode: ListenerMode::Loopback, ..remote_state.clone() });
+    for (session_key, status) in [("claude:cloud", 400), ("claude:unknown", 200)] {
+        let picture = serde_json::json!({ "session_key": session_key, "data_b64": "iVBORw0KGgoAAAAA" });
+        let request = axum::http::Request::post("/v1/inbox/upload")
+            .header(axum::http::header::HOST, "127.0.0.1:7337")
+            .header(axum::http::header::AUTHORIZATION, format!("Bearer {token}"))
+            .header(axum::http::header::CONTENT_TYPE, "application/json")
+            .body(axum::body::Body::from(picture.to_string()))
+            .unwrap();
+        let answer = local_router.clone().oneshot(request).await.unwrap();
+        assert_eq!(answer.status(), status, "{session_key}");
+        assert_eq!(inbox.list_for_session(session_key, now_ms).is_empty(), status != 200);
+    }
+
     let remote_router = build_remote_router(remote_state);
     let rem_admin = remote_router
         .oneshot(
@@ -1511,7 +1536,7 @@ async fn stale_cline_gate_script_honours_safe_brake_like_emit() {
     let tmp = short_tempdir();
     let herdall_home = tmp.path().join("h");
     let paths = HerdallPaths::from_root(herdall_home.clone());
-    let server = start_daemon_server(paths.clone(), 0).await.unwrap();
+    let server = start_daemon_server(paths.clone(), 0, None).await.unwrap();
     let token = paths.read_token().unwrap();
     let base = format!("http://{}", server.http_addr);
     let client = reqwest::Client::builder().no_proxy().build().unwrap();

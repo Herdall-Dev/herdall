@@ -28,6 +28,8 @@ struct RedactPatterns {
     basic: Regex,
     jwt: Regex,
     tokens: Regex,
+    cloud_code: Regex,
+    cloud_link: Regex,
 }
 
 fn patterns() -> &'static RedactPatterns {
@@ -58,6 +60,12 @@ fn patterns() -> &'static RedactPatterns {
             r"\b(?:sk-[A-Za-z0-9_-]{12,}|ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|xai-[A-Za-z0-9_-]{12,}|xox[baprs]-[A-Za-z0-9-]{10,}|npm_[A-Za-z0-9]{20,}|pypi-[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16})",
         )
         .expect("valid tokens regex"),
+        // What opens the cloud sessions (`crate::cloud`): the code of a machine and the link of a
+        // phone, also with the backslashes a shell puts in.
+        cloud_code: Regex::new(r"\bhcl1\.[A-Za-z0-9_-]{20,}(?:\.[A-Za-z0-9_-]+)*")
+            .expect("valid cloud_code regex"),
+        cloud_link: Regex::new(r#"(?i)(herdall://cloud\\?\?(?:[^\s'"]*?[&;])?k\\?=)[^&\s'"]+"#)
+            .expect("valid cloud_link regex"),
     })
 }
 
@@ -121,7 +129,9 @@ pub fn redact_secrets(input: &str) -> String {
     let s6 = p.bearer.replace_all(&s5, "Bearer [REDACTED]");
     let s7 = p.basic.replace_all(&s6, "Basic [REDACTED]");
     let s8 = p.jwt.replace_all(&s7, "[REDACTED_JWT]");
-    p.tokens.replace_all(&s8, "[REDACTED]").into_owned()
+    let s9 = p.tokens.replace_all(&s8, "[REDACTED]");
+    let s10 = p.cloud_code.replace_all(&s9, "[REDACTED]");
+    p.cloud_link.replace_all(&s10, "$1[REDACTED]").into_owned()
 }
 
 struct FilePreviewRedactPatterns {
@@ -2756,4 +2766,21 @@ mod tests {
         assert_eq!(envelope_prompt_text(&payload, "something else"), None);
     }
 
+    #[test]
+    fn redacts_what_opens_the_cloud_sessions() {
+        let secret = "O1RgcY9rtFpvK6Z8iMVX4CktXsWG2eUMS2ts1mjYju0";
+        for text in [
+            format!("HERDALL_CLOUD_LINK=hcl1.{secret}.YUWOdIjI3Ci8vxtCHr_jG_kuALZOCEfqeRSLjvcggLs claude"),
+            format!("the code is hcl1.{secret}"),
+            format!("herdall cloud add \"herdall://cloud?v=1&k={secret}&r=abc\""),
+            format!("herdall cloud add herdall://cloud\\?v=1\\&k={secret}"),
+            format!("herdall://cloud?k={secret}&v=1"),
+        ] {
+            let redacted = redact_secrets(&text);
+            assert!(!redacted.contains(secret), "{redacted}");
+            assert!(redacted.contains("[REDACTED]"), "{redacted}");
+        }
+        let harmless = "herdall://cloud?v=1 and hcl1.short stay";
+        assert_eq!(redact_secrets(harmless), harmless);
+    }
 }

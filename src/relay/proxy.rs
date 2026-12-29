@@ -17,10 +17,10 @@ use tokio_tungstenite::{client_async_tls_with_config, connect_async, MaybeTlsStr
 use tower::{Service, ServiceExt};
 use tracing::warn;
 
-pub(super) type WsStream = WebSocketStream<MaybeTlsStream<TcpStream>>;
+pub(crate) type WsStream = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 /// Reads `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY` and `NO_PROXY` (either case) on every dial.
-pub(super) async fn connect_relay(req: Request) -> Result<(WsStream, Response)> {
+pub(crate) async fn connect_relay(req: Request) -> Result<(WsStream, Response)> {
     connect_with(req, &Matcher::from_env()).await
 }
 

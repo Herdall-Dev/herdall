@@ -103,6 +103,7 @@ fn projector_set_detail_session_emits_delete_surface_and_resets() {
         repo_root: None,
         active_allow_rules: Vec::new(),
         reply_route: None,
+        cloud: None,
         kept_open: false,
     };
     let _ = proj.init_detail_surface(&snap, vec![]);
@@ -571,6 +572,30 @@ async fn relay_client_e2ee_pairing_streaming_actions_push_tokens_and_revocation_
             assert_eq!(v["ok"], false);
             break;
         }
+    }
+
+    // A session on a cloud machine takes no brake and no picture, and nobody is told otherwise.
+    let cloud_session = json!({
+        "session_key": "claude:cloud", "agent": "claude", "surface": "cli", "project_name": "app", "status": "running",
+        "seq": 1, "turn_seq": 1, "started_at_ms": now_ms, "status_changed_at_ms": now_ms, "last_event_at_ms": now_ms
+    });
+    let item = serde_json::from_value(json!({ "v": 1, "session": cloud_session })).unwrap();
+    let cloud_session = herdall::cloud::adopt_session(item, now_ms, now_ms, false).unwrap();
+    engine.set_cloud_session(cloud_session, now_ms, now_ms).await.unwrap();
+    for (request, reply, code) in [
+        (json!({ "t": "steering_brake", "session_key": "claude:cloud" }), "steering_res", "session_not_found"),
+        (json!({ "t": "inbox_chunk", "transfer_id": "t-cloud", "session_key": "claude:cloud", "chunk_index": 0, "total_chunks": 2, "data_b64": "aGVsbG8=" }), "inbox_res", "not_listening"),
+    ] {
+        let e = client_cipher.encrypt_frame_b64(&serde_json::to_vec(&request).unwrap()).unwrap();
+        let frame = json!({ "t": "c2h", "conn_id": "c-1", "device_id": device_id, "e": e }).to_string();
+        mock_tx.send(Message::Text(frame.into())).await.unwrap();
+        let answer = loop {
+            let f = read_json(&mut mock_rx).await;
+            if f["t"] != "h2c" { continue; }
+            let v: Value = serde_json::from_slice(&client_cipher.decrypt_frame_b64(f["e"].as_str().unwrap()).unwrap()).unwrap();
+            if v["t"] == reply { break v; }
+        };
+        assert_eq!((&answer["ok"], &answer["error_code"]), (&json!(false), &json!(code)), "{answer}");
     }
 
     // Remote Plan-Mode `handoff_launch` rejected while disabled, and rejected for non-whitelisted repo!

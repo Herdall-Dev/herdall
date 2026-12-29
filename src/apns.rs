@@ -117,7 +117,9 @@ pub fn is_valid_fcm_token(raw: &str) -> bool {
 
 pub fn is_valid_push_grant(raw: &str) -> bool {
     let trimmed = raw.trim();
-    if trimmed.is_empty() || trimmed.len() > 1024 {
+    // A handle of a cloud board holds the sealed push token itself.
+    let max_len = if trimmed.starts_with("hch1.") { 8 * 1024 } else { 1024 };
+    if trimmed.is_empty() || trimmed.len() > max_len {
         return false;
     }
     let mut parts = trimmed.split('.');
@@ -1280,6 +1282,9 @@ impl ApnsDispatcher {
         // Old news of an open window rings nobody and keeps no Live Activity up.
         let old_news = take_old_news(&mut visible_sessions);
         alerted_transitions.extend(alert_keys(&old_news, long_turn_secs));
+        // Cloud sessions live in RAM only, so after a start they all arrive as if they were new.
+        let already_told = visible_sessions.iter().filter(|s| s.cloud.as_ref().is_some_and(|c| c.already_told));
+        alerted_transitions.extend(alert_keys(already_told, long_turn_secs));
         let Ok((_, all_sessions)) = engine.list_sessions(true, now_ms).await else {
             return;
         };
@@ -1985,15 +1990,21 @@ fn take_old_news(sessions: &mut Vec<SessionSnapshot>) -> Vec<SessionSnapshot> {
 
 /// What a phone may already have been told. Old news counts too: pinned, it is news again, and
 /// must not ring a second time.
-fn alert_keys(sessions: &[SessionSnapshot], long_turn_secs: u64) -> HashSet<(String, String, i64)> {
+fn alert_keys<'a>(
+    sessions: impl IntoIterator<Item = &'a SessionSnapshot>,
+    long_turn_secs: u64,
+) -> HashSet<(String, String, i64)> {
     sessions
-        .iter()
+        .into_iter()
         .filter(|s| is_alertable_state(s, long_turn_secs))
         .map(|s| (s.session_key.clone(), s.status.as_str().to_string(), alert_since_ms(s)))
         .collect()
 }
 
 fn is_alertable_state(session: &SessionSnapshot, long_turn_notify_secs: u64) -> bool {
+    if session.cloud.as_ref().is_some_and(|c| c.alerts_elsewhere) {
+        return false;
+    }
     if matches!(
         session.status,
         SessionStatus::WaitingInput | SessionStatus::Error
@@ -3291,6 +3302,46 @@ mod tests {
     use ring::signature::{KeyPair, UnparsedPublicKey, ECDSA_P256_SHA256_FIXED};
     use tempfile::TempDir;
 
+    #[tokio::test]
+    async fn a_start_alerts_nobody_about_cloud_sessions_that_were_there_before() {
+        let tmp = TempDir::new().unwrap();
+        let db = tmp.path().join("a.db");
+        let engine = SessionEngine::start(SqliteStore::open_writer(&db).unwrap()).unwrap();
+        let paths = HerdallPaths::from_root(tmp.path().join("d"));
+        let relay = RelayConfig { url: "http://127.0.0.1:1".into(), ..RelayConfig::generate_new(true).unwrap() };
+        let (_relay_tx, relay_rx) = watch::channel(relay.clone());
+        let apns = ApnsDispatcher::from_paths_with_relay(&paths, db, "Mac".into(), relay_rx);
+        let now = Utc::now().timestamp_millis();
+        let failed: SessionSnapshot = serde_json::from_value(serde_json::json!({
+            "session_key": "claude:c1", "agent": "claude", "surface": "cli", "project_name": "demo", "status": "error",
+            "seq": 1, "turn_seq": 1, "started_at_ms": now, "status_changed_at_ms": now, "last_event_at_ms": now,
+            "cloud": {}
+        }))
+        .unwrap();
+        // Without a phone a cycle only notes what counts as told.
+        for already_told in [false, true] {
+            let mut s = failed.clone();
+            s.cloud.as_mut().unwrap().already_told = already_told;
+            engine.set_cloud_session(s, now, now).await.unwrap();
+            let mut told = HashSet::new();
+            let (mut active, mut live, mut pushed) = (None, LiveActivityMemory::default(), None);
+            let (mut attempts, mut retry) = (HashMap::new(), HashMap::new());
+            apns.dispatch_cycle(
+                &engine, &relay, &mut told, &mut active, &mut live, &mut pushed, &mut attempts, &mut retry,
+            )
+            .await;
+            assert_eq!(told.contains(&("claude:c1".into(), "error".into(), now)), already_told);
+        }
+    }
+
+    #[test]
+    fn a_handle_of_a_cloud_board_may_be_longer_than_a_grant() {
+        let long = "a".repeat(6_000);
+        assert!(is_valid_push_grant(&format!("hch1.{long}")));
+        assert!(!is_valid_push_grant(&format!("{long}.{long}")));
+        assert!(!is_valid_push_grant(&format!("hch1.{}", "a".repeat(9_000))));
+    }
+
     #[test]
     fn old_news_stays_among_the_alerts_a_phone_already_had() {
         let mut failed: SessionSnapshot = serde_json::from_value(serde_json::json!({
@@ -3434,6 +3485,7 @@ mod tests {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            cloud: None,
             kept_open: false,
         };
 
@@ -3575,6 +3627,7 @@ mod tests {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            cloud: None,
             kept_open: false,
         };
 
@@ -3743,6 +3796,7 @@ mod tests {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            cloud: None,
             kept_open: false,
         };
 
@@ -3895,6 +3949,7 @@ mod tests {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            cloud: None,
             kept_open: false,
         };
 
@@ -4160,6 +4215,7 @@ mod tests {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            cloud: None,
             kept_open: false,
         };
 
@@ -4334,6 +4390,7 @@ mod tests {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            cloud: None,
             kept_open: false,
         };
 
@@ -4485,6 +4542,7 @@ mod tests {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            cloud: None,
             kept_open: false,
         };
         let direct_json = build_alert_payload_with_privacy(&s, false).to_string();

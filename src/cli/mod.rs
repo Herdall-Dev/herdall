@@ -1,3 +1,4 @@
+pub mod cloud;
 pub mod doctor;
 pub mod replies;
 pub mod status;

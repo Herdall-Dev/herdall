@@ -54,6 +54,8 @@ pub mod route {
     pub const TERMINAL: &str = "terminal";
     /// The session's process is gone: only a new run can continue it.
     pub const CLOSED: &str = "closed";
+    /// The session runs on a cloud machine. Older apps read it like `terminal`.
+    pub const CLOUD: &str = "cloud";
 }
 
 /// Removes control and direction characters like a note's text, but refuses a text that is too long

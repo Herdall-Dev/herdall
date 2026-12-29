@@ -519,8 +519,11 @@ fn build_bounded_mission_snapshot_inner(
     inner = project_and_wrap(&trimmed);
     if !inner_fits_outer_h2c_budget(conn_id, &inner) && !trimmed.is_empty() {
         trimmed.sort_by(|a, b| {
-            b.pinned
-                .cmp(&a.pinned)
+            // Sessions of a cloud machine go first: it writes the times and sizes itself, and must
+            // not push out what runs on this computer.
+            (a.cloud.is_some())
+                .cmp(&b.cloud.is_some())
+                .then_with(|| b.pinned.cmp(&a.pinned))
                 .then_with(|| b.status.is_active().cmp(&a.status.is_active()))
                 .then_with(|| b.last_event_at_ms.cmp(&a.last_event_at_ms))
         });
@@ -544,7 +547,7 @@ fn has_relay_private_fields(snapshot: &SessionSnapshot) -> bool {
 /// its `MissionControlProjector` or detail-surface builders goes through here. Strips what never
 /// crosses the relay, even end-to-end encrypted: the pull request URL (it names the private
 /// repository and organization). LAN and loopback keep it.
-fn relay_view(mut snapshot: SessionSnapshot) -> SessionSnapshot {
+pub(crate) fn relay_view(mut snapshot: SessionSnapshot) -> SessionSnapshot {
     strip_relay_private_fields(&mut snapshot);
     snapshot
 }
@@ -1782,58 +1785,49 @@ async fn handle_c2h(
             } else {
                 let actor = format!("relay:{device_id}");
                 let now_ms = Utc::now().timestamp_millis();
+                let is_here = matches!(ctx.engine.get_local_session(session_key.clone()).await, Ok(Some(_)));
                 match op {
+                    "steering_enqueue" | "steering_brake" if !is_here => json!({
+                        "t": "steering_res",
+                        "call_id": call_id,
+                        "ok": false,
+                        "error": "session not found",
+                        "error_code": phone_error::SESSION_NOT_FOUND,
+                    }),
                     "steering_enqueue" => {
-                        if ctx
-                            .engine
-                            .get_session(session_key.clone())
-                            .await
-                            .ok()
-                            .flatten()
-                            .is_none()
-                        {
-                            json!({
+                        let mode = inner
+                            .get("mode")
+                            .cloned()
+                            .and_then(|v| serde_json::from_value::<SteeringMode>(v).ok())
+                            .unwrap_or(SteeringMode::Whisper);
+                        let text = inner.get("text").and_then(Value::as_str).unwrap_or("");
+                        match ctx.steering.enqueue(&session_key, mode, text, &actor, now_ms) {
+                            Ok((note, st)) => {
+                                let _ = ctx
+                                    .engine
+                                    .set_steering_state(
+                                        session_key,
+                                        st.pending_count,
+                                        st.brake_pending,
+                                        st.last_delivered_at_ms,
+                                        now_ms,
+                                    )
+                                    .await;
+                                json!({
+                                    "t": "steering_res",
+                                    "call_id": call_id,
+                                    "ok": true,
+                                    "note_id": note.note_id,
+                                    "error": Value::Null,
+                                })
+                            }
+                            Err(e) => json!({
                                 "t": "steering_res",
                                 "call_id": call_id,
                                 "ok": false,
-                                "error": "session not found",
-                                "error_code": phone_error::SESSION_NOT_FOUND,
-                            })
-                        } else {
-                            let mode = inner
-                                .get("mode")
-                                .cloned()
-                                .and_then(|v| serde_json::from_value::<SteeringMode>(v).ok())
-                                .unwrap_or(SteeringMode::Whisper);
-                            let text = inner.get("text").and_then(Value::as_str).unwrap_or("");
-                            match ctx.steering.enqueue(&session_key, mode, text, &actor, now_ms) {
-                                Ok((note, st)) => {
-                                    let _ = ctx
-                                        .engine
-                                        .set_steering_state(
-                                            session_key,
-                                            st.pending_count,
-                                            st.brake_pending,
-                                            st.last_delivered_at_ms,
-                                            now_ms,
-                                        )
-                                        .await;
-                                    json!({
-                                        "t": "steering_res",
-                                        "call_id": call_id,
-                                        "ok": true,
-                                        "note_id": note.note_id,
-                                        "error": Value::Null,
-                                    })
-                                }
-                                Err(e) => json!({
-                                    "t": "steering_res",
-                                    "call_id": call_id,
-                                    "ok": false,
-                                    "error": e.to_string(),
-                                    "error_code": phone_error::code_of(&e),
-                                }),
-                            }
+                                "error": e.to_string(),
+                                "error_code": phone_error::code_of(&e),
+                            }),
                         }
                     }
                     "steering_cancel" => {
@@ -1935,7 +1929,12 @@ async fn handle_c2h(
             }
 
             let now_ms = Utc::now().timestamp_millis();
-            let reply = match decode_b64_flexible(data_b64) {
+            let data = if ctx.engine.runs_on_cloud(session_key.clone()).await {
+                Err(crate::cloud::not_listening().into())
+            } else {
+                decode_b64_flexible(data_b64)
+            };
+            let reply = match data {
                 Ok(chunk_bytes) => {
                     let inbox = ctx.inbox.clone();
                     let tid = transfer_id.clone();
@@ -2075,7 +2074,7 @@ async fn handle_c2h(
                 })
             } else if let Some(target) = target_opt {
                 let now_ms = Utc::now().timestamp_millis();
-                match ctx.engine.get_session(session_key.clone()).await.ok().flatten() {
+                match ctx.engine.get_local_session(session_key.clone()).await.ok().flatten() {
                     Some(sess) => {
                         let repo_raw = sess
                             .project_root
@@ -2443,7 +2442,7 @@ async fn handle_c2h(
                 }
 
                 let exists = engine
-                    .get_session(session_key.clone())
+                    .get_local_session(session_key.clone())
                     .await
                     .ok()
                     .flatten()
@@ -2759,6 +2758,7 @@ mod tests {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            cloud: None,
             kept_open: false,
         }
     }
@@ -2968,6 +2968,21 @@ mod tests {
             .unwrap();
         assert!(heavy0_steps.len() <= 8);
         assert!(heavy0_steps.iter().any(|s| s["state"] == "active"));
+
+        // Cloud sessions are cut before any local one, whatever their machine wrote.
+        let mut mixed = vec![make_large_session("claude:here", SessionStatus::Idle, 0, 0)];
+        for i in 0..10 {
+            let mut forged = make_large_session(&format!("claude:cloud-{i}"), SessionStatus::Running, 0, 0);
+            forged.cloud = serde_json::from_value(json!({})).unwrap();
+            forged.last_event_at_ms = i64::MAX;
+            forged.pinned = true;
+            forged.last_prompt_preview = Some("x".repeat(70_000));
+            mixed.push(forged);
+        }
+        let inner = build_bounded_mission_snapshot_inner(
+            &mut proj2, conn_id, 44, mixed, vec![], DailyFlightLog::default(), None, None,
+        );
+        assert!(inner["msg"]["createSurface"]["dataModel"]["sessions"]["claude:here"].is_object());
 
         // 3. Pre-check MUST prevent burning tx_seq on oversized frames!
         let keys = SessionKeys {

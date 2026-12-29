@@ -1,6 +1,6 @@
 pub mod client;
 pub mod crypto;
-mod proxy;
+pub(crate) mod proxy;
 
 use crate::paths::HerdallPaths;
 use anyhow::{bail, Context, Result};
@@ -224,6 +224,13 @@ impl RelayHandle {
         save_relay_config(&self.paths, &next)?;
         let _ = self.cfg_tx.send(next);
         Ok(self.status())
+    }
+
+    /// On a cloud machine the user's computers decide this, so it is not stored there.
+    pub fn follow_alert_privacy(&self, hide_details: bool) {
+        self.cfg_tx.send_if_modified(|cfg| {
+            std::mem::replace(&mut cfg.push_privacy_mode, hide_details) != hide_details
+        });
     }
 
     pub fn rotate_room(&self) -> Result<RelayStatusResponse> {
