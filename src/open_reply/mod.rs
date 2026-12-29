@@ -333,7 +333,7 @@ impl OpenReplies {
         self.poke();
     }
 
-    fn is_unloaded(&self, session_key: &str) -> bool {
+    pub(crate) fn is_unloaded(&self, session_key: &str) -> bool {
         self.lock().unloaded.contains(session_key)
     }
 

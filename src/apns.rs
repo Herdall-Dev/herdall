@@ -1033,7 +1033,8 @@ impl ApnsDispatcher {
     ) {
         let long_turn_secs = self.current_long_turn_secs();
         let now_ms = Utc::now().timestamp_millis();
-        if let Ok((_, initial_sessions)) = engine.list_sessions(false, now_ms).await {
+        if let Ok((_, mut initial_sessions)) = engine.list_sessions(false, now_ms).await {
+            initial_sessions.retain(|s| !s.kept_open);
             for s in &initial_sessions {
                 if is_alertable_state(s, long_turn_secs) {
                     alerted_transitions.insert((
@@ -1279,9 +1280,11 @@ impl ApnsDispatcher {
         let now_ms = Utc::now().timestamp_millis();
         let now_sec = now_ms / 1000;
 
-        let Ok((_, visible_sessions)) = engine.list_sessions(false, now_ms).await else {
+        let Ok((_, mut visible_sessions)) = engine.list_sessions(false, now_ms).await else {
             return;
         };
+        // Old news of an open window rings nobody and keeps no Live Activity up.
+        visible_sessions.retain(|s| !s.kept_open);
         let Ok((_, all_sessions)) = engine.list_sessions(true, now_ms).await else {
             return;
         };
@@ -3414,6 +3417,7 @@ mod tests {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            kept_open: false,
         };
 
         let state =
@@ -3554,6 +3558,7 @@ mod tests {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            kept_open: false,
         };
 
         // Long idle turn >= 60s fires Done push with formatted duration
@@ -3721,6 +3726,7 @@ mod tests {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            kept_open: false,
         };
 
         let la = project_live_surface_for_apns(&[s.clone()], "Mac", None, now_ms).unwrap();
@@ -3872,6 +3878,7 @@ mod tests {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            kept_open: false,
         };
 
         // 1. Completion alert title uses "Done (<dur>)" and strips "Ready · " from body; omits category!
@@ -4136,6 +4143,7 @@ mod tests {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            kept_open: false,
         };
 
         // 1. Single active running session with 2/8 (1 done + 1 skipped, 1 active)
@@ -4309,6 +4317,7 @@ mod tests {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            kept_open: false,
         };
 
         // Direct APNs non-privacy attention alert sets mutable-content: 1 + agent/surface/harness_name + gate fields
@@ -4459,6 +4468,7 @@ mod tests {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            kept_open: false,
         };
         let direct_json = build_alert_payload_with_privacy(&s, false).to_string();
         assert!(!direct_json.contains(secret_prose));

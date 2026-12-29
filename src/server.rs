@@ -46,6 +46,7 @@ use crate::hooks::{
 };
 use crate::open_reply::dispatch::{Caller, ReplyDesk};
 use crate::open_reply::OpenReplies;
+use crate::open_sessions::HistoryResponse;
 use crate::paths::{DaemonLock, HerdallPaths, RuntimeMeta};
 use crate::phone_error;
 use crate::protocol::{
@@ -503,6 +504,7 @@ async fn health_handler(
         remote_idle_reply_enabled,
         open_reply_enabled: h_cfg.open_reply_enabled,
         remote_open_reply_enabled,
+        history_enabled: true,
         file_preview_mode: fp_cfg.effective_mode_for(is_remote).as_str().to_string(),
         file_preview_remote_enabled: fp_cfg.allow_remote,
         long_turn_notify_secs: Some(state.apns.current_long_turn_secs()),
@@ -530,6 +532,24 @@ async fn sessions_handler(
         quotas,
         flight_log,
     }))
+}
+
+#[derive(Deserialize)]
+struct HistoryQuery {
+    #[serde(default)]
+    before_ms: Option<i64>,
+}
+
+async fn history_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(q): Query<HistoryQuery>,
+) -> Result<Json<HistoryResponse>, StatusCode> {
+    verify_request_async(&state, &headers).await?;
+    crate::open_sessions::history(&state.replies, q.before_ms, Utc::now().timestamp_millis())
+        .await
+        .map(Json)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
 
 async fn single_session_handler(
@@ -2696,6 +2716,7 @@ pub fn build_router(state: AppState) -> Router {
     Router::new()
         .route("/v1/health", get(health_handler))
         .route("/v1/sessions", get(sessions_handler))
+        .route("/v1/history", get(history_handler))
         .route("/v1/sessions/{session_key}", get(single_session_handler))
         .route(
             "/v1/sessions/{session_key}/events",
@@ -2839,6 +2860,7 @@ pub fn build_remote_router(state: AppState) -> Router {
     Router::new()
         .route("/v1/health", get(health_handler))
         .route("/v1/sessions", get(sessions_handler))
+        .route("/v1/history", get(history_handler))
         .route("/v1/sessions/{session_key}", get(single_session_handler))
         .route(
             "/v1/sessions/{session_key}/events",
@@ -4012,6 +4034,10 @@ pub async fn start_daemon_server_with_home(
         });
 
         let routes_task = tokio::spawn(reply_desk.clone().keep_routes(stop_watch_rx.clone()));
+        let open_task = tokio::spawn(crate::open_sessions::keep_open_sessions(
+            reply_desk.clone(),
+            stop_watch_rx.clone(),
+        ));
         if reply_desk.needs_sync() {
             let desk = reply_desk.clone();
             tokio::spawn(async move { desk.sync_plugins().await });
@@ -4145,6 +4171,7 @@ pub async fn start_daemon_server_with_home(
         }
         let _ = sweeper_task.await;
         let _ = routes_task.await;
+        let _ = open_task.await;
         let _ = agy_log_task.await;
         let _ = apns_task.await;
         let _ = relay_task.await;

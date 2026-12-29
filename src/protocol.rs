@@ -1220,6 +1220,10 @@ pub struct SessionSnapshot {
     /// is while the agent works. Not restored from SQLite.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reply_route: Option<String>,
+    /// Old news that is only still listed because the session is open on the computer. Clients
+    /// file it under "earlier" and never count or announce it. Set on the way out, never stored.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub kept_open: bool,
 }
 
 /// Active RAM-only low-risk session allow rule exposed for mobile/desktop audit and 1-tap revoke.
@@ -1418,6 +1422,9 @@ pub struct HealthResponse {
     /// The caller may use that; for the computer itself the same as `open_reply_enabled`.
     #[serde(default)]
     pub remote_open_reply_enabled: bool,
+    /// `GET /v1/history` exists here.
+    #[serde(default)]
+    pub history_enabled: bool,
     #[serde(default)]
     pub file_preview_mode: String,
     #[serde(default)]
@@ -1597,6 +1604,7 @@ mod tests {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            kept_open: false,
         };
         assert_eq!(snap.display_badge(), "RUN");
 
@@ -1653,6 +1661,7 @@ mod tests {
             remote_idle_reply_enabled: false,
             open_reply_enabled: false,
             remote_open_reply_enabled: false,
+            history_enabled: true,
             file_preview_mode: "off".into(),
             file_preview_remote_enabled: false,
             long_turn_notify_secs: None,

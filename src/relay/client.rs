@@ -16,6 +16,7 @@ use crate::inbox::{
 };
 use crate::paths::HerdallPaths;
 use crate::open_reply::dispatch::{Caller, ReplyDesk};
+use crate::open_sessions::HistoryResponse;
 use crate::phone_error;
 use crate::steering::{SteeringBroker, SteeringMode};
 use crate::protocol::{
@@ -299,6 +300,30 @@ fn estimate_outer_h2c_bytes(conn_id: &str, plain_len: usize) -> usize {
 fn inner_fits_outer_h2c_budget(conn_id: &str, inner: &Value) -> bool {
     serde_json::to_vec(inner)
         .is_ok_and(|plain| estimate_outer_h2c_bytes(conn_id, plain.len()) <= MAX_OUTER_H2C_BYTES)
+}
+
+/// The newest sessions of the page that fit into one frame; the phone asks for the rest again.
+fn fitted_history_reply(conn_id: &str, call_id: &str, mut page: HistoryResponse) -> Value {
+    page.sessions.iter_mut().for_each(strip_relay_private_fields);
+    loop {
+        let reply = json!({ "t": "history_res", "call_id": call_id, "ok": true, "history": page });
+        if page.sessions.is_empty() || inner_fits_outer_h2c_budget(conn_id, &reply) {
+            return reply;
+        }
+        if let [only] = page.sessions.as_mut_slice() {
+            if only.last_outcome_detail.is_none() && only.plan_steps.is_empty() {
+                // Never an empty page that says there is more: the phone would ask forever.
+                page.sessions.clear();
+                page.has_more = false;
+                continue;
+            }
+            only.last_outcome_detail = None;
+            only.plan_steps.clear();
+            continue;
+        }
+        page.sessions.truncate(page.sessions.len() / 2);
+        page.has_more = true;
+    }
 }
 
 fn trim_file_preview_reply_to_budget(conn_id: &str, reply: &mut Value) {
@@ -2242,6 +2267,25 @@ async fn handle_c2h(
             }
             true
         }
+        "history_req" => {
+            let call_id = inner.get("call_id").and_then(Value::as_str).unwrap_or("");
+            let before_ms = inner.get("before_ms").and_then(Value::as_i64);
+            let page = crate::open_sessions::history(&ctx.replies, before_ms, Utc::now().timestamp_millis()).await;
+            let reply = match page {
+                Ok(page) => fitted_history_reply(conn_id, call_id, page),
+                Err(_) => json!({
+                    "t": "history_res",
+                    "call_id": call_id,
+                    "ok": false,
+                    "error": "history unavailable",
+                    "error_code": phone_error::FAILED,
+                }),
+            };
+            if let Some(sess) = active_clients.get_mut(conn_id) {
+                return send_encrypted_inner(ws_tx, conn_id, sess, &reply).await;
+            }
+            true
+        }
         "handoff_req" => {
             let call_id = inner
                 .get("call_id")
@@ -2527,6 +2571,7 @@ async fn handle_inner_hello(
         "remote_idle_reply_enabled": remote_idle_reply_enabled,
         "open_reply_enabled": h_cfg_auth.open_reply_enabled,
         "remote_open_reply_enabled": h_cfg_auth.can_device_open_reply(device_id),
+        "history_enabled": true,
         "file_preview_mode": file_preview_mode,
         "long_turn_notify_secs": ctx.apns.current_long_turn_secs(),
         "alert_host_tag": ctx.apns.alert_host_tag(),
@@ -2689,6 +2734,7 @@ mod tests {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            kept_open: false,
         }
     }
 
@@ -2785,6 +2831,31 @@ mod tests {
             flight_log: None,
         };
         assert!(matches!(relay_view_event(&ev), Cow::Borrowed(_)));
+    }
+
+    #[test]
+    fn a_history_page_fits_one_frame_and_says_that_more_is_left() {
+        let page = |count: usize, chars: usize| HistoryResponse {
+            sessions: (0..count)
+                .map(|i| make_large_session(&format!("claude:h-{i}"), SessionStatus::Ended, chars, 20))
+                .collect(),
+            has_more: false,
+        };
+        let small = fitted_history_reply("c", "1", page(3, 100));
+        assert_eq!(small["history"]["sessions"].as_array().unwrap().len(), 3);
+        assert_eq!(small["history"]["has_more"], false);
+
+        let large = fitted_history_reply("c", "1", page(50, 20_000));
+        let sent = large["history"]["sessions"].as_array().unwrap();
+        assert!(!sent.is_empty() && sent.len() < 50 && sent[0]["session_key"] == "claude:h-0");
+        assert_eq!(large["history"]["has_more"], true);
+        assert!(inner_fits_outer_h2c_budget("c", &large));
+
+        // One that never fits must not make the phone ask forever.
+        let mut huge = page(1, 10);
+        huge.sessions[0].last_outcome_preview = Some("x".repeat(600 * 1024));
+        let huge = fitted_history_reply("c", "1", huge);
+        assert_eq!((huge["history"]["sessions"].as_array().unwrap().len(), &huge["history"]["has_more"]), (0, &json!(false)));
     }
 
     #[test]

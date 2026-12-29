@@ -59,6 +59,8 @@ pub const IDLE_VISIBLE_MS: i64 = 20 * 60 * 1000;
 pub const STALE_VISIBLE_MS: i64 = 60 * 60 * 1000;
 pub const ERROR_VISIBLE_MS: i64 = 2 * 60 * 60 * 1000;
 pub const COMPLETED_RUN_VISIBLE_MS: i64 = 4 * 60 * 60 * 1000;
+/// How far back the history goes.
+pub const HISTORY_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 pub const PENDING_USAGE_TTL_MS: i64 = 60_000;
 pub const MAX_PENDING_USAGE: usize = 64;
 /// Upper bound of `EngineActor::cycle_mode_seen`; entries of sessions that never started are
@@ -224,6 +226,19 @@ enum ActorCmd {
         only: Option<String>,
         reply: oneshot::Sender<Vec<(SessionSnapshot, SessionHost)>>,
     },
+    ListQuietHosts {
+        reply: oneshot::Sender<Vec<(SessionSnapshot, SessionHost)>>,
+    },
+    SetOpenSessions {
+        open: HashSet<String>,
+        now_ms: i64,
+        reply: oneshot::Sender<()>,
+    },
+    ListHistory {
+        before_ms: Option<i64>,
+        now_ms: i64,
+        reply: oneshot::Sender<Vec<(SessionSnapshot, SessionHost)>>,
+    },
     SetSessionAllowRules {
         session_key: String,
         rules: Vec<crate::protocol::ActiveAllowRuleInfo>,
@@ -313,6 +328,10 @@ struct ActorState {
     cycle_mode_seen: HashSet<String>,
     /// Sessions already removed from live SSE views via auto-retire or manual dismiss.
     retired_from_stream: HashSet<String>,
+    /// The sessions `open_sessions` found open on the computer.
+    open_sessions: HashSet<String>,
+    /// Sessions that are listed only because they are open, with the news they had then.
+    kept_open: HashMap<String, i64>,
     /// Strictly loopback-only local terminal/IDE teleport handles (never serialized to remote).
     teleport_hints: HashMap<String, LocalTeleportHints>,
     /// RAM-only timestamps of recent file mutations per session for Cross-Agent Collision Radar.
@@ -935,6 +954,8 @@ impl SessionEngine {
             codex_failed_model_turns: HashMap::new(),
             cycle_mode_seen: HashSet::new(),
             retired_from_stream: HashSet::new(),
+            open_sessions: HashSet::new(),
+            kept_open: HashMap::new(),
             teleport_hints: HashMap::new(),
             file_touch_times: HashMap::new(),
             session_file_paths: HashMap::new(),
@@ -1215,6 +1236,40 @@ impl SessionEngine {
         let (tx, rx) = oneshot::channel();
         self.cmd_tx
             .send(ActorCmd::ListReplyHosts { only, reply: tx })
+            .await
+            .map_err(|_| anyhow!("session actor closed"))?;
+        rx.await.map_err(|_| anyhow!("session actor dropped reply"))
+    }
+
+    /// Every session that is not working, listed or not.
+    pub async fn list_quiet_hosts(&self) -> Result<Vec<(SessionSnapshot, SessionHost)>> {
+        let (tx, rx) = oneshot::channel();
+        self.cmd_tx
+            .send(ActorCmd::ListQuietHosts { reply: tx })
+            .await
+            .map_err(|_| anyhow!("session actor closed"))?;
+        rx.await.map_err(|_| anyhow!("session actor dropped reply"))
+    }
+
+    /// The sessions that are open on the computer (`open_sessions`). They stay listed.
+    pub async fn set_open_sessions(&self, open: HashSet<String>, now_ms: i64) -> Result<()> {
+        let (tx, rx) = oneshot::channel();
+        self.cmd_tx
+            .send(ActorCmd::SetOpenSessions { open, now_ms, reply: tx })
+            .await
+            .map_err(|_| anyhow!("session actor closed"))?;
+        rx.await.map_err(|_| anyhow!("session actor dropped reply"))
+    }
+
+    /// The sessions of the last 30 days that are not in the list, newest first.
+    pub async fn list_history(
+        &self,
+        before_ms: Option<i64>,
+        now_ms: i64,
+    ) -> Result<Vec<(SessionSnapshot, SessionHost)>> {
+        let (tx, rx) = oneshot::channel();
+        self.cmd_tx
+            .send(ActorCmd::ListHistory { before_ms, now_ms, reply: tx })
             .await
             .map_err(|_| anyhow!("session actor closed"))?;
         rx.await.map_err(|_| anyhow!("session actor dropped reply"))
@@ -1645,6 +1700,19 @@ impl ActorState {
             ActorCmd::ListReplyHosts { only, reply } => {
                 let _ = reply.send(self.list_reply_hosts(only));
             }
+            ActorCmd::ListQuietHosts { reply } => {
+                let _ = reply.send(self.hosts_of(|key, s| {
+                    !matches!(s.status, SessionStatus::Running | SessionStatus::WaitingInput)
+                        && !self.child_to_parent.contains_key(key)
+                }));
+            }
+            ActorCmd::SetOpenSessions { open, now_ms, reply } => {
+                self.handle_set_open_sessions(open, now_ms);
+                let _ = reply.send(());
+            }
+            ActorCmd::ListHistory { before_ms, now_ms, reply } => {
+                let _ = reply.send(self.list_history(before_ms, now_ms));
+            }
             ActorCmd::SetSessionAllowRules {
                 session_key,
                 rules,
@@ -1665,7 +1733,10 @@ impl ActorState {
         }
     }
 
-    fn emit_stream_event(&mut self, ev: StreamEvent) {
+    fn emit_stream_event(&mut self, mut ev: StreamEvent) {
+        if let StreamEvent::SessionUpdated { session, .. } = &mut ev {
+            session.kept_open = self.is_kept_open(session);
+        }
         if self.replay_ring.len() == REPLAY_RING_CAP {
             if let Some(dropped) = self.replay_ring.pop_front() {
                 self.ring_dropped_up_to_seq = self.ring_dropped_up_to_seq.max(dropped.seq());
@@ -2778,6 +2849,7 @@ impl ActorState {
                 repo_root: None,
                 active_allow_rules: Vec::new(),
                 reply_route: None,
+                kept_open: false,
             });
 
         if let Some(pref) = self.prefs.get(&candidate.session_key) {
@@ -4095,6 +4167,7 @@ impl ActorState {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            kept_open: false,
         }
     }
 
@@ -4968,6 +5041,7 @@ impl ActorState {
                 repo_root: None,
                 active_allow_rules: Vec::new(),
                 reply_route: None,
+                kept_open: false,
             });
 
         if let Some(pref) = self.prefs.get(&candidate.session_key) {
@@ -5396,35 +5470,34 @@ impl ActorState {
         Ok(candidate)
     }
 
+    /// Whether the session belongs in the list. The ones left out are its history.
     fn is_session_visible(&self, s: &SessionSnapshot, now_ms: i64) -> bool {
-        // A fresh usage-limit auto-resume notice keeps a live session on screen for as long as
-        // clients show the notice. It usually lands hours after the limit stop (the usage window
-        // resets up to 5 hours later), well past the Error/Idle windows, and it is exactly the
-        // state the user needs to see ("auto-resume didn't run" / "is off").
-        let quota_notice_at_ms = s
-            .quota_auto_resume
-            .as_ref()
-            .map(|q| q.at_ms)
-            .filter(|at_ms| {
-                s.status != SessionStatus::Ended
-                    && now_ms.saturating_sub(*at_ms) <= QUOTA_AUTO_RESUME_VISIBLE_MS
-            });
-        if let Some(pref) = self.prefs.get(&s.session_key) {
-            if let Some(dismissed_at) = pref.dismissed_at_ms {
-                if matches!(
-                    s.status,
-                    SessionStatus::Idle
-                        | SessionStatus::Ended
-                        | SessionStatus::Stale
-                        | SessionStatus::Error
-                ) && s.last_event_at_ms <= dismissed_at
-                    && !quota_notice_at_ms.is_some_and(|at_ms| at_ms > dismissed_at)
-                {
-                    return false;
-                }
-            }
-        }
-        if quota_notice_at_ms.is_some() {
+        !self.is_dismissed(s, now_ms) && (self.is_news(s, now_ms) || self.is_open(s))
+    }
+
+    /// When a fresh usage-limit auto-resume notice came in. It keeps a live session on screen for
+    /// as long as clients show the notice. It usually lands hours after the limit stop (the usage
+    /// window resets up to 5 hours later), well past the Error/Idle windows, and it is exactly the
+    /// state the user needs to see ("auto-resume didn't run" / "is off").
+    fn fresh_quota_notice(s: &SessionSnapshot, now_ms: i64) -> Option<i64> {
+        s.quota_auto_resume.as_ref().map(|q| q.at_ms).filter(|at_ms| {
+            s.status != SessionStatus::Ended
+                && now_ms.saturating_sub(*at_ms) <= QUOTA_AUTO_RESUME_VISIBLE_MS
+        })
+    }
+
+    fn is_dismissed(&self, s: &SessionSnapshot, now_ms: i64) -> bool {
+        let Some(dismissed_at) = self.prefs.get(&s.session_key).and_then(|p| p.dismissed_at_ms) else {
+            return false;
+        };
+        !matches!(s.status, SessionStatus::Running | SessionStatus::WaitingInput)
+            && s.last_event_at_ms <= dismissed_at
+            && !Self::fresh_quota_notice(s, now_ms).is_some_and(|at_ms| at_ms > dismissed_at)
+    }
+
+    /// Listed for its own news, open or not.
+    fn is_news(&self, s: &SessionSnapshot, now_ms: i64) -> bool {
+        if Self::fresh_quota_notice(s, now_ms).is_some() {
             return true;
         }
         let age_ms = now_ms - s.last_event_at_ms;
@@ -5444,12 +5517,114 @@ impl ActorState {
         }
     }
 
+    /// Open on the computer. A window nobody has asked anything yet is no session to come back to.
+    fn is_open(&self, s: &SessionSnapshot) -> bool {
+        self.open_sessions.contains(&s.session_key)
+            && (s.last_prompt_preview.is_some() || s.last_outcome_preview.is_some())
+    }
+
+    fn is_kept_open(&self, s: &SessionSnapshot) -> bool {
+        self.kept_open.get(&s.session_key) == Some(&s.last_event_at_ms)
+            && !matches!(s.status, SessionStatus::Running | SessionStatus::WaitingInput)
+    }
+
+    /// Moves sessions between news and "still open", and tells the clients about each move.
+    fn refresh_kept_open(&mut self, now_ms: i64) {
+        let mut moved = Vec::new();
+        let mut visible = HashSet::new();
+        for (key, s) in &self.sessions {
+            let is_visible = self.is_session_visible(s, now_ms);
+            if is_visible {
+                visible.insert(key.clone());
+            }
+            let is_kept = is_visible && !self.is_news(s, now_ms);
+            if is_kept != self.is_kept_open(s) {
+                moved.push((key.clone(), s.last_event_at_ms, is_kept));
+            }
+        }
+        for (key, last_event_at_ms, is_kept) in moved {
+            if is_kept {
+                self.kept_open.insert(key.clone(), last_event_at_ms);
+            } else {
+                self.kept_open.remove(&key);
+            }
+            let Some(session) = self.sessions.get_mut(&key) else {
+                continue;
+            };
+            // One that closed leaves the list next; as old news it must not go out once more.
+            if !is_kept && (self.retired_from_stream.contains(&key) || !visible.contains(&key)) {
+                continue;
+            }
+            self.retired_from_stream.remove(&key);
+            self.seq = self.seq.saturating_add(1);
+            session.seq = self.seq;
+            let session = Box::new(session.clone());
+            self.emit_stream_event(StreamEvent::SessionUpdated {
+                daemon_epoch: self.daemon_epoch.clone(),
+                seq: self.seq,
+                session,
+                flight_log: None,
+            });
+        }
+    }
+
+    fn handle_set_open_sessions(&mut self, open: HashSet<String>, now_ms: i64) {
+        if self.open_sessions == open {
+            return;
+        }
+        self.open_sessions = open;
+        self.refresh_kept_open(now_ms);
+        self.retire_unlisted(now_ms);
+    }
+
+    /// Retires sessions that left the list so connected phones and Mac Menu Bar popovers drop them
+    /// in real time without reconnecting.
+    fn retire_unlisted(&mut self, now_ms: i64) {
+        let retire_keys: Vec<String> = self
+            .sessions
+            .iter()
+            .filter(|(k, s)| {
+                !self.is_session_visible(s, now_ms) && !self.retired_from_stream.contains(*k)
+            })
+            .map(|(k, _)| k.clone())
+            .collect();
+        for key in retire_keys {
+            self.retired_from_stream.insert(key.clone());
+            let next_seq = self.seq.saturating_add(1);
+            self.seq = next_seq;
+            self.emit_stream_event(StreamEvent::SessionRemoved {
+                daemon_epoch: self.daemon_epoch.clone(),
+                seq: next_seq,
+                session_key: key,
+                folded_into_parent: false,
+            });
+        }
+    }
+
+    fn list_history(&self, before_ms: Option<i64>, now_ms: i64) -> Vec<(SessionSnapshot, SessionHost)> {
+        let mut found = self.hosts_of(|key, s| {
+            !self.is_session_visible(s, now_ms)
+                && !self.child_to_parent.contains_key(key)
+                && now_ms - s.last_event_at_ms <= HISTORY_MS
+                && before_ms.is_none_or(|before| s.last_event_at_ms < before)
+                && (s.last_prompt_preview.is_some() || s.last_outcome_preview.is_some() || s.run.is_some())
+        });
+        found.sort_by(|(a, _), (b, _)| {
+            (b.last_event_at_ms, &b.session_key).cmp(&(a.last_event_at_ms, &a.session_key))
+        });
+        found
+    }
+
     fn filter_sessions(&self, include_ended: bool, now_ms: i64) -> Vec<SessionSnapshot> {
         let mut out: Vec<SessionSnapshot> = self
             .sessions
             .values()
             .filter(|s| include_ended || self.is_session_visible(s, now_ms))
             .cloned()
+            .map(|mut s| {
+                s.kept_open = self.is_open(&s) && !self.is_news(&s, now_ms);
+                s
+            })
             .collect();
         out.sort_by_key(|a| std::cmp::Reverse(a.last_event_at_ms));
         out
@@ -5611,27 +5786,8 @@ impl ActorState {
         });
         self.prune_pending_roles(now_ms);
 
-        // Auto-retire idle/ended/stale/errored sessions past their visibility window so connected
-        // phones and Mac Menu Bar popovers drop finished sessions in real time without reconnecting.
-        let retire_keys: Vec<String> = self
-            .sessions
-            .iter()
-            .filter(|(k, s)| {
-                !self.is_session_visible(s, now_ms) && !self.retired_from_stream.contains(*k)
-            })
-            .map(|(k, _)| k.clone())
-            .collect();
-        for key in retire_keys {
-            self.retired_from_stream.insert(key.clone());
-            let next_seq = self.seq.saturating_add(1);
-            self.seq = next_seq;
-            self.emit_stream_event(StreamEvent::SessionRemoved {
-                daemon_epoch: self.daemon_epoch.clone(),
-                seq: next_seq,
-                session_key: key,
-                folded_into_parent: false,
-            });
-        }
+        self.refresh_kept_open(now_ms);
+        self.retire_unlisted(now_ms);
 
         // Expire stale/reset quota windows and notify connected clients when active quotas change.
         let before_quotas: Vec<AgentQuota> = self.quotas.values().cloned().collect();
@@ -5677,6 +5833,7 @@ impl ActorState {
             self.sessions.remove(key);
             self.session_file_paths.remove(key);
             self.retired_from_stream.remove(key);
+            self.kept_open.remove(key);
             self.pending_subagent_roles.remove(key);
             self.plan_steps_updated_turn.remove(key);
             self.grok_prompt_ids.remove(key);
@@ -5868,6 +6025,24 @@ impl ActorState {
 
     fn list_reply_hosts(&self, only: Option<String>) -> Vec<(SessionSnapshot, SessionHost)> {
         let now_ms = chrono::Utc::now().timestamp_millis();
+        match only {
+            Some(only) => self.hosts_of(|key, _| key == only),
+            None => self.hosts_of(|key, s| {
+                !matches!(s.status, SessionStatus::Running | SessionStatus::WaitingInput)
+                    // An ended session needs no route, unless it still shows an old one.
+                    && (s.status != SessionStatus::Ended || s.reply_route.is_some())
+                    && !self.retired_from_stream.contains(key)
+                    // Old and dismissed sessions must not come back to the apps for this.
+                    && self.is_session_visible(s, now_ms)
+            }),
+        }
+    }
+
+    /// The sessions `wanted` picks, with the place each one runs in.
+    fn hosts_of(
+        &self,
+        wanted: impl Fn(&str, &SessionSnapshot) -> bool,
+    ) -> Vec<(SessionSnapshot, SessionHost)> {
         // The last conversation of each process; subagents have none of their own.
         let mut newest: HashMap<(u32, u64), (i64, &str)> = HashMap::new();
         for (key, host) in &self.session_hosts {
@@ -5906,27 +6081,11 @@ impl ActorState {
             }
             host
         };
-        match only {
-            Some(key) => self
-                .sessions
-                .get(&key)
-                .map(|s| (s.clone(), host(&key)))
-                .into_iter()
-                .collect(),
-            None => self
-                .sessions
-                .iter()
-                .filter(|(key, s)| {
-                    !matches!(s.status, SessionStatus::Running | SessionStatus::WaitingInput)
-                        // An ended session needs no route, unless it still shows an old one.
-                        && (s.status != SessionStatus::Ended || s.reply_route.is_some())
-                        && !self.retired_from_stream.contains(*key)
-                        // Old and dismissed sessions must not come back to the apps for this.
-                        && self.is_session_visible(s, now_ms)
-                })
-                .map(|(key, s)| (s.clone(), host(key)))
-                .collect(),
-        }
+        self.sessions
+            .iter()
+            .filter(|(key, s)| wanted(key, s))
+            .map(|(key, s)| (s.clone(), host(key)))
+            .collect()
     }
 
     fn record_session_host(&mut self, session_key: &str, envelope: &RawHookEnvelope) {
@@ -6017,7 +6176,7 @@ impl ActorState {
         let mut highlights: Vec<String> = Vec::new();
 
         for sess in self.sessions.values() {
-            if self.retired_from_stream.contains(&sess.session_key) {
+            if self.retired_from_stream.contains(&sess.session_key) || self.is_kept_open(sess) {
                 continue;
             }
             if sess.status == SessionStatus::WaitingInput {
@@ -7494,6 +7653,7 @@ const HYDRATED_GATE_FALLBACK_WINDOW_MS: i64 = 10 * 60 * 1000;
 /// whether a gate was stripped, so the caller can persist the result.
 fn strip_hydrated_gate(snapshot: &mut SessionSnapshot, now_ms: i64) -> bool {
     snapshot.reply_route = None;
+    snapshot.kept_open = false;
     let had_rules = !snapshot.active_allow_rules.is_empty();
     snapshot.active_allow_rules.clear();
     let Some(gate) = snapshot.waiting.as_mut().and_then(|w| w.gate.take()) else {
@@ -9933,6 +10093,94 @@ mod tests {
         let (_, visible2) = engine2.list_sessions(false, t0 + 250).await.unwrap();
         assert!(visible2.is_empty());
         engine2.shutdown_and_drain().await;
+    }
+
+    #[tokio::test]
+    async fn open_sessions_stay_listed_as_old_news_and_the_rest_is_history() {
+        let tmp = TempDir::new().unwrap();
+        let db = tmp.path().join("open.db");
+        let engine = SessionEngine::start(SqliteStore::open_writer(&db).unwrap()).unwrap();
+        let t0 = 2_000_000_000_000i64;
+        let turn = async |id: &str, at: i64, ending: &str| {
+            for event in ["UserPromptSubmit", ending] {
+                let payload = json!({
+                    "session_id": id, "cwd": "/tmp/demo", "hook_event_name": event,
+                    "prompt": "Fix the parser", "error": "boom"
+                });
+                engine.ingest_and_wait(raw_env(AgentKind::Claude, event, at, payload)).await.unwrap();
+            }
+        };
+        turn("done", t0, "Stop").await;
+        turn("failed", t0 + 1, "StopFailure").await;
+        turn("closed", t0 + 2, "Stop").await;
+        // Opened, but nobody asked it anything.
+        engine
+            .ingest_and_wait(raw_env(AgentKind::Claude, "SessionStart", t0, json!({
+                "session_id": "empty", "cwd": "/tmp/demo", "hook_event_name": "SessionStart"
+            })))
+            .await
+            .unwrap();
+        let open = |ids: &[&str]| ids.iter().map(|id| format!("claude:{id}")).collect::<HashSet<_>>();
+        let listed = async |now: i64| {
+            let (_, list) = engine.list_sessions(false, now).await.unwrap();
+            list.into_iter().map(|s| (s.session_key, s.kept_open)).collect::<Vec<_>>()
+        };
+        let history = async |before: Option<i64>, now: i64| {
+            let page = engine.list_history(before, now).await.unwrap();
+            page.into_iter().map(|(s, _)| s.session_key).collect::<Vec<_>>()
+        };
+        let kept = |id: &str| (format!("claude:{id}"), true);
+        let gone = |id: &str| (format!("claude:{id}"), false);
+        engine.set_open_sessions(open(&["done", "failed", "empty"]), t0 + 10).await.unwrap();
+        assert!(listed(t0 + 10).await.iter().all(|(_, kept)| !kept), "news stays news");
+
+        let mut rx = engine.subscribe();
+        let mut told = || {
+            let mut told = Vec::new();
+            while let Ok(ev) = rx.try_recv() {
+                match ev {
+                    StreamEvent::SessionUpdated { session, .. } => told.push((session.session_key.clone(), session.kept_open)),
+                    StreamEvent::SessionRemoved { session_key, .. } => told.push((session_key, false)),
+                    _ => {}
+                }
+            }
+            told.sort();
+            // The unused window goes stale and leaves in one sweep.
+            told.dedup();
+            told
+        };
+        let day = 86_400_000;
+        engine.sweep_stale(t0 + day).await.unwrap();
+        assert_eq!(told(), [gone("closed"), kept("done"), gone("empty"), kept("failed")]);
+        assert_eq!(listed(t0 + day).await, [kept("failed"), kept("done")]);
+        assert_eq!(history(None, t0 + day).await, ["claude:closed"]);
+        engine.sweep_stale(t0 + day + 1).await.unwrap();
+        assert!(told().is_empty(), "each move is told once");
+
+        // A closed window goes without being announced again as a failure.
+        engine.set_open_sessions(open(&["done"]), t0 + day).await.unwrap();
+        assert_eq!(told(), [gone("failed")]);
+        assert_eq!(history(None, t0 + day).await, ["claude:closed", "claude:failed"]);
+        assert_eq!(history(Some(t0 + 2), t0 + day).await, ["claude:failed"]);
+        assert!(history(None, t0 + 31 * day).await.is_empty());
+        // One that was archived by mistake comes back.
+        engine.set_open_sessions(open(&["done", "failed"]), t0 + day).await.unwrap();
+        assert_eq!(told(), [kept("failed")]);
+
+        // The user's own "remove from list" beats an open window, until the next turn.
+        engine.set_session_pref("claude:done".into(), None, None, true, t0 + day).await.unwrap();
+        engine.sweep_stale(t0 + day).await.unwrap();
+        assert_eq!(listed(t0 + day).await, [kept("failed")]);
+        assert_eq!(history(None, t0 + day).await, ["claude:closed", "claude:done"]);
+        told();
+        turn("done", t0 + 2 * day, "Stop").await;
+        assert_eq!(listed(t0 + 2 * day).await[0], gone("done"));
+        assert!(told().iter().all(|(_, kept)| !kept));
+
+        // The mark is never stored.
+        engine.shutdown_and_drain().await;
+        let again = SessionEngine::start(SqliteStore::open_writer(&db).unwrap()).unwrap();
+        assert!(!again.get_session("claude:failed".into()).await.unwrap().unwrap().kept_open);
     }
 
     #[tokio::test]

@@ -101,6 +101,15 @@ async fn end_to_end_live_sse_replay_auth_grok_guard_and_rest() {
     );
     assert_eq!(
         client
+            .get(format!("{base}/v1/history"))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        reqwest::StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        client
             .get(format!("{base}/v1/stream?token={token}"))
             .send()
             .await

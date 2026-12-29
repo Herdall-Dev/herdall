@@ -51,6 +51,7 @@ pub fn sort_session_keys(sessions: &HashMap<String, SessionSnapshot>) -> Vec<Str
     items.sort_by(|a, b| {
         b.pinned
             .cmp(&a.pinned)
+            .then_with(|| a.kept_open.cmp(&b.kept_open))
             .then_with(|| status_priority(a.status).cmp(&status_priority(b.status)))
             .then_with(|| b.last_event_at_ms.cmp(&a.last_event_at_ms))
             .then_with(|| a.session_key.cmp(&b.session_key))
@@ -67,6 +68,7 @@ pub fn compute_summary(sessions: &HashMap<String, SessionSnapshot>) -> MissionSu
         match s.status {
             SessionStatus::Running => summary.running += 1,
             SessionStatus::WaitingInput => summary.waiting += 1,
+            SessionStatus::Error if s.kept_open => summary.idle += 1,
             SessionStatus::Error => summary.error += 1,
             SessionStatus::Idle => summary.idle += 1,
             SessionStatus::Stale => summary.stale += 1,
@@ -79,7 +81,9 @@ pub fn compute_summary(sessions: &HashMap<String, SessionSnapshot>) -> MissionSu
 pub fn compute_attention(sessions: &HashMap<String, SessionSnapshot>) -> Vec<AttentionItem> {
     let mut items: Vec<AttentionItem> = sessions
         .values()
-        .filter(|s| matches!(s.status, SessionStatus::WaitingInput | SessionStatus::Error))
+        .filter(|s| {
+            !s.kept_open && matches!(s.status, SessionStatus::WaitingInput | SessionStatus::Error)
+        })
         .map(|s| {
             let (headline, detail, since_ms) = if let Some(w) = &s.waiting {
                 let (head, det) = if let Some(ref d) = s.digest {
@@ -677,6 +681,7 @@ mod tests {
             repo_root: None,
             active_allow_rules: Vec::new(),
             reply_route: None,
+            kept_open: false,
         }
     }
 
@@ -793,6 +798,17 @@ mod tests {
         );
         assert_eq!(detail_json["createSurface"]["dataModel"]["events"].as_array().unwrap().len(), 1);
         assert!(detail_json["createSurface"]["dataModel"]["milestones"].is_array());
+    }
+
+    #[test]
+    fn an_old_error_of_an_open_window_asks_for_nothing() {
+        let mut old = make_session("claude:old", SessionStatus::Error, 1000, false);
+        old.kept_open = true;
+        let idle = make_session("claude:idle", SessionStatus::Idle, 500, false);
+        let map = HashMap::from([(old.session_key.clone(), old), (idle.session_key.clone(), idle)]);
+        assert!(compute_attention(&map).is_empty());
+        assert_eq!((compute_summary(&map).error, compute_summary(&map).idle), (0, 2));
+        assert_eq!(sort_session_keys(&map), ["claude:idle", "claude:old"]);
     }
 
     #[test]

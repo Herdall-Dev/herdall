@@ -241,7 +241,7 @@ impl ReplyDesk {
         (is_on, agents)
     }
 
-    async fn routes(&self, sessions: Vec<(SessionSnapshot, SessionHost)>) -> Vec<(SessionSnapshot, SessionHost, Option<HostState>, Option<&'static str>)> {
+    pub(crate) async fn routes(&self, sessions: Vec<(SessionSnapshot, SessionHost)>) -> Vec<(SessionSnapshot, SessionHost, Option<HostState>, Option<&'static str>)> {
         let desk = self.clone();
         let is_on = self.config().open_reply_enabled;
         tokio::task::spawn_blocking(move || {

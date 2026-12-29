@@ -103,6 +103,7 @@ fn projector_set_detail_session_emits_delete_surface_and_resets() {
         repo_root: None,
         active_allow_rules: Vec::new(),
         reply_route: None,
+        kept_open: false,
     };
     let _ = proj.init_detail_surface(&snap, vec![]);
     let del = proj.set_detail_session(None).expect("expected deleteSurface");
@@ -1788,6 +1789,11 @@ async fn relay_file_preview_caps_rpc_revocation_and_nonblocking_ping_pong() {
     let old_app = read_h2c_inner(&mut mock_rx, &mut client_cipher, "file_preview_res").await;
     assert_eq!(old_app["preview"]["error_code"], "binary_file");
     assert!(old_app["preview"].get("image").is_none());
+
+    send_c2h_inner(&mut mock_tx, &mut client_cipher, conn_id, &minted.device_id, json!({ "t": "history_req" })).await;
+    let history = read_h2c_inner(&mut mock_rx, &mut client_cipher, "history_res").await;
+    assert_eq!((&history["ok"], &history["history"]["has_more"]), (&json!(true), &json!(false)), "{history}");
+    assert!(history["history"]["sessions"].is_array());
 
     // Errors carry a stable code next to the old text.
     for (request, reply, code) in [

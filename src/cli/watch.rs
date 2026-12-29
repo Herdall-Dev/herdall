@@ -14,7 +14,7 @@ fn redraw(sessions: &HashMap<String, SessionSnapshot>, include_ended: bool, stat
     let mut list: Vec<SessionSnapshot> = sessions
         .values()
         .filter(|s| {
-            if include_ended {
+            if include_ended || s.kept_open {
                 return true;
             }
             match s.status {
