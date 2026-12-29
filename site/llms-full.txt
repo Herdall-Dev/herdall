@@ -1,14 +1,14 @@
 # Herdall reference
 
 Website: https://herdall.dev
-Release: 1.3.0 (December 29, 2026), MIT licensed
+Release: 1.4.0 (December 29, 2026), MIT licensed
 Source: https://github.com/Herdall-Dev/herdall
 Downloads: https://github.com/Herdall-Dev/herdall-releases/releases/latest
 Support: support@herdall.dev. Security reports: security@herdall.dev
 
 ## What it is
 
-Herdall watches coding agents in the terminals you already use, on a Mac or a Linux server. The Mac menu bar, `herdall watch` and a paired phone show which agent is waiting for you, which is done and which is close to a usage limit. It listens to the hooks the agents already have, so nothing is wrapped and you start agents as before. MIT licensed, no account, no analytics. Current release: 1.3.0 (December 29, 2026).
+Herdall watches coding agents in the terminals you already use, on a Mac or a Linux server. The Mac menu bar, `herdall watch` and a paired phone show which agent is waiting for you, which is done and which is close to a usage limit. It listens to the hooks the agents already have, so nothing is wrapped and you start agents as before. MIT licensed, no account, no analytics. Current release: 1.4.0 (December 29, 2026).
 
 By default it only watches. Answering permission prompts, sending notes to an agent, replying into a session you left open and launching one from a phone are extras, and all start off.
 
