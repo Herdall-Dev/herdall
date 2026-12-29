@@ -88,7 +88,7 @@ extension MissionControlState {
     /// Unmuted sessions that stopped with an error and were not opened since.
     public func unseenFailureCount(seenOutcomes: [String: Int64]) -> Int {
         sessions.values.filter {
-            $0.status == .error && !$0.muted && seenOutcomes[$0.sessionKey] != $0.lastEventAtMs
+            $0.status == .error && !$0.keptOpen && !$0.muted && seenOutcomes[$0.sessionKey] != $0.lastEventAtMs
         }.count
     }
 

@@ -17,6 +17,9 @@ struct PanelView: View {
             case .limits:
                 PageHeader(title: "Limits")
                 HuggingScroll(maxHeight: Self.maxContentHeight - 40) { LimitsView().padding(16) }
+            case .history:
+                PageHeader(title: "History")
+                HuggingScroll(maxHeight: Self.maxContentHeight - 40) { HistoryView().padding(16) }
             case .handoff:
                 PageHeader(title: "Hand off")
                 HuggingScroll(maxHeight: Self.maxContentHeight - 40) { HandoffView().padding(16) }

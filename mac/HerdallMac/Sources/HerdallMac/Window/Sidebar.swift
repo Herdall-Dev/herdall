@@ -34,12 +34,18 @@ struct Sidebar: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 VStack(spacing: 8) {
                     SearchField(text: $query, wantsFocus: $model.isSearching)
-                    Picker("Group by", selection: $grouping) {
-                        Text("State").tag(SidebarGrouping.state)
-                        Text("Project").tag(SidebarGrouping.project)
+                    HStack(spacing: 8) {
+                        Picker("Group by", selection: $grouping) {
+                            Text("State").tag(SidebarGrouping.state)
+                            Text("Project").tag(SidebarGrouping.project)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        Button("History", systemImage: "clock.arrow.circlepath") { model.windowSheet = .history }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.borderless)
+                            .help("History")
                     }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
                     // Without any session it is on the right, where the first steps are.
                     if !model.missionState.sessions.isEmpty {
                         // The width keeps the text from wrapping without end, see `DetailBar`.
@@ -69,7 +75,7 @@ struct Sidebar: View {
     }
 
     private var selected: SessionSnapshot? {
-        model.windowSelection.flatMap { model.missionState.sessions[$0] }
+        model.windowSelection.flatMap { model.session($0) }
     }
 
     @ViewBuilder

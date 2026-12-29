@@ -13,8 +13,10 @@ struct SessionMenu: View {
         if !skipsToolbarItems {
             Button(session.terminalTitle, systemImage: "terminal") { model.goToTerminal(session) }
             Button("Hand off\u{2026}", systemImage: "arrow.left.arrow.right") { model.openHandoff(for: key) }
-            Button(session.muted ? "Unmute" : "Mute", systemImage: session.muted ? "bell" : "bell.slash") {
-                model.muteSession(key, muted: !session.muted)
+            if isListed {
+                Button(session.muted ? "Unmute" : "Mute", systemImage: session.muted ? "bell" : "bell.slash") {
+                    model.muteSession(key, muted: !session.muted)
+                }
             }
         }
         if let gate = answerableGate {
@@ -22,13 +24,15 @@ struct SessionMenu: View {
                 model.decide(gate, in: session, decision: .deferToTerminal)
             }
         }
-        Button(session.pinned ? "Unpin" : "Pin to the top", systemImage: session.pinned ? "pin.slash" : "pin") {
-            model.pinSession(key, pinned: !session.pinned)
+        if isListed {
+            Button(session.pinned ? "Unpin" : "Pin to the top", systemImage: session.pinned ? "pin.slash" : "pin") {
+                model.pinSession(key, pinned: !session.pinned)
+            }
+            Toggle("Notify me when it is done", systemImage: "bell.badge", isOn: Binding(
+                get: { session.watched }, set: { model.notifyWhenDone(key, on: $0) }
+            ))
+            Divider()
         }
-        Toggle("Notify me when it is done", systemImage: "bell.badge", isOn: Binding(
-            get: { session.watched }, set: { model.notifyWhenDone(key, on: $0) }
-        ))
-        Divider()
         // While it works the message box takes notes too, but only the sheet can hold one until the turn ends.
         if box.noteMode != nil, session.status == .waitingInput || (session.status == .running && session.canChooseNoteTime) {
             Button("Add a note\u{2026}", systemImage: "square.and.pencil") { model.openSheet(.note(key)) }
@@ -48,7 +52,7 @@ struct SessionMenu: View {
         if let root = session.projectRoot ?? session.cwd {
             Button("Show the folder in Finder", systemImage: "folder") { model.revealFile(root, in: session) }
         }
-        if session.canDismiss {
+        if isListed, session.canDismiss {
             Divider()
             Button("Remove from the list", systemImage: "xmark") { model.dismissSession(key) }
         }
@@ -62,6 +66,9 @@ struct SessionMenu: View {
     }
 
     private var key: String { session.sessionKey }
+
+    /// A session from the history has no place in the list to pin, mute or remove.
+    private var isListed: Bool { model.isListed(key) }
 
     private var box: MessageBox {
         session.messageBox(capabilities: model.capabilities(for: session), hostName: nil, nowMs: MacAppModel.nowMs)

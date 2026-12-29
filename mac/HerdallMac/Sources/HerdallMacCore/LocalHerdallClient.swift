@@ -261,6 +261,11 @@ public final class LocalHerdallClient {
         return try await perform(try makeRequest(path: path))
     }
 
+    /// One page of the sessions that left the list; `beforeMs` is the last event of the oldest known one.
+    public func fetchHistory(beforeMs: Int64? = nil) async throws -> HistoryResponse {
+        try await perform(try makeRequest(path: "/v1/history" + (beforeMs.map { "?before_ms=\($0)" } ?? "")))
+    }
+
     public func fetchHandoffConfig() async throws -> HandoffConfig {
         try await perform(try makeRequest(path: "/v1/admin/handoff-config"))
     }

@@ -8,7 +8,7 @@ struct HandoffView: View {
     @State private var showsBrief = false
 
     var body: some View {
-        if let state = model.handoff, let session = model.missionState.sessions[state.sessionKey] {
+        if let state = model.handoff, let session = model.session(state.sessionKey) {
             VStack(alignment: .leading, spacing: 14) {
                 if state.response?.sourceStillRunning == true {
                     warning("\(session.plainAgentName) is still working on this. Stop it first, or both will change the same files.")

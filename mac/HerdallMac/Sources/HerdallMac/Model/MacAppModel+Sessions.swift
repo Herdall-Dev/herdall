@@ -155,7 +155,7 @@ extension MacAppModel {
 
     /// Queues a note from its own sheet. Returns what went wrong, so the sheet can stay open with the text.
     func sendNote(_ text: String, to sessionKey: String, atTurnEnd: Bool = false) async -> String? {
-        guard let session = missionState.sessions[sessionKey] else { return "This session is gone." }
+        guard let session = session(sessionKey) else { return "This session is gone." }
         guard capabilities(for: session).canSteer else { return "Notes are off. You can switch them on in Settings." }
         let box = session.messageBox(capabilities: capabilities(for: session), hostName: nil, nowMs: Self.nowMs, quotas: missionState.quotas)
         guard let soonest = box.noteMode else {
@@ -190,7 +190,7 @@ extension MacAppModel {
     func dismissSession(_ key: String) { act("dismiss_ended", key) }
 
     func dismissAllFailed() {
-        for session in missionState.sessions.values where session.status == .error {
+        for session in missionState.sessions.values where session.status == .error && !session.keptOpen {
             dismissSession(session.sessionKey)
         }
     }
@@ -203,6 +203,32 @@ extension MacAppModel {
         if case .problem = progress[key] { progress[key] = nil }
         Task {
             do { try await work(client) } catch { showProblem(explain(error), for: key) }
+        }
+    }
+
+    // MARK: - History
+
+    /// A session of the list, else one of the history.
+    func session(_ key: String) -> SessionSnapshot? { missionState.sessions[key] ?? history.session(key) }
+
+    /// False for a session that is only in the history: nothing about its place in the list applies.
+    func isListed(_ key: String) -> Bool { missionState.sessions[key] != nil }
+
+    /// Loads the newest page again; what is on screen stays until it is here.
+    func loadHistory(older: Bool = false) {
+        guard !history.isBusy, !older || history.hasMore else { return }
+        history.isBusy = true
+        history.error = nil
+        let beforeMs = older ? history.sessions.last?.lastEventAtMs : nil
+        Task {
+            do {
+                let page = try await client.fetchHistory(beforeMs: beforeMs)
+                history = history.withPage(page, older: older)
+            } catch {
+                _ = explain(error)
+                history.isBusy = false
+                history.error = "Couldn\u{2019}t load the history. Try again."
+            }
         }
     }
 

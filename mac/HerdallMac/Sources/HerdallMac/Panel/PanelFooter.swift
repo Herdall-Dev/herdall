@@ -22,6 +22,10 @@ struct PanelFooter: View {
                 Button("Open the window", systemImage: "sidebar.left") { model.openWindowById?(.main) }
                     .keyboardShortcut("o")
                     .help("Open the window")
+                Button("History", systemImage: "clock.arrow.circlepath") {
+                    model.panelPage = model.panelPage == .history ? .inbox : .history
+                }
+                .help("History")
                 Button("Settings", systemImage: "slider.horizontal.3") { model.openWindowById?(.settings) }
                     .keyboardShortcut(",")
                     .help("Settings")

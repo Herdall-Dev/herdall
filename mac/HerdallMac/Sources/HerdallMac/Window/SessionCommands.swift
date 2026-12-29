@@ -24,7 +24,7 @@ struct SessionCommands: Commands {
         }
         CommandMenu("Session") {
             // The focused value is a copy; the live one decides.
-            if let session = focused.flatMap({ model.missionState.sessions[$0.sessionKey] }) {
+            if let session = focused.flatMap({ model.session($0.sessionKey) }) {
                 let gate = answerable(session)
                 let draft = model.draft(for: session)
                 Button("Allow") { if let gate { ApprovalActions.allow(gate, in: session, model: model) } }

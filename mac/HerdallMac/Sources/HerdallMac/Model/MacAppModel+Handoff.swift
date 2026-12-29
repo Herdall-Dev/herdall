@@ -13,7 +13,7 @@ extension MacAppModel {
     }
 
     private func freshHandoff(for sessionKey: String, target: AgentKind? = nil) async throws -> HandoffResponse {
-        let eventMs = missionState.sessions[sessionKey]?.lastEventAtMs
+        let eventMs = session(sessionKey)?.lastEventAtMs
         let response = try await client.fetchHandoff(sessionKey: sessionKey, targetAgent: target)
         handoffResponses[sessionKey] = response
         handoffFetchedAt[sessionKey] = eventMs
@@ -91,7 +91,7 @@ extension MacAppModel {
         guard openTarget else { return }
         daemon.openInTargetAgent(
             agent: target,
-            projectRoot: missionState.sessions[state.sessionKey].flatMap { $0.projectRoot ?? $0.cwd },
+            projectRoot: session(state.sessionKey).flatMap { $0.projectRoot ?? $0.cwd },
             briefMarkdown: response.briefMarkdown,
             extraBundleIds: response.candidates.first { $0.agent == target }?.bundleIds ?? [],
             allowAppleEvents: allowTerminalTabScripting
@@ -112,7 +112,7 @@ extension MacAppModel {
                 if response.sourceStillRunning, state.response?.sourceStillRunning == false {
                     handoff?.problem = "Nothing was started, because this session just went back to work."
                 } else {
-                    let session = missionState.sessions[key]
+                    let session = self.session(key)
                     guard let folder = session?.projectRoot ?? session?.cwd else { throw DaemonManager.TerminalStartError.folderMissing }
                     try await daemon.startInTerminal(agent: target, folder: folder, briefMarkdown: response.briefMarkdown)
                     guard handoff?.request == request else { return }

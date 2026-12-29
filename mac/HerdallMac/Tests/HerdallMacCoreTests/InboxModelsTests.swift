@@ -881,4 +881,60 @@ final class InboxModelsTests: XCTestCase {
             "login.ts düzenleniyor"
         )
     }
+
+    // MARK: Kept open and history
+
+    func testOldNewsOfAnOpenWindowIsEarlierHoweverItEnded() throws {
+        let kept: [String: Any] = ["kept_open": true]
+        let failed = try session("err", "error", ["last_error": "Boom"].merging(kept) { $1 })
+        let mission = state([
+            try session("done", "idle", ["last_outcome_preview": "All good"].merging(kept) { $1 }),
+            failed,
+            try session("wait", "waiting_input", waiting(1).merging(kept) { $1 }),
+        ])
+        let groups = mission.inboxSections(seenOutcomes: [:], nowMs: now)
+        XCTAssertEqual(groups.map(\.section), [.needsYou, .earlier])
+        XCTAssertEqual(Set(keys(groups[1])), ["done", "err"])
+        XCTAssertFalse(groups[1].rows.contains(where: \.isUnread))
+        XCTAssertEqual(mission.unseenFailureCount(seenOutcomes: [:]), 0)
+        // The page of the session still says how it ended.
+        let fresh = try session("err", "error", ["last_error": "Boom"])
+        XCTAssertEqual(
+            failed.detailStatusLine(hostName: "studio-mac", nowMs: now),
+            fresh.detailStatusLine(hostName: "studio-mac", nowMs: now)
+        )
+        // Coming back into the list is no news either.
+        var tracker = AlertTracker()
+        _ = tracker.alerts(for: [:], preferences: AlertPreferences())
+        XCTAssertTrue(tracker.alerts(for: ["err": failed], preferences: AlertPreferences()).isEmpty)
+        XCTAssertEqual(tracker.alerts(for: ["new": try session("new", "error")], preferences: AlertPreferences()).count, 1)
+    }
+
+    func testANewHistoryPageKeepsTheOlderOnesThatWereLoaded() throws {
+        func ended(_ key: String, _ ageMin: Int64) throws -> SessionSnapshot { try session(key, "ended", ageMin: ageMin) }
+        func keys(_ history: HistoryState) -> [String] { history.sessions.map(\.sessionKey) }
+        let first = HistoryState().withPage(HistoryResponse(sessions: [try ended("a", 1), try ended("b", 2)], hasMore: true), older: false)
+        XCTAssertEqual(keys(first), ["a", "b"])
+        XCTAssertTrue(first.hasMore && first.isLoaded)
+        let all = first.withPage(HistoryResponse(sessions: [try ended("b", 2), try ended("c", 3)]), older: true)
+        XCTAssertEqual(keys(all), ["a", "b", "c"])
+        XCTAssertFalse(all.hasMore)
+        let again = all.withPage(HistoryResponse(sessions: [try ended("new", 0), try ended("a", 1)], hasMore: true), older: false)
+        XCTAssertEqual(keys(again), ["new", "a", "b", "c"])
+        XCTAssertFalse(again.hasMore)
+        XCTAssertEqual(keys(again.withPage(HistoryResponse(sessions: [try ended("new", 0)]), older: false)), ["new"])
+        XCTAssertTrue(again.withPage(HistoryResponse(), older: false).sessions.isEmpty)
+    }
+
+    func testHistoryRowsLeaveOutWhatIsBackInTheList() throws {
+        let history = HistoryState(sessions: [
+            try session("back", "idle", ["last_outcome_preview": "All good"]),
+            try session("gone", "ended", ageMin: 3 * 24 * 60, ["last_outcome_preview": "Shipped"]),
+        ])
+        let rows = history.rows(listed: ["back"], nowMs: now)
+        XCTAssertEqual(rows.map { [$0.sessionKey, $0.timeLabel, $0.line] }, [["gone", "3d", "Shipped"]])
+        XCTAssertFalse(rows[0].isUnread)
+        XCTAssertEqual(history.session("back")?.sessionKey, "back")
+        XCTAssertNil(history.session("other"))
+    }
 }

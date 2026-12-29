@@ -12,7 +12,7 @@ struct MainWindow: View {
             Sidebar(grouping: $grouping)
                 .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 400)
         } detail: {
-            if let key = model.windowSelection, let session = model.missionState.sessions[key] {
+            if let key = model.windowSelection, let session = model.session(key) {
                 SessionDetail(session: session).id(key)
             } else {
                 NothingSelected()
@@ -25,6 +25,13 @@ struct MainWindow: View {
             switch sheet {
             case .limits:
                 SheetFrame(title: "Limits", width: 440) { LimitsView() }
+            case .history:
+                SheetFrame(title: "History", width: 480) {
+                    HistoryView { key in
+                        model.windowSelection = key
+                        model.windowSheet = nil
+                    }
+                }
             case .handoff:
                 SheetFrame(title: "Hand off", width: 480, onClose: model.closeHandoff) { HandoffView() }
             case .activityLog(let key):
@@ -39,7 +46,7 @@ struct MainWindow: View {
             model.markResultsOnScreen()
         }
         .onChange(of: model.windowSelection, initial: true) { _, key in
-            if let key, let session = model.missionState.sessions[key] { model.markOpened(session) }
+            if let key, let session = model.session(key) { model.markOpened(session) }
             model.settleOpened(except: key.map { [$0] } ?? [])
         }
         .onAppear { selectSomething() }
@@ -113,7 +120,7 @@ private struct NoteSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let session = model.missionState.sessions[sessionKey] {
+            if let session = model.session(sessionKey) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Note for \(session.plainAgentName)").font(.headline)
                     // The window behind may show another session by now.
@@ -124,7 +131,7 @@ private struct NoteSheet: View {
                 .lineLimit(3...8)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit(send)
-            if model.missionState.sessions[sessionKey]?.canChooseNoteTime == true {
+            if model.session(sessionKey)?.canChooseNoteTime == true {
                 Picker("Deliver", selection: $waitsForTurnEnd) {
                     Text("At the next step").tag(false)
                     Text("When this turn ends").tag(true)

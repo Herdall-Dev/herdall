@@ -70,6 +70,7 @@ final class MacAppModel {
     /// The one open row in the panel.
     var openRowKey: String?
     var panelPage: PanelPage = .inbox
+    var history = HistoryState()
     @ObservationIgnored var isPanelVisible = false
     /// The big window while it is open, to know whether the user can see what is selected there.
     @ObservationIgnored weak var mainWindow: NSWindow?
@@ -480,14 +481,14 @@ final class MacAppModel {
 
     /// Forgets what belongs to sessions that are gone, and to requests and results that were replaced.
     private func dropWhatIsOver(_ sessions: [String: SessionSnapshot]) {
-        if let key = windowSelection, sessions[key] == nil { windowSelection = nil }
-        if let key = windowSheet?.sessionKey, sessions[key] == nil { windowSheet = nil }
-        if let key = openRowKey, sessions[key] == nil { openRowKey = nil }
-        drafts = drafts.filter { sessions[$0.key] != nil }
+        if let key = windowSelection, session(key) == nil { windowSelection = nil }
+        if let key = windowSheet?.sessionKey, session(key) == nil { windowSheet = nil }
+        if let key = openRowKey, session(key) == nil { openRowKey = nil }
+        drafts = drafts.filter { session($0.key) != nil }
         for (key, draft) in drafts { draft.bind(to: sessions[key]?.waiting?.gate?.gateId) }
-        progress = progress.filter { key, value in sessions[key].map(value.isCurrent) ?? false }
-        handoffResponses = handoffResponses.filter { sessions[$0.key] != nil }
-        handoffFetchedAt = handoffFetchedAt.filter { sessions[$0.key] != nil }
+        progress = progress.filter { key, value in session(key).map(value.isCurrent) ?? false }
+        handoffResponses = handoffResponses.filter { session($0.key) != nil }
+        handoffFetchedAt = handoffFetchedAt.filter { session($0.key) != nil }
         openedKeys = openedKeys.filter { sessions[$0]?.inboxSection(seenOutcomes: seenOutcomes) == .done }
     }
 
@@ -527,7 +528,7 @@ final class MacAppModel {
 
     /// Shows what went wrong at its session, unless the request it is about has been replaced.
     func showProblem(_ text: String, for sessionKey: String, about gateId: String? = nil) {
-        progress[sessionKey] = .problem(text, about: gateId, in: missionState.sessions[sessionKey])
+        progress[sessionKey] = .problem(text, about: gateId, in: session(sessionKey))
     }
 
     /// Call when a row or session is opened. The result counts as read once the user moves on.

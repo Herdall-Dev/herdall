@@ -491,6 +491,7 @@ extension SessionSnapshot {
     public func inboxSection(seenOutcomes: [String: Int64]) -> InboxSection {
         switch status {
         case .waitingInput: return .needsYou
+        case _ where keptOpen: return .earlier
         case .error: return .failed
         case .running: return .working
         default: return hasUnseenOutcome(self, seenOutcomes: seenOutcomes) ? .done : .earlier
@@ -718,8 +719,10 @@ struct InboxPresenter {
     }
 
     func detailStatus(_ session: SessionSnapshot) -> String {
-        // Seen or unseen makes no difference to the words here: both finished.
-        let section = session.inboxSection(seenOutcomes: [:])
+        // Seen or unseen makes no difference to the words here: both finished. How it ended does.
+        var fresh = session
+        fresh.keptOpen = false
+        let section = fresh.inboxSection(seenOutcomes: [:])
         let since = Self.sinceMs(session, section)
         guard since > 0 else { return agentOnHost(session) }
         let minutes = InboxFormat.minutes(from: since, to: nowMs)

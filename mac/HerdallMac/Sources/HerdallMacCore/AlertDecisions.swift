@@ -90,6 +90,8 @@ public struct AlertTracker: Sendable {
         switch session.status {
         case .waitingInput, .error:
             let kind: SessionAlertKind = session.status == .error ? .failed : .needsYou
+            // An old error that is back in the list because its window is open.
+            guard kind == .needsYou || !session.keptOpen else { return nil }
             guard kind == .failed ? preferences.fails : preferences.needsMe else { return nil }
             let key = waitKey(session)
             guard before != Seen(status: session.status, waitKey: key) else { return nil }

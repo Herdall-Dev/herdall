@@ -213,6 +213,16 @@ enum Harness {
             },
             panel("reconnecting", [SampleData.sync()], open: nil) { $0.connectionState = .reconnecting },
             panel("limits", all, open: nil) { $0.panelPage = .limits },
+            panel("history", [SampleData.sync()], open: nil) { model in
+                model.history = HistoryState(sessions: SampleData.state(all).orderedSessions.filter { $0.status != .waitingInput })
+                model.panelPage = .history
+            },
+            Scenario(name: "history-sheet", view: {
+                let model = makeModel()
+                model.missionState = SampleData.state([])
+                model.history = HistoryState(sessions: SampleData.state(all).orderedSessions.filter { $0.status != .waitingInput })
+                return AnyView(SheetFrame(title: "History", width: 480) { HistoryView(onPick: { _ in }) }.environment(model))
+            }()),
             panel("handoff", all, open: nil) { model in
                 model.panelPage = .handoff
                 model.handoff = HandoffState(sessionKey: failedKey, target: .codex, response: SampleData.handoff)

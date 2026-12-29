@@ -11,12 +11,14 @@ enum AppWindow: String {
 enum PanelPage: Equatable {
     case inbox
     case limits
+    case history
     case handoff
 }
 
 /// A sheet about a session keeps that session, whatever is selected behind it by now.
 enum WindowSheet: Identifiable, Hashable {
     case limits
+    case history
     case handoff(String)
     case activityLog(String)
     case note(String)
@@ -25,7 +27,7 @@ enum WindowSheet: Identifiable, Hashable {
 
     var sessionKey: String? {
         switch self {
-        case .limits: return nil
+        case .limits, .history: return nil
         case .handoff(let key), .activityLog(let key), .note(let key): return key
         }
     }

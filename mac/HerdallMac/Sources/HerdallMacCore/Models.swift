@@ -1997,6 +1997,9 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
     /// Where a message to this finished session goes: "open", "setup", "stopped", "terminal" or "closed".
     /// Open-ended; nil while it works or waits, and from an older daemon.
     public let replyRoute: String?
+    /// Old news, only here because the session is still open on the computer (or from the history).
+    /// It is filed under "Earlier" and never counted or announced.
+    public var keptOpen: Bool
 
     enum CodingKeys: String, CodingKey {
         case sessionKey = "session_key"
@@ -2037,6 +2040,7 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
         case repoRoot = "repo_root"
         case activeAllowRules = "active_allow_rules"
         case replyRoute = "reply_route"
+        case keptOpen = "kept_open"
     }
 
     public init(from decoder: Decoder) throws {
@@ -2104,6 +2108,7 @@ public struct SessionSnapshot: Codable, Hashable, Identifiable, Sendable {
         self.repoRoot = nonBlank(repoRoot)
         self.activeAllowRules = (try? c.decodeIfPresent([ActiveAllowRuleInfo].self, forKey: .activeAllowRules)) ?? []
         self.replyRoute = try? c.decodeIfPresent(String.self, forKey: .replyRoute)
+        self.keptOpen = (try? c.decodeIfPresent(Bool.self, forKey: .keptOpen)) ?? false
     }
 
     /// Non-expired active low-risk allow rules sorted by soonest expiry then pattern.
@@ -2977,10 +2982,69 @@ public struct MissionControlState: Equatable, Sendable {
     }
 }
 
+/// One page of the sessions that left the list, newest first (`GET /v1/history`).
+public struct HistoryResponse: Decodable, Equatable, Sendable {
+    public let sessions: [SessionSnapshot]
+    public let hasMore: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case sessions
+        case hasMore = "has_more"
+    }
+
+    public init(sessions: [SessionSnapshot] = [], hasMore: Bool = false) {
+        self.sessions = sessions
+        self.hasMore = hasMore
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.sessions = try c.decodeIfPresent([SessionSnapshot].self, forKey: .sessions) ?? []
+        self.hasMore = try c.decodeIfPresent(Bool.self, forKey: .hasMore) ?? false
+    }
+}
+
+/// What the history page shows.
+public struct HistoryState: Equatable, Sendable {
+    public private(set) var sessions: [SessionSnapshot] = []
+    public private(set) var hasMore = false
+    public var isBusy = false
+    /// The daemon has answered at least once.
+    public private(set) var isLoaded = false
+    public var error: String?
+
+    public init(sessions: [SessionSnapshot] = []) { self.sessions = sessions }
+
+    /// Rows for the sessions that are not back in the list by now (`listed`).
+    public func rows(listed: Set<String>, nowMs: Int64, locale: HerdallLocale = .en) -> [InboxRow] {
+        let presenter = InboxPresenter(nowMs: nowMs, hostName: nil, locale: locale)
+        return sessions.filter { !listed.contains($0.sessionKey) }.map { presenter.row($0, section: .earlier) }
+    }
+
+    public func session(_ sessionKey: String) -> SessionSnapshot? {
+        sessions.first { $0.sessionKey == sessionKey }
+    }
+
+    /// The state after `page` arrived: added below when it is `older`, else put in front of the older ones known.
+    public func withPage(_ page: HistoryResponse, older: Bool) -> HistoryState {
+        var kept: [SessionSnapshot] = []
+        // Without more behind it the page is all there is.
+        if !older, page.hasMore, let oldest = page.sessions.last?.lastEventAtMs {
+            kept = sessions.filter { $0.lastEventAtMs < oldest }
+        }
+        var next = HistoryState()
+        var keys: Set<String> = []
+        next.sessions = ((older ? sessions : []) + page.sessions + kept).filter { keys.insert($0.sessionKey).inserted }
+        next.hasMore = kept.isEmpty ? page.hasMore && !page.sessions.isEmpty : hasMore
+        next.isLoaded = true
+        return next
+    }
+}
+
 public let maxSeenOutcomes: Int = 200
 
 public func hasUnseenOutcome(_ session: SessionSnapshot, seenOutcomes: [String: Int64]) -> Bool {
-    guard session.status != .waitingInput && session.status != .error else { return false }
+    guard !session.keptOpen, session.status != .waitingInput && session.status != .error else { return false }
     guard session.isCompletedState || session.status == .idle else { return false }
     let hasPreview = !(session.lastOutcomePreview?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
     let hasDetail = !(session.lastOutcomeDetail?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
