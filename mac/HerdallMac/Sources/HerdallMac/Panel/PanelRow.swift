@@ -16,7 +16,7 @@ struct PanelRow: View {
             .accessibilityLabel(row.accessibilityLabel)
             .accessibilityValue(isOpen ? "Open" : "Closed")
             if isOpen {
-                OpenRow(session: row.session, section: row.section)
+                OpenRow(session: row.session, section: row.session.pageSection(seenOutcomes: model.seenOutcomes))
                     .padding(.leading, 25)
             }
         }

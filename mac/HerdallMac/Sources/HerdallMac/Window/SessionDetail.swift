@@ -9,7 +9,7 @@ struct SessionDetail: View {
     private static let textWidth: CGFloat = 640
 
     var body: some View {
-        let section = session.inboxSection(seenOutcomes: model.seenOutcomes)
+        let section = session.pageSection(seenOutcomes: model.seenOutcomes)
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 DetailHeader(session: session)
@@ -87,10 +87,12 @@ struct SessionDetail: View {
                 .help(session.terminalTitle)
             Button("Hand off", systemImage: "arrow.left.arrow.right") { model.openHandoff(for: session.sessionKey) }
                 .help("Hand off to another agent or a new session")
-            Button(session.muted ? "Unmute" : "Mute", systemImage: session.muted ? "bell.slash.fill" : "bell.slash") {
-                model.muteSession(session.sessionKey, muted: !session.muted)
+            if model.isListed(session.sessionKey) {
+                Button(session.muted ? "Unmute" : "Mute", systemImage: session.muted ? "bell.slash.fill" : "bell.slash") {
+                    model.muteSession(session.sessionKey, muted: !session.muted)
+                }
+                .help(session.muted ? "Unmute this session" : "Mute this session")
             }
-            .help(session.muted ? "Unmute this session" : "Mute this session")
             Menu("More", systemImage: "ellipsis") { SessionMenu(session: session, skipsToolbarItems: true) }
                 .menuIndicator(.hidden)
                 .help("More")

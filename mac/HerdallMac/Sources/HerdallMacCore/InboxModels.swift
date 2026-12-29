@@ -498,6 +498,13 @@ extension SessionSnapshot {
         }
     }
 
+    /// Which content the session's own page shows. Old news still says there how it ended.
+    public func pageSection(seenOutcomes: [String: Int64]) -> InboxSection {
+        var fresh = self
+        fresh.keptOpen = false
+        return fresh.inboxSection(seenOutcomes: seenOutcomes)
+    }
+
     /// The session as one inbox row. Pass `hostName` only where the row should name the computer.
     public func inboxRow(
         seenOutcomes: [String: Int64],
@@ -720,9 +727,7 @@ struct InboxPresenter {
 
     func detailStatus(_ session: SessionSnapshot) -> String {
         // Seen or unseen makes no difference to the words here: both finished. How it ended does.
-        var fresh = session
-        fresh.keptOpen = false
-        let section = fresh.inboxSection(seenOutcomes: [:])
+        let section = session.pageSection(seenOutcomes: [:])
         let since = Self.sinceMs(session, section)
         guard since > 0 else { return agentOnHost(session) }
         let minutes = InboxFormat.minutes(from: since, to: nowMs)

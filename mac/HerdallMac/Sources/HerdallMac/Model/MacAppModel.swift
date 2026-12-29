@@ -466,6 +466,7 @@ final class MacAppModel {
         notifier.playCues(for: sessions)
         postLimitAlerts()
 
+        history = history.following(sessions)
         dropWhatIsOver(sessions)
         markResultsOnScreen()
 

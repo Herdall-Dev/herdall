@@ -903,6 +903,7 @@ final class InboxModelsTests: XCTestCase {
             failed.detailStatusLine(hostName: "studio-mac", nowMs: now),
             fresh.detailStatusLine(hostName: "studio-mac", nowMs: now)
         )
+        XCTAssertEqual(failed.pageSection(seenOutcomes: [:]), .failed)
         // Coming back into the list is no news either.
         var tracker = AlertTracker()
         _ = tracker.alerts(for: [:], preferences: AlertPreferences())
@@ -910,7 +911,7 @@ final class InboxModelsTests: XCTestCase {
         XCTAssertEqual(tracker.alerts(for: ["new": try session("new", "error")], preferences: AlertPreferences()).count, 1)
     }
 
-    func testANewHistoryPageKeepsTheOlderOnesThatWereLoaded() throws {
+    func testANewHistoryPageStartsOverWithoutLosingAnOpenSession() throws {
         func ended(_ key: String, _ ageMin: Int64) throws -> SessionSnapshot { try session(key, "ended", ageMin: ageMin) }
         func keys(_ history: HistoryState) -> [String] { history.sessions.map(\.sessionKey) }
         let first = HistoryState().withPage(HistoryResponse(sessions: [try ended("a", 1), try ended("b", 2)], hasMore: true), older: false)
@@ -919,11 +920,25 @@ final class InboxModelsTests: XCTestCase {
         let all = first.withPage(HistoryResponse(sessions: [try ended("b", 2), try ended("c", 3)]), older: true)
         XCTAssertEqual(keys(all), ["a", "b", "c"])
         XCTAssertFalse(all.hasMore)
+        // One may have come in behind the first page: it is asked for again.
         let again = all.withPage(HistoryResponse(sessions: [try ended("new", 0), try ended("a", 1)], hasMore: true), older: false)
-        XCTAssertEqual(keys(again), ["new", "a", "b", "c"])
-        XCTAssertFalse(again.hasMore)
-        XCTAssertEqual(keys(again.withPage(HistoryResponse(sessions: [try ended("new", 0)]), older: false)), ["new"])
+        XCTAssertEqual(keys(again), ["new", "a"])
+        XCTAssertTrue(again.hasMore)
+        XCTAssertEqual(again.session("c")?.sessionKey, "c")
         XCTAssertTrue(again.withPage(HistoryResponse(), older: false).sessions.isEmpty)
+    }
+
+    func testTheHistoryFollowsASessionThatWasBackInTheList() throws {
+        let history = HistoryState(sessions: [
+            try session("other", "ended", ageMin: 60, ["last_outcome_preview": "Other"]),
+            try session("again", "ended", ageMin: 90, ["last_outcome_preview": "Before"]),
+        ])
+        let live = try session("again", "idle", ageMin: 1, ["last_outcome_preview": "After"])
+        let next = history.following(["again": live, "new": try session("new", "idle")])
+        XCTAssertEqual(next.sessions.map(\.sessionKey), ["again", "other"])
+        XCTAssertEqual(next.session("again")?.lastOutcomePreview, "After")
+        XCTAssertEqual(next.session("again")?.keptOpen, true)
+        XCTAssertEqual(history.following([:]), history)
     }
 
     func testHistoryRowsLeaveOutWhatIsBackInTheList() throws {

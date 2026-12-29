@@ -22,7 +22,7 @@ struct HistoryView: View {
                 }
                 if let error = model.history.error {
                     Text(error).fixedSize(horizontal: false, vertical: true)
-                    Button("Try again") { model.loadHistory(older: model.history.hasMore) }
+                    Button("Try again") { model.loadHistory(older: model.history.failedOlder) }
                 } else if model.history.isBusy {
                     ProgressView().controlSize(.small).accessibilityLabel("Loading the history")
                 } else if model.history.hasMore {

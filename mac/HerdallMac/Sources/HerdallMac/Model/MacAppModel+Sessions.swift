@@ -227,6 +227,7 @@ extension MacAppModel {
             } catch {
                 _ = explain(error)
                 history.isBusy = false
+                history.failedOlder = older
                 history.error = "Couldn\u{2019}t load the history. Try again."
             }
         }

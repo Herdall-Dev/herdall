@@ -3004,7 +3004,7 @@ public struct HistoryResponse: Decodable, Equatable, Sendable {
     }
 }
 
-/// What the history page shows.
+/// What the history page shows. Mirrors `HistoryState` in `HerdallModels.kt`.
 public struct HistoryState: Equatable, Sendable {
     public private(set) var sessions: [SessionSnapshot] = []
     public private(set) var hasMore = false
@@ -3012,6 +3012,10 @@ public struct HistoryState: Equatable, Sendable {
     /// The daemon has answered at least once.
     public private(set) var isLoaded = false
     public var error: String?
+    /// The request that failed was for older sessions, not for the newest ones.
+    public var failedOlder = false
+    /// Loaded earlier and not on the pages now. Only so that an open one does not vanish.
+    private var others: [SessionSnapshot] = []
 
     public init(sessions: [SessionSnapshot] = []) { self.sessions = sessions }
 
@@ -3022,21 +3026,31 @@ public struct HistoryState: Equatable, Sendable {
     }
 
     public func session(_ sessionKey: String) -> SessionSnapshot? {
-        sessions.first { $0.sessionKey == sessionKey }
+        sessions.first { $0.sessionKey == sessionKey } ?? others.first { $0.sessionKey == sessionKey }
     }
 
-    /// The state after `page` arrived: added below when it is `older`, else put in front of the older ones known.
+    /// The state after `page` arrived: added below when it is `older`, else the pages start over.
+    /// A session can enter the history anywhere, so older pages from before could hide a gap.
     public func withPage(_ page: HistoryResponse, older: Bool) -> HistoryState {
-        var kept: [SessionSnapshot] = []
-        // Without more behind it the page is all there is.
-        if !older, page.hasMore, let oldest = page.sessions.last?.lastEventAtMs {
-            kept = sessions.filter { $0.lastEventAtMs < oldest }
-        }
         var next = HistoryState()
         var keys: Set<String> = []
-        next.sessions = ((older ? sessions : []) + page.sessions + kept).filter { keys.insert($0.sessionKey).inserted }
-        next.hasMore = kept.isEmpty ? page.hasMore && !page.sessions.isEmpty : hasMore
+        next.sessions = ((older ? sessions : []) + page.sessions).filter { keys.insert($0.sessionKey).inserted }
+        next.others = (sessions + others).filter { keys.insert($0.sessionKey).inserted }
+        next.hasMore = page.hasMore && !page.sessions.isEmpty
         next.isLoaded = true
+        return next
+    }
+
+    /// Takes over what happened to sessions that were back in the list, so nothing older shows once they leave it.
+    public func following(_ listed: [String: SessionSnapshot]) -> HistoryState {
+        func updated(_ old: SessionSnapshot) -> SessionSnapshot {
+            guard var live = listed[old.sessionKey] else { return old }
+            live.keptOpen = true
+            return live
+        }
+        var next = self
+        next.sessions = sessions.map(updated).sorted { $0.lastEventAtMs > $1.lastEventAtMs }
+        next.others = others.map(updated)
         return next
     }
 }
