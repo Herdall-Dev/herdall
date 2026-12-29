@@ -10,9 +10,9 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_DIR = path.resolve(__dirname, '..', 'site');
 const ORIGIN = 'https://herdall.dev';
-const LASTMOD = '2026-12-28';
-const VERSION = '1.2.0';
-const RELEASE_DATE = '28 December 2026';
+const LASTMOD = '2026-12-29';
+const VERSION = '1.3.0';
+const RELEASE_DATE = '29 December 2026';
 const BREW_COMMAND = 'brew install --cask herdall-dev/tap/herdall';
 
 // Browsers keep these files for a day, so the address changes whenever the content does.
@@ -529,6 +529,7 @@ const AGENT_SUPPORT = [
 
 const AGENT_NOTES = [
   ['Replies', 'When an agent has finished, your reply can go into the session you left open. It’s off until you turn it on in the Mac app’s Settings, under Advanced, or with <code>herdall replies enable</code> on Linux. Claude Code, OpenCode and Cline get a small plugin for it. Open OpenCode and Cline sessions again once, so they load it.'],
+  ['Finished sessions', 'A finished session stays in the list while it’s still open on your computer, then moves to the history. Herdall can tell for Claude Code, Codex, Gemini CLI, OpenCode, and for Antigravity, Grok Build and Cline in a terminal. In Cursor, Windsurf and the other editors and apps it can’t, so sessions there leave the list after a while. Claude Desktop sessions stay until you archive them, for up to 7 days.'],
   ['Codex', 'Codex skips new hooks until you trust them. Type <code>/hooks</code> once and trust Herdall’s.'],
   ['Gemini CLI', 'Google no longer lets personal accounts sign in to Gemini CLI. It still runs with a paid API key. With a personal account, use <a href="/agents/antigravity">Antigravity CLI</a>. If you allow something in Herdall, Gemini may still ask in the terminal. Deny blocks the tool. In a folder Gemini doesn’t trust, its hooks stay silent.'],
   ['Cursor and Grok Build', 'Allow means “not blocked”. They may still run their own check. Deny blocks the tool.'],
@@ -579,7 +580,7 @@ const PAGES = [
     description:
       'How Herdall compares with Claude Code Remote Control, Mac notch apps, ntfy or Telegram hooks, and tmux over SSH, and when one of those is the better pick.',
     h1: 'Herdall and the alternatives',
-    metaNote: 'Updated December 28, 2026 · Herdall 1.2.0',
+    metaNote: 'Updated December 29, 2026 · Herdall 1.3.0',
     lead: 'If you only use Claude Code and you’re happy going through Anthropic’s cloud, start with its own <code>/remote-control</code>. Herdall is for when you run several agents, keep some of them on a server, or need to move a task to another agent when a limit hits.',
     navActive: 'compare',
     breadcrumbs: [{ name: 'Compare', route: '/compare' }],
@@ -727,7 +728,7 @@ const PAGES = [
     description:
       'When Claude Code hits its 5-hour or weekly limit mid-task, Herdall writes a brief with your own messages, the plan and the git state, so another agent can pick it up.',
     h1: 'Claude hit its limit. Hand it off.',
-    metaNote: 'Updated December 28, 2026 · Herdall 1.2.0',
+    metaNote: 'Updated December 29, 2026 · Herdall 1.3.0',
     lead: 'Herdall writes a handoff brief from its records: your own messages, the agent’s last answers, the plan, the checks it ran and the state of the repo. The agent that ran out doesn’t have to write anything. You give the brief to Codex, Antigravity or whatever you have left. We call it Baton Pass. In the apps it’s <strong>Hand off</strong>.',
     navActive: 'features',
     breadcrumbs: [
@@ -836,7 +837,7 @@ herdall handoff --to codex --copy`,
     description:
       'Install Herdall on a Linux server or VPS to see Claude Code, Codex and other agents from any SSH session or your phone. You don’t open a port.',
     h1: 'Run Herdall on a Linux server',
-    metaNote: 'Updated December 28, 2026 · Herdall 1.2.0 · x86_64 and arm64',
+    metaNote: 'Updated December 29, 2026 · Herdall 1.3.0 · x86_64 and arm64',
     lead: 'Herdall runs on Linux without a desktop. It only connects out, so you don’t open a port. There’s no app window: you get <code>herdall watch</code> in any SSH session, and your phone if you pair it.',
     navActive: 'guides',
     breadcrumbs: [
@@ -945,7 +946,7 @@ herdall devices list`,
     description:
       'What Herdall encrypts, what it can’t, and what leaves your machine. Covers the relay, pairing, lost phones, file previews and running your own relay.',
     h1: 'What Herdall can see, and what it can’t',
-    metaNote: 'Updated December 28, 2026. The <a href="https://github.com/Herdall-Dev/herdall">source is on GitHub</a>, MIT licensed.',
+    metaNote: 'Updated December 29, 2026. The <a href="https://github.com/Herdall-Dev/herdall">source is on GitHub</a>, MIT licensed.',
     lead: 'Herdall runs on your computer. Your phone talks to it directly on your own network, and through our relay everywhere else. Live sessions, approvals and file previews are end-to-end encrypted, so the relay can’t read them. iPhone alerts and Live Activities aren’t, but you can <a href="#push-privacy">hide the details</a>.',
     navActive: 'security',
     breadcrumbs: [{ name: 'Security', route: '/security' }],
@@ -1027,13 +1028,26 @@ herdall relay url https://your-relay.example.com`,
     route: '/changelog',
     title: 'Changelog & Release Notes | Herdall',
     description:
-      'What changed in each Herdall release, from 0.2.0 to 1.2.0, for the Mac app, the Linux build, the relay and the phone apps.',
+      'What changed in each Herdall release, from 0.2.0 to 1.3.0, for the Mac app, the Linux build, the relay and the phone apps.',
     h1: 'Changelog',
-    metaNote: 'Latest release: 1.2.0, December 28, 2026',
+    metaNote: 'Latest release: 1.3.0, December 29, 2026',
     lead: 'What changed in each release, for the Mac app, the Linux build, the relay and the phone apps.',
     navActive: 'changelog',
     breadcrumbs: [{ name: 'Changelog', route: '/changelog' }],
     bodyHtml: `
+      <section class="changelog-entry">
+        <div class="changelog-head">
+          <h2>v1.3.0 &mdash; Open Sessions Stay, and a History</h2>
+          <span class="pill">Dec 29, 2026</span>
+        </div>
+        <ul>
+          <li><strong>Open Sessions Stay in the List:</strong> A finished session stays under Earlier while it’s still open on your computer. Close its window or remove it from the list, and it moves to the history.</li>
+          <li><strong>History:</strong> A new button next to the settings on iPhone, Android and Mac shows the sessions of the last 30 days that were closed or that you removed. After 7 days only the summary is left.</li>
+          <li><strong>Claude Desktop:</strong> A session stays until you archive it, or until you haven’t used it for 7 days.</li>
+          <li><strong>Where Herdall Can’t Tell:</strong> In Cursor, Windsurf, Cline in VS Code, and the Antigravity and Grok apps, Herdall doesn’t know what’s still open. Finished sessions leave the list after a while, as before, and are now in the history.</li>
+          <li><strong>Update Both:</strong> You need 1.3.0 on your computer and on your phone to see this there.</li>
+        </ul>
+      </section>
       <section class="changelog-entry">
         <div class="changelog-head">
           <h2>v1.2.0 &mdash; Replies on Linux, and Safer Replies in Grok and Gemini</h2>
@@ -1196,7 +1210,7 @@ herdall relay url https://your-relay.example.com`,
     title: agent.title,
     description: agent.description,
     h1: agent.h1,
-    metaNote: `Updated December 28, 2026 for Herdall 1.2.0`,
+    metaNote: `Updated December 29, 2026 for Herdall 1.3.0`,
     lead: agent.lead,
     navActive: 'agents',
     breadcrumbs: [
@@ -1239,7 +1253,7 @@ herdall relay url https://your-relay.example.com`,
     description:
       'Short guides: hand off Claude Code at the 5-hour limit, follow runs on your iPhone, approve tool calls from your phone, and watch agents on a Linux VPS.',
     h1: 'Guides',
-    metaNote: 'Updated December 28, 2026 for Herdall 1.2.0',
+    metaNote: 'Updated December 29, 2026 for Herdall 1.3.0',
     lead: 'How to handle a usage limit, follow a run from your phone, and answer an agent when you’re away from the desk.',
     navActive: 'guides',
     datePublished: '2026-12-22',
