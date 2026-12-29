@@ -119,6 +119,11 @@ internal fun reachOf(connection: ConnectionState, isPaired: Boolean, isDemo: Boo
     else -> Reach.CONNECTING
 }
 
+/** The cloud entry is no computer that could be off or asleep. */
+@Composable
+internal fun offlineLine(hostName: String, isCloud: Boolean): String =
+    if (isCloud) stringResource(R.string.inbox_cloud_offline) else stringResource(R.string.inbox_offline, hostName)
+
 /** The home screen: every session once, in the order of whose move it is. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -138,6 +143,7 @@ internal fun InboxScreen(
     val reach = reachOf(connection, host != null, isDemo)
     val hostName = (if (isDemo) mission.host.name else host?.hostName?.ifBlank { null } ?: mission.host.name)
         .ifBlank { stringResource(R.string.your_computer) }
+    val isCloud = !isDemo && host?.isCloud == true
     val hasList = mission.sessions.isNotEmpty() && reach != Reach.UNPAIRED && reach != Reach.REVOKED
 
     val limits = if (reach == Reach.UNPAIRED || reach == Reach.REVOKED) {
@@ -162,7 +168,8 @@ internal fun InboxScreen(
                     }
                 },
                 actions = {
-                    if (reach != Reach.UNPAIRED && reach != Reach.REVOKED) {
+                    // The cloud keeps no history.
+                    if (reach != Reach.UNPAIRED && reach != Reach.REVOKED && !isCloud) {
                         IconButton(onClick = links.onOpenHistory) {
                             Icon(Icons.Outlined.History, stringResource(R.string.history_title))
                         }
@@ -199,6 +206,7 @@ internal fun InboxScreen(
                     reach = reach,
                     hostName = hostName,
                     isDemo = isDemo,
+                    isCloud = isCloud,
                     selectedKey = selectedKey,
                     links = links,
                     bottomSpace = if (limits.isEmpty() || limitsAsRow) 24.dp else 96.dp,
@@ -208,7 +216,7 @@ internal fun InboxScreen(
                         null
                     },
                 )
-                else -> EmptyInbox(vm, reach, mission.isInitialLoaded, hostName, isDemo, links)
+                else -> EmptyInbox(vm, reach, mission.isInitialLoaded, hostName, isDemo, isCloud, links)
             }
             if (limits.isNotEmpty() && !limitsAsRow) {
                 Box(
@@ -307,6 +315,7 @@ private fun SessionList(
     reach: Reach,
     hostName: String,
     isDemo: Boolean,
+    isCloud: Boolean,
     selectedKey: String?,
     links: InboxLinks,
     bottomSpace: Dp,
@@ -328,7 +337,9 @@ private fun SessionList(
         AlertDialog(
             onDismissRequest = { askToClear = false },
             title = { Text(stringResource(R.string.inbox_clear_failed_title)) },
-            text = { Text(stringResource(R.string.inbox_clear_failed_text)) },
+            text = {
+                Text(stringResource(if (isCloud) R.string.inbox_clear_failed_text_cloud else R.string.inbox_clear_failed_text))
+            },
             confirmButton = {
                 QuietButton(
                     stringResource(R.string.inbox_clear_failed),
@@ -357,7 +368,7 @@ private fun SessionList(
             verticalArrangement = Arrangement.spacedBy(GroupGap),
         ) {
             item(key = "status") {
-                StatusLines(vm, mission, reach, hostName, isDemo, digest, links)
+                StatusLines(vm, mission, reach, hostName, isDemo, isCloud, digest, links)
             }
             if (canSearch) item(key = "search") { SearchField(query) { query = it } }
             shown.forEach { group ->
@@ -451,6 +462,7 @@ private fun StatusLines(
     reach: Reach,
     hostName: String,
     isDemo: Boolean,
+    isCloud: Boolean,
     digest: CatchUpDigest?,
     links: InboxLinks,
 ) {
@@ -463,7 +475,7 @@ private fun StatusLines(
         }
         when (reach) {
             Reach.OFFLINE -> StatusLine(
-                stringResource(R.string.inbox_offline, hostName),
+                offlineLine(hostName, isCloud),
                 stringResource(R.string.action_retry),
                 vm::retryNow,
             )
@@ -556,6 +568,7 @@ private fun EmptyInbox(
     isLoaded: Boolean,
     hostName: String,
     isDemo: Boolean,
+    isCloud: Boolean,
     links: InboxLinks,
 ) {
     val found by vm.discoveredLanHost.collectAsStateWithLifecycle()
@@ -581,8 +594,8 @@ private fun EmptyInbox(
             }
         }
         Reach.OFFLINE -> EmptyState(
-            title = stringResource(R.string.inbox_offline, hostName),
-            text = stringResource(R.string.inbox_offline_text),
+            title = offlineLine(hostName, isCloud),
+            text = stringResource(if (isCloud) R.string.inbox_cloud_offline_text else R.string.inbox_offline_text),
         ) {
             PrimaryButton(stringResource(R.string.action_retry), vm::retryNow, Modifier.fillMaxWidth())
         }
@@ -591,7 +604,11 @@ private fun EmptyInbox(
         } else {
             EmptyState(
                 title = stringResource(R.string.inbox_empty_title),
-                text = stringResource(R.string.inbox_empty_text, hostName),
+                text = if (isCloud) {
+                    stringResource(R.string.inbox_cloud_empty_text)
+                } else {
+                    stringResource(R.string.inbox_empty_text, hostName)
+                },
             )
         }
     }

@@ -249,7 +249,8 @@ internal fun FilesSection(session: SessionSnapshot, canPreview: Boolean, onOpenF
             }
         }
     }
-    if (!canPreview) GroupFooter(stringResource(R.string.session_preview_off))
+    // No switch opens the files of a cloud machine.
+    if (!canPreview && session.cloud == null) GroupFooter(stringResource(R.string.session_preview_off))
 }
 
 @Composable

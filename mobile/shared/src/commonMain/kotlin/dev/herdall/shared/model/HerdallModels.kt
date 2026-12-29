@@ -1225,6 +1225,12 @@ fun formatUsdMicros(micros: Long): String? {
 }
 
 @Serializable
+data class CloudOrigin(
+    /** The page of the session at its own service. */
+    val url: String? = null,
+)
+
+@Serializable
 data class SessionSnapshot(
     @SerialName("session_key") val sessionKey: String,
     val agent: AgentKind,
@@ -1291,6 +1297,8 @@ data class SessionSnapshot(
      * It is filed under "earlier" and never counted or announced.
      */
     @SerialName("kept_open") val keptOpen: Boolean = false,
+    /** Set when the session runs on a cloud machine. It can be watched from here, not answered. */
+    val cloud: CloudOrigin? = null,
 ) {
     /** Non-expired active low-risk allow rules sorted by soonest expiry then pattern. */
     fun visibleAllowRules(nowMs: Long): List<ActiveAllowRuleInfo> =
@@ -1606,7 +1614,8 @@ data class SessionSnapshot(
         nowMs: Long,
         thresholdPct: Int = 25,
     ): ProactiveHandoffSignal? {
-        if (isCustomRun) return null
+        // The work of a cloud session is on its machine, so nothing here can take it over.
+        if (isCustomRun || cloud != null) return null
         if (isQuotaLimitError) return ProactiveHandoffSignal.QUOTA_EXHAUSTED
         if (status == SessionStatus.ENDED) return null
         if (advisories.any { it.kind == AdvisoryKind.FIX_LOOP }) {
@@ -1979,7 +1988,13 @@ data class PairedHostConfig(
     val lastConnectedAtMs: Long = 0L,
     /** [HostCapabilities.alertHostTag]; null until the computer sent it. */
     val alertHostTag: String? = null,
+    /** Set when this entry is no computer but the user's cloud sessions, see [isCloud]. */
+    val cloud: CloudAccess? = null,
 ) {
+    /** Cloud machines leave their sessions at the relay, and this phone reads them there itself. */
+    val isCloud: Boolean
+        get() = cloud != null
+
     val hostId: String
         get() = roomId?.takeIf { it.isNotBlank() } ?: fingerprintB64Url
 
@@ -1990,7 +2005,7 @@ data class PairedHostConfig(
         get() = !e2eeKeyB64Url.isNullOrBlank() &&
             !relayUrl.isNullOrBlank() &&
             !roomId.isNullOrBlank() &&
-            !clientTicket.isNullOrBlank()
+            (isCloud || !clientTicket.isNullOrBlank())
 
     val isRelayOnly: Boolean
         get() = hosts.isEmpty() && hasRelay
@@ -2013,10 +2028,39 @@ data class PairedHostConfig(
         "PairedHostConfig(hostId=$hostId, hostName=$hostName, hosts=$hosts, tlsPort=$tlsPort, fp=$shortFingerprint…, deviceId=$deviceId, deviceToken=<redacted>, hasRelay=$hasRelay, e2eeKey=<redacted>, clientTicket=<redacted>, cachedGrants=${cachedPushGrants.size}, hasSyncedFcm=${!syncedFcmToken.isNullOrBlank()})"
 }
 
+/** The key of the cloud link, and what the user marked. No computer keeps the marks for the phone. */
+@Serializable
+data class CloudAccess(
+    val key: String,
+    val pinned: Set<String> = emptySet(),
+    val muted: Set<String> = emptySet(),
+    /** SHA-256 of the push token the machines can alert, and when the board got it. */
+    val alertsFor: String? = null,
+    val alertsAtMs: Long = 0L,
+) {
+    override fun toString(): String = "CloudAccess(key=<redacted>, pinned=${pinned.size}, muted=${muted.size})"
+}
+
+/**
+ * This phone's place on a cloud board the user removed. While it is there the machines keep alerting
+ * this phone, so it is kept until the relay confirmed that the place is empty.
+ */
+@Serializable
+data class CloudLeave(
+    val key: String,
+    val relayUrl: String,
+    val slot: String,
+    val sinceMs: Long,
+) {
+    override fun toString(): String = "CloudLeave(key=<redacted>, relayUrl=$relayUrl, sinceMs=$sinceMs)"
+}
+
 @Serializable
 data class PairedHostsStoreState(
     val hosts: List<PairedHostConfig> = emptyList(),
     val activeHostId: String? = null,
+    /** Boards this phone still has to be taken off. Never shown. */
+    val cloudLeaves: List<CloudLeave> = emptyList(),
 ) {
     val activeHost: PairedHostConfig?
         get() = hosts.firstOrNull { it.hostId == activeHostId } ?: hosts.firstOrNull()
@@ -2298,7 +2342,7 @@ object PairingUriParser {
             ch in 'A'..'Z' || ch in 'a'..'z' || ch in '0'..'9' || ch == '-' || ch == '_'
         }
 
-    private fun isValidRelayUrl(url: String, allowLoopbackHttp: Boolean): Boolean {
+    internal fun isValidRelayUrl(url: String, allowLoopbackHttp: Boolean): Boolean {
         if (url.isEmpty() || url.length > 256 || url.any { it.isWhitespace() || it.isISOControl() }) {
             return false
         }

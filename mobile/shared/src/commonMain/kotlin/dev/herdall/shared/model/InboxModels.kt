@@ -427,6 +427,8 @@ internal object InboxPresenter {
             .joinToString(" · ")
 
     fun agentOnHost(session: SessionSnapshot, hostName: String?): String {
+        // The computer that lists a cloud session is not the one it runs on.
+        if (session.cloud != null) return HerdallSharedStrings.agentInCloud(session.plainAgentName)
         val host = hostName?.trim()?.takeIf { it.isNotEmpty() } ?: return session.plainAgentName
         return HerdallSharedStrings.agentOnHost(session.plainAgentName, hostDisplayName(host))
     }
@@ -595,6 +597,9 @@ internal object InboxPresenter {
         nowMs: Long,
     ): AnswerState? {
         if (session.status != SessionStatus.WAITING_INPUT) return null
+        if (session.cloud != null) {
+            return AnswerState(AnswerCapability.IN_TERMINAL, HerdallSharedStrings.answerInCloud(session.plainAgentName))
+        }
         val capability = answerCapability(session, capabilities, nowMs)
         val agent = session.plainAgentName
         // Desktop and editor sessions ask in the app's window, not in a terminal.
@@ -715,6 +720,15 @@ internal object InboxPresenter {
             else -> unavailable(HerdallSharedStrings.replyInItsWindow(agent))
         }
 
+        if (session.cloud != null) {
+            return unavailable(
+                if (session.status == SessionStatus.WAITING_INPUT) {
+                    HerdallSharedStrings.answerInCloud(agent)
+                } else {
+                    HerdallSharedStrings.replyInCloud(agent)
+                },
+            )
+        }
         return when (session.status) {
             SessionStatus.WAITING_INPUT -> {
                 val answer = answerState(session, capabilities, hostName, nowMs)
@@ -806,7 +820,7 @@ internal object InboxPresenter {
      * reset, before Claude had time to continue.
      */
     fun limitAdvice(session: SessionSnapshot, quotas: List<AgentQuota>, nowMs: Long): LimitAdvice? {
-        if (!session.isQuotaLimitError) return null
+        if (!session.isQuotaLimitError || session.cloud != null) return null
         val exhausted = quotas.firstOrNull { it.agent == session.agent }?.windows.orEmpty().filter { window ->
             window.remainingPct <= 0 && window.resetsAtMs.let { it == null || it >= nowMs - RESET_GRACE_MS }
         }

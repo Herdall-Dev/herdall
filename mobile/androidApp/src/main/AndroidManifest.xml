@@ -72,6 +72,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="herdall" />
                 <data android:host="pair" />
+                <data android:host="cloud" />
                 <data android:host="session" />
             </intent-filter>
             <intent-filter>

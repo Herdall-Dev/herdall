@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,7 +30,10 @@ import dev.herdall.android.ui.theme.herdallColors
 import dev.herdall.shared.model.ConnectionState
 import dev.herdall.shared.model.HostPowerState
 
-/** One paired computer: how it is reached, what this phone may do there, and unpairing. */
+/**
+ * One paired computer: how it is reached, what this phone may do there, and unpairing. For the cloud
+ * entry only its status and removing it: there is no computer behind it.
+ */
 @Composable
 internal fun ComputerScreen(
     vm: HerdallAndroidViewModel,
@@ -43,7 +47,10 @@ internal fun ComputerScreen(
     val capabilities by vm.hostCapabilities.collectAsStateWithLifecycle()
     val mission by vm.missionState.collectAsStateWithLifecycle()
     var confirming by rememberSaveable { mutableStateOf(false) }
-    val host = hosts.firstOrNull { it.hostId == hostId } ?: return
+    val host = hosts.firstOrNull { it.hostId == hostId }
+    // Unpaired here, or the cloud link was turned off on another device.
+    LaunchedEffect(host == null) { if (host == null) onBack() }
+    if (host == null) return
     val isActive = hostId == activeId
     val isLive = isActive && connection is ConnectionState.Connected
 
@@ -55,13 +62,19 @@ internal fun ComputerScreen(
                     GroupSegment(0, 1, onClick = {
                         vm.switchHost(hostId)
                         onUse()
-                    }) { RowContent(stringResource(R.string.computer_use), titleColor = herdallColors.link) }
+                    }) {
+                        RowContent(
+                            stringResource(if (host.isCloud) R.string.cloud_show else R.string.computer_use),
+                            titleColor = herdallColors.link,
+                        )
+                    }
                 }
             }
         }
         item {
             val facts = buildList {
-                add(stringResource(R.string.computer_status) to connectionLine(isActive, connection))
+                add(stringResource(R.string.computer_status) to connectionLine(host, isActive, connection))
+                if (host.isCloud) return@buildList
                 add(
                     stringResource(R.string.computer_address) to
                         if (host.isRelayOnly) stringResource(R.string.computer_relay_only) else host.endpointDisplay,
@@ -82,7 +95,7 @@ internal fun ComputerScreen(
                 }
             }
         }
-        if (isLive) {
+        if (isLive && !host.isCloud) {
             item {
                 val rights = listOf(
                     R.string.computer_can_answer to capabilities.canApprove,
@@ -112,7 +125,10 @@ internal fun ComputerScreen(
             Spacer(Modifier.height(16.dp))
             Group {
                 GroupSegment(0, 1, onClick = { confirming = true }) {
-                    RowContent(stringResource(R.string.computer_unpair), titleColor = herdallColors.fail)
+                    RowContent(
+                        stringResource(if (host.isCloud) R.string.cloud_remove else R.string.computer_unpair),
+                        titleColor = herdallColors.fail,
+                    )
                 }
             }
         }
@@ -121,15 +137,22 @@ internal fun ComputerScreen(
     if (confirming) {
         AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text(stringResource(R.string.computer_unpair_title, host.hostName)) },
-            text = { Text(stringResource(R.string.computer_unpair_text)) },
+            title = {
+                Text(
+                    if (host.isCloud) {
+                        stringResource(R.string.cloud_remove_title)
+                    } else {
+                        stringResource(R.string.computer_unpair_title, host.hostName)
+                    },
+                )
+            },
+            text = { Text(stringResource(if (host.isCloud) R.string.cloud_remove_text else R.string.computer_unpair_text)) },
             confirmButton = {
                 QuietButton(
-                    stringResource(R.string.computer_unpair_confirm),
+                    stringResource(if (host.isCloud) R.string.cloud_remove_confirm else R.string.computer_unpair_confirm),
                     onClick = {
                         confirming = false
                         vm.unpairHost(hostId)
-                        onBack()
                     },
                     color = herdallColors.fail,
                 )

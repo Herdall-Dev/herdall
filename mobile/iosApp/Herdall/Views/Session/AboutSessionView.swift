@@ -37,11 +37,13 @@ struct AboutSessionView: View {
                 }
             }
             workSection(session)
-            Section {
-                Button { path.append(.activity(sessionKey)) } label: {
-                    SettingsLinkRow(title: L10n.activityTitle, symbol: "chevron.right")
+            if session.cloud == nil {
+                Section {
+                    Button { path.append(.activity(sessionKey)) } label: {
+                        SettingsLinkRow(title: L10n.activityTitle, symbol: "chevron.right")
+                    }
+                    .foregroundStyle(.primary)
                 }
-                .foregroundStyle(.primary)
             }
         }
         .listStyle(.insetGrouped)

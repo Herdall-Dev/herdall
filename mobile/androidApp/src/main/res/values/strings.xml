@@ -26,6 +26,7 @@
     <string name="inbox_clear_failed">Clear all</string>
     <string name="inbox_clear_failed_title">Clear all failed sessions?</string>
     <string name="inbox_clear_failed_text">They leave the list here and on your computer.</string>
+    <string name="inbox_clear_failed_text_cloud">They leave the list here and on your other devices.</string>
     <string name="inbox_mark_seen">Mark as seen</string>
     <string name="inbox_search">Search agents</string>
     <string name="inbox_search_clear">Clear search</string>
@@ -35,6 +36,8 @@
     <string name="inbox_connecting">Connecting to %1$s</string>
     <string name="inbox_offline">%1$s is offline.</string>
     <string name="inbox_offline_text">Herdall reconnects on its own when the computer is awake.</string>
+    <string name="inbox_cloud_offline">Your cloud sessions cannot be reached.</string>
+    <string name="inbox_cloud_offline_text">Check the connection of your phone. Herdall reconnects on its own.</string>
     <string name="inbox_on_battery">%1$s is on battery and may go to sleep.</string>
     <string name="inbox_away">While you were away: %1$s.</string>
     <plurals name="inbox_away_done">
@@ -55,6 +58,7 @@
     </plurals>
     <string name="inbox_empty_title">No agents running</string>
     <string name="inbox_empty_text">Start Claude, Codex or another agent on %1$s and it shows up here.</string>
+    <string name="inbox_cloud_empty_text">Sessions you start in the cloud environment you set up for Herdall show up here.</string>
     <string name="inbox_unpaired_title">Pair your computer</string>
     <string name="inbox_unpaired_text">See what your coding agents are doing and answer them from here. Install Herdall on your Mac or Linux computer from herdall.dev, then show its pairing code.</string>
     <string name="inbox_unpaired_found">Found %1$s on this network.</string>
@@ -141,6 +145,7 @@
     <string name="session_loading">Loading</string>
     <string name="session_gone_title">This session is no longer listed.</string>
     <string name="session_gone_body">It ended or was removed on your computer.</string>
+    <string name="session_gone_body_cloud">It ended or was removed on another device.</string>
     <string name="session_gone_back">Back to agents</string>
     <string name="session_hit_limit">%1$s hit its usage limit and stopped.</string>
     <plurals name="session_files_changed" tools:ignore="ImpliedQuantity">
@@ -156,6 +161,8 @@
     <string name="session_note_placeholder">Note for %1$s</string>
     <string name="session_note_is_reply">%1$s finished in the meantime. Sending this starts a new turn.</string>
     <string name="session_phone_removed">This phone was removed on your computer.</string>
+    <string name="cloud_open">Open in Claude</string>
+    <string name="cloud_open_failed">No app on this phone can open the session.</string>
     <string name="session_open_other">Open the other session</string>
     <string name="session_low_limit">%1$s is low on its limit. Another agent can take over.</string>
     <string name="session_context_full">The context is almost full. A new session or another agent can take over.</string>
@@ -347,6 +354,13 @@
     <string name="computer_unpair_title">Unpair %1$s?</string>
     <string name="computer_unpair_text">This phone stops getting updates and alerts from it until you pair again.</string>
     <string name="computer_unpair_confirm">Unpair</string>
+    <string name="cloud_added">Added</string>
+    <string name="cloud_no_connection">No connection</string>
+    <string name="cloud_show">Show cloud sessions</string>
+    <string name="cloud_remove">Remove from this phone</string>
+    <string name="cloud_remove_title">Remove cloud sessions from this phone?</string>
+    <string name="cloud_remove_text">Nothing changes on your other devices, and the sessions keep running.</string>
+    <string name="cloud_remove_confirm">Remove</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
@@ -358,6 +372,7 @@
     <string name="settings_notify_blocked">Notifications are off</string>
     <string name="settings_notify_blocked_detail">Allow them in the settings of your phone.</string>
     <string name="settings_computers">Computers</string>
+    <string name="settings_computers_cloud">Computers and cloud</string>
     <string name="settings_pair">Pair a computer</string>
     <string name="settings_pair_another">Pair another computer</string>
     <string name="settings_can_both">This phone can answer requests and send messages. You change that on each computer.</string>
@@ -399,6 +414,7 @@
     <string name="screenshot_unpaired">Pair a computer first.</string>
     <string name="screenshot_offline">Your computer is offline.</string>
     <string name="screenshot_connecting">Connecting to your computer.</string>
+    <string name="screenshot_cloud">Screenshots go to a computer. Switch to one first.</string>
     <string name="screenshot_unsupported">Update Herdall on your computer to send screenshots.</string>
 
     <!-- Notifications and widget -->

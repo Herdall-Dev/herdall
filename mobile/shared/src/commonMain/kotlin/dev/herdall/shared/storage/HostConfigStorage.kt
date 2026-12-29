@@ -39,7 +39,7 @@ class InMemoryHostConfigStorage(initial: PairedHostConfig? = null) : HostConfigS
             it.hostId == config.hostId ||
                 (config.fingerprintB64Url.isNotBlank() && it.fingerprintB64Url == config.fingerprintB64Url)
         } + config
-        fleet = PairedHostsStoreState(hosts = nextHosts, activeHostId = config.hostId)
+        fleet = fleet.copy(hosts = nextHosts, activeHostId = config.hostId)
     }
 
     override fun clear() {
@@ -49,7 +49,6 @@ class InMemoryHostConfigStorage(initial: PairedHostConfig? = null) : HostConfigS
     override fun loadFleet(): PairedHostsStoreState = fleet
 
     override fun saveFleet(state: PairedHostsStoreState) {
-        val normalizedActive = state.activeHost?.hostId
-        fleet = PairedHostsStoreState(hosts = state.hosts, activeHostId = normalizedActive)
+        fleet = state.copy(activeHostId = state.activeHost?.hostId)
     }
 }

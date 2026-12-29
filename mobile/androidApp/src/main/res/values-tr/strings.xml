@@ -26,6 +26,7 @@
     <string name="inbox_clear_failed">Tümünü temizle</string>
     <string name="inbox_clear_failed_title">Başarısız oturumların tümü temizlensin mi?</string>
     <string name="inbox_clear_failed_text">Hem buradaki hem de bilgisayarındaki listeden kalkarlar.</string>
+    <string name="inbox_clear_failed_text_cloud">Hem buradaki hem de diğer cihazlarındaki listeden kalkarlar.</string>
     <string name="inbox_mark_seen">Görüldü olarak işaretle</string>
     <string name="inbox_search">Ajanlarda ara</string>
     <string name="inbox_search_clear">Aramayı temizle</string>
@@ -35,6 +36,8 @@
     <string name="inbox_connecting">%1$s ile bağlantı kuruluyor</string>
     <string name="inbox_offline">%1$s çevrimdışı.</string>
     <string name="inbox_offline_text">Bilgisayar uyandığında Herdall kendiliğinden yeniden bağlanır.</string>
+    <string name="inbox_cloud_offline">Bulut oturumlarına ulaşılamıyor.</string>
+    <string name="inbox_cloud_offline_text">Telefonunun bağlantısını kontrol et. Herdall kendiliğinden yeniden bağlanır.</string>
     <string name="inbox_on_battery">%1$s pilde çalışıyor, uykuya geçebilir.</string>
     <string name="inbox_away">Sen yokken: %1$s.</string>
     <plurals name="inbox_away_done">
@@ -55,6 +58,7 @@
     </plurals>
     <string name="inbox_empty_title">Çalışan ajan yok</string>
     <string name="inbox_empty_text">%1$s üzerinde Claude, Codex veya başka bir ajan başlat, burada görünür.</string>
+    <string name="inbox_cloud_empty_text">Herdall için ayarladığın bulut ortamında başlattığın oturumlar burada görünür.</string>
     <string name="inbox_unpaired_title">Bilgisayarını eşleştir</string>
     <string name="inbox_unpaired_text">Kodlama ajanlarının ne yaptığını gör, onlara buradan cevap ver. Mac veya Linux bilgisayarına herdall.dev adresinden Herdall kur, sonra eşleştirme kodunu göster.</string>
     <string name="inbox_unpaired_found">Bu ağda %1$s bulundu.</string>
@@ -141,6 +145,7 @@
     <string name="session_loading">Yükleniyor</string>
     <string name="session_gone_title">Bu oturum artık listede değil.</string>
     <string name="session_gone_body">Sona erdi ya da bilgisayarında kaldırıldı.</string>
+    <string name="session_gone_body_cloud">Sona erdi ya da başka bir cihazda kaldırıldı.</string>
     <string name="session_gone_back">Ajanlara dön</string>
     <string name="session_hit_limit">%1$s kullanım sınırına ulaştı ve durdu.</string>
     <plurals name="session_files_changed">
@@ -156,6 +161,8 @@
     <string name="session_note_placeholder">%1$s için not yaz</string>
     <string name="session_note_is_reply">%1$s bu arada işini bitirdi. Bunu gönderirsen yeni bir tur başlar.</string>
     <string name="session_phone_removed">Bu telefon bilgisayarından kaldırıldı.</string>
+    <string name="cloud_open">Claude\'da aç</string>
+    <string name="cloud_open_failed">Bu telefonda oturumu açabilecek bir uygulama yok.</string>
     <string name="session_open_other">Diğer oturumu aç</string>
     <string name="session_low_limit">%1$s sınırına yaklaştı. Başka bir ajan devralabilir.</string>
     <string name="session_context_full">Bağlam neredeyse doldu. Yeni bir oturum ya da başka bir ajan devralabilir.</string>
@@ -347,6 +354,13 @@
     <string name="computer_unpair_title">%1$s eşleştirmesi kaldırılsın mı?</string>
     <string name="computer_unpair_text">Yeniden eşleştirene kadar bu telefona güncelleme ve bildirim gelmez.</string>
     <string name="computer_unpair_confirm">Kaldır</string>
+    <string name="cloud_added">Eklendi</string>
+    <string name="cloud_no_connection">Bağlantı yok</string>
+    <string name="cloud_show">Bulut oturumlarını göster</string>
+    <string name="cloud_remove">Bu telefondan kaldır</string>
+    <string name="cloud_remove_title">Bulut oturumları bu telefondan kaldırılsın mı?</string>
+    <string name="cloud_remove_text">Diğer cihazlarında bir şey değişmez, oturumlar da çalışmayı sürdürür.</string>
+    <string name="cloud_remove_confirm">Kaldır</string>
 
     <!-- Settings -->
     <string name="settings_title">Ayarlar</string>
@@ -358,6 +372,7 @@
     <string name="settings_notify_blocked">Bildirimler kapalı</string>
     <string name="settings_notify_blocked_detail">Telefonunun ayarlarından izin ver.</string>
     <string name="settings_computers">Bilgisayarlar</string>
+    <string name="settings_computers_cloud">Bilgisayarlar ve bulut</string>
     <string name="settings_pair">Bilgisayar eşleştir</string>
     <string name="settings_pair_another">Başka bir bilgisayar eşleştir</string>
     <string name="settings_can_both">Bu telefon istekleri cevaplayabilir ve mesaj gönderebilir. Bunu her bilgisayarda ayrı ayarlarsın.</string>
@@ -399,6 +414,7 @@
     <string name="screenshot_unpaired">Önce bir bilgisayar eşleştir.</string>
     <string name="screenshot_offline">Bilgisayarın çevrimdışı.</string>
     <string name="screenshot_connecting">Bilgisayarına bağlanıyor.</string>
+    <string name="screenshot_cloud">Ekran görüntüleri bir bilgisayara gider. Önce bir bilgisayara geç.</string>
     <string name="screenshot_unsupported">Ekran görüntüsü göndermek için bilgisayarındaki Herdall\'ı güncelle.</string>
 
     <!-- Notifications and widget -->

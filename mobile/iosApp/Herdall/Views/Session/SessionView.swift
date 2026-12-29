@@ -12,6 +12,7 @@ struct SessionView: View {
     @Environment(HerdallAppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.openURL) private var openURL
     @State private var answer = AnswerFlow()
     /// The note or reply being written. An answer is typed into `answer`, so a request that comes in
     /// between neither takes this text for its answer nor throws it away.
@@ -99,7 +100,10 @@ struct SessionView: View {
         .navigationTitle(s.title)
         .hidesBarTitle()
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { menu(s) }
+            // The menu of a cloud session has only what needs its place in the list.
+            if s.session.cloud == nil || model.isListed(sessionKey) {
+                ToolbarItem(placement: .topBarTrailing) { menu(s) }
+            }
         }
         .sheet(isPresented: Binding { noteMode != nil } set: { if !$0 { noteMode = nil } }) {
             if let noteMode { NoteSheet(session: s.session, box: s.box, mode: noteMode) }
@@ -190,7 +194,7 @@ struct SessionView: View {
     // MARK: - Bottom bar
 
     private func hasBar(_ s: SessionScreen) -> Bool {
-        answer.isBusy || s.canAnswer || s.offersHandoff
+        answer.isBusy || s.canAnswer || s.offersHandoff || s.cloudUrl != nil
             || (s.session.status != .waitingInput && s.box.isAvailable)
     }
 
@@ -213,6 +217,13 @@ struct SessionView: View {
                 ) {
                     sendMessage(s)
                 }
+            } else if let url = s.cloudUrl {
+                Button { openURL(url) } label: {
+                    Text(L10n.detailOpenInClaude).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                }
+                .fontWeight(.semibold)
+                .primaryActionStyle()
+                .controlSize(.large)
             }
         }
         .padding(.horizontal)
@@ -372,10 +383,12 @@ struct SessionView: View {
         let caps = model.hostCapabilities
         // A session from the history has no place in the list to pin, mute or remove.
         let isListed = model.isListed(sessionKey)
+        // Nothing here reaches the machine of a cloud session, and its events stay there.
+        let isCloud = session.cloud != nil
         return Menu(L10n.menuMore, systemImage: "ellipsis") {
             // As on the list: while the computer is away nothing it has to do is offered.
             Section {
-                if session.status == .running, caps.steeringEnabled, caps.canSteer, !session.brakePending {
+                if session.status == .running, caps.steeringEnabled, caps.canSteer, !session.brakePending, !isCloud {
                     Button(L10n.menuPause, systemImage: "pause") {
                         HerdallHaptics.tick()
                         model.requestSafeBrake(sessionKey: sessionKey)
@@ -384,18 +397,18 @@ struct SessionView: View {
                 if let mode = s.box.noteMode {
                     Button(L10n.menuNote, systemImage: "text.bubble") { noteMode = mode }
                 }
-                if !session.isCustomRun {
+                if !session.isCustomRun, !isCloud {
                     Button(L10n.menuHandoff, systemImage: "arrow.left.arrow.right") {
                         model.openHandoff(sessionKey: sessionKey)
                     }
                 }
-                if caps.inboxEnabled, isListed {
+                if caps.inboxEnabled, isListed, !isCloud {
                     Button(L10n.menuScreenshot, systemImage: "photo") { picksPhoto = true }
                 }
             }
             .disabled(model.isOffline)
             Section {
-                if session.status == .running {
+                if session.status == .running, !isCloud {
                     Toggle(L10n.menuNotifyDone, systemImage: "bell.badge", isOn: Binding {
                         session.watched
                     } set: { model.watchTurn(sessionKey, watched: $0) })
@@ -412,8 +425,10 @@ struct SessionView: View {
                 }
             }
             .disabled(model.isOffline)
-            Section {
-                Button(L10n.menuActivity, systemImage: "clock") { path.append(.activity(sessionKey)) }
+            if !isCloud {
+                Section {
+                    Button(L10n.menuActivity, systemImage: "clock") { path.append(.activity(sessionKey)) }
+                }
             }
             if isListed, session.canDismiss {
                 Section {
@@ -450,7 +465,8 @@ struct SessionScreen {
     let statusLine: String
     let answerState: AnswerState?
     let box: MessageBox
-    /// What to do first after a usage limit; nil while no limit stopped the session.
+    /// What to do first after a usage limit; nil while no limit stopped the session, and in the cloud,
+    /// where nobody can wait at its window or hand it off.
     let limitAdvice: LimitAdvice?
     /// A stopped agent whose work another agent can take over is the main thing to offer, unless it
     /// usually continues by itself soon.
@@ -459,7 +475,8 @@ struct SessionScreen {
     init(session: SessionSnapshot, model: HerdallAppModel, nowMs: Int64) {
         let caps = model.hostCapabilities
         let host = model.hostName
-        let advice = session.limitAdvice(quotas: model.missionState.quotas, nowMs: nowMs)
+        let isCloud = session.cloud != nil
+        let advice = isCloud ? nil : session.limitAdvice(quotas: model.missionState.quotas, nowMs: nowMs)
         let box = session.messageBox(capabilities: caps, hostName: host, nowMs: nowMs, limitAdvice: advice)
         self.session = session
         self.nowMs = nowMs
@@ -469,13 +486,18 @@ struct SessionScreen {
         self.answerState = session.answerState(capabilities: caps, hostName: host, nowMs: nowMs)
         self.box = box
         self.limitAdvice = advice
-        self.offersHandoff = session.status == .error && !session.isCustomRun && !box.isAvailable
+        self.offersHandoff = session.status == .error && !session.isCustomRun && !box.isAvailable && !isCloud
             && advice?.isWait != true
             && (model.showHandoffPrompts || session.isQuotaLimitError)
     }
 
     var waitsForLimit: Bool { limitAdvice?.isWait == true }
     var gate: PendingGateInfo? { session.waiting?.gate }
+    /// The page of a cloud session at its own service, where it can be answered.
+    var cloudUrl: URL? {
+        guard let raw = session.cloud?.url, let url = URL(string: raw), url.scheme == "https" else { return nil }
+        return url
+    }
     var canAnswer: Bool { answerState?.canAnswerHere == true && gate != nil }
 }
 

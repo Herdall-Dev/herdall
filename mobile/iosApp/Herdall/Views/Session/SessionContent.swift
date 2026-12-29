@@ -453,7 +453,9 @@ struct ChangedFiles: View {
     var body: some View {
         let files = Array(session.filesTouched.reversed())
         let shown = showsAll ? files : Array(files.prefix(Self.shortCount))
-        let canPreview = model.filePreviewMode != "off"
+        // The files of a cloud session are on its machine; no switch here opens them.
+        let isCloud = session.cloud != nil
+        let canPreview = model.filePreviewMode != "off" && !isCloud
         if !files.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 Card {
@@ -478,7 +480,7 @@ struct ChangedFiles: View {
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(L10n.detailChangedFiles)
-                if !canPreview {
+                if !canPreview, !isCloud {
                     Text(L10n.detailPreviewOff).font(.footnote).foregroundStyle(Color.quietText).padding(.horizontal)
                 }
             }
@@ -625,12 +627,12 @@ private struct AdvisoryNotice: View {
 
     private var canPause: Bool {
         let caps = model.hostCapabilities
-        return session.status == .running && !session.brakePending && caps.steeringEnabled && caps.canSteer
+        return session.status == .running && session.cloud == nil && !session.brakePending && caps.steeringEnabled && caps.canSteer
             && advisory.severity != .info
     }
 
     private var suggestsHandoff: Bool {
-        !session.isCustomRun && (advisory.kind == .contextRot || advisory.kind == .fixLoop)
+        !session.isCustomRun && session.cloud == nil && (advisory.kind == .contextRot || advisory.kind == .fixLoop)
     }
 
     var body: some View {
@@ -691,10 +693,14 @@ struct SessionExtras: View {
             ActiveRules(session: session)
             Card {
                 if let plan = session.activePlanPath, !plan.isEmpty, let name = session.activePlanDisplayName {
-                    linkRow(L10n.aboutPlan, value: name) {
-                        path.append(.file(sessionKey: session.sessionKey, path: plan))
+                    if session.cloud != nil {
+                        FactRow(title: L10n.aboutPlan, value: name).rowPadding()
+                    } else {
+                        linkRow(L10n.aboutPlan, value: name) {
+                            path.append(.file(sessionKey: session.sessionKey, path: plan))
+                        }
+                        .disabled(model.filePreviewMode == "off")
                     }
-                    .disabled(model.filePreviewMode == "off")
                     Divider().padding(.leading, 16)
                 }
                 if let pullRequest = session.visiblePullRequest {

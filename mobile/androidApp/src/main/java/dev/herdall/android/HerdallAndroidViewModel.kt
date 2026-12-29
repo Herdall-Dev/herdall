@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.herdall.android.service.AlertSettings
+import dev.herdall.android.ui.pairing.isPairingLink
 import dev.herdall.shared.model.AgentKind
 import dev.herdall.shared.model.FilePreviewResult
 import dev.herdall.shared.model.GateDecision
@@ -267,7 +268,7 @@ class HerdallAndroidViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onDeepLinkReceived(rawUri: String) {
-        if (rawUri.startsWith("herdall://pair?")) {
+        if (isPairingLink(rawUri)) {
             _pairUriInput.value = rawUri
             _pairingError.value = null
             _navigateToPair.value = true

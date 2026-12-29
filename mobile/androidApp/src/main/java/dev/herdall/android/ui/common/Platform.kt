@@ -74,13 +74,13 @@ fun readClipboard(context: Context): String? {
     return manager.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.trim()
 }
 
-/** Opens an already validated `https://` address in the browser; a missing browser is ignored. */
-fun openExternalUrl(context: Context, url: String) {
+/** Opens an already validated `https://` address in the app for it or the browser. False when there is neither. */
+fun openExternalUrl(context: Context, url: String): Boolean {
     val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
         addCategory(Intent.CATEGORY_BROWSABLE)
         if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    runCatching { context.startActivity(intent) }
+    return runCatching { context.startActivity(intent) }.isSuccess
 }
 
 fun shareText(context: Context, title: String, text: String) {

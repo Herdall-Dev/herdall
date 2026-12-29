@@ -14,6 +14,7 @@ import dev.herdall.android.service.AgentsGlance
 import dev.herdall.android.service.AlertSettingsStore
 import dev.herdall.android.service.HerdallLiveUpdateBuilder
 import dev.herdall.android.service.HerdallNotifier
+import dev.herdall.android.service.ringingSessions
 import dev.herdall.android.widget.HerdallWidgetStore
 import dev.herdall.shared.a2ui.MissionControlUiState
 import dev.herdall.shared.controller.HerdallController
@@ -84,13 +85,19 @@ class HerdallRuntime(private val appContext: Context) {
 
     init {
         scope.launch {
+            // Also when the app itself moves on because a cloud link was turned off elsewhere.
+            var shownHostId = controller.pairedHost.value?.hostId
             controller.missionState.collect { st ->
+                val hostId = controller.pairedHost.value?.hostId
+                if (hostId != shownHostId) notifier.reset()
+                shownHostId = hostId
                 if (st.isInitialLoaded && !controller.isDemoMode.value) {
                     val activeHost = controller.pairedHost.value
                     val resolvedHostName = activeHost?.hostName?.ifBlank { st.host.name } ?: st.host.name
+                    val ringing = ringingSessions(st.sessions, activeHost, controller.pairedHosts.value)
                     notifier.syncAttentionAlerts(
-                        items = st.attention,
-                        sessions = st.sessions,
+                        items = st.attention.filter { it.sessionKey in ringing || it.sessionKey !in st.sessions },
+                        sessions = ringing,
                         hostId = activeHost?.hostId,
                         hostName = resolvedHostName,
                         showHostBadge = controller.pairedHosts.value.size > 1,

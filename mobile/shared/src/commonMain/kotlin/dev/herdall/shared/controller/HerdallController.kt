@@ -7,9 +7,14 @@ import dev.herdall.shared.a2ui.SESSION_DETAIL_SURFACE_PREFIX
 import dev.herdall.shared.a2ui.SessionDetailUiState
 import dev.herdall.shared.crypto.PlatformCrypto
 import dev.herdall.shared.demo.DemoMissionData
+import dev.herdall.shared.cloud.CLOUD_LINK_PREFIX
+import dev.herdall.shared.cloud.CloudAccessStore
+import dev.herdall.shared.cloud.CloudBoardClient
 import dev.herdall.shared.i18n.HerdallSharedStrings
 import dev.herdall.shared.model.AgentKind
 import dev.herdall.shared.model.CatchUpDigest
+import dev.herdall.shared.model.CloudAccess
+import dev.herdall.shared.model.CloudLeave
 import dev.herdall.shared.model.ConnectionState
 import dev.herdall.shared.model.FilePreviewRequest
 import dev.herdall.shared.model.FilePreviewResponse
@@ -85,6 +90,9 @@ private const val LAN_PROBE_BACKOFF_INITIAL_MS = 60_000L
 private const val LAN_PROBE_BACKOFF_MAX_MS = 300_000L
 private const val GRANT_REFRESH_WINDOW_SEC = 15L * 86_400L
 
+/** The board forgets a phone by itself after this time (`DEVICE_TTL_MS` in the relay). */
+private const val CLOUD_DEVICE_TTL_MS = 60L * 24L * 60L * 60_000L
+
 /** Demo-mode "More time" step; mirrors the daemon's `GATE_EXTEND_STEP_SEC`. */
 private const val GATE_EXTEND_STEP_MS = 60_000L
 
@@ -106,16 +114,26 @@ private data class LanProbeFailureState(
  * failover, probe-before-switch LAN upgrade, universal pairing, A2UI v1.0 projection, push
  * capability grant caching, and safe action dispatch.
  */
-class HerdallController(
+class HerdallController internal constructor(
     private val storage: HostConfigStorage,
-    private val client: HerdallClient = HerdallClient(),
-    private val store: A2uiStore = A2uiStore(),
-    private val crypto: PlatformCrypto? = null,
-    private val relayClient: RelayStreamClient? = crypto?.let { RelayStreamClient(it) },
+    private val client: HerdallClient,
+    private val store: A2uiStore,
+    private val crypto: PlatformCrypto?,
+    private val relayClient: RelayStreamClient?,
+    private val cloudClient: CloudBoardClient?,
 ) {
+    constructor(
+        storage: HostConfigStorage,
+        client: HerdallClient = HerdallClient(),
+        store: A2uiStore = A2uiStore(),
+        crypto: PlatformCrypto? = null,
+        relayClient: RelayStreamClient? = crypto?.let { RelayStreamClient(it) },
+    ) : this(storage, client, store, crypto, relayClient, crypto?.let { CloudBoardClient(it) })
+
     private val lock = PlatformLock()
     private val pushFlushMutex = Mutex()
     private val dormantSyncMutex = Mutex()
+    private val cloudLeaveMutex = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val grantJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
@@ -136,6 +154,7 @@ class HerdallController(
     /** True while the saved computers cannot be read yet, which is not the same as having none. */
     private var fleetLocked = false
     private val initialFleet = storage.loadFleetOrNull() ?: PairedHostsStoreState().also { fleetLocked = true }
+    private var cloudLeaves = initialFleet.cloudLeaves
     private val _pairedHosts = MutableStateFlow(initialFleet.hosts)
     val pairedHosts: StateFlow<List<PairedHostConfig>> = _pairedHosts.asStateFlow()
 
@@ -281,6 +300,7 @@ class HerdallController(
     }
 
     fun start() = lock.withLock {
+        leaveCloudBoards()
         if (_isDemoMode.value) return@withLock
         if (_connectionState.value is ConnectionState.Revoked) return@withLock
         readLockedFleetLocked()
@@ -314,6 +334,7 @@ class HerdallController(
         val state = PairedHostsStoreState(
             hosts = hosts,
             activeHostId = effectiveActive?.hostId,
+            cloudLeaves = cloudLeaves,
         )
         runCatching { storage.saveFleet(state) }
         _pairedHosts.value = hosts
@@ -356,6 +377,8 @@ class HerdallController(
         if (!fleetLocked) return
         val fleet = storage.loadFleetOrNull() ?: return
         fleetLocked = false
+        cloudLeaves = fleet.cloudLeaves
+        leaveCloudBoards()
         _pairedHosts.value = fleet.hosts
         _activeHostId.value = fleet.activeHost?.hostId
         _pairedHost.value = fleet.activeHost
@@ -371,6 +394,7 @@ class HerdallController(
 
     fun onAppForeground() {
         checkCatchUpDigestOnResume()
+        leaveCloudBoards()
         val result = lock.withLock {
             if (_isDemoMode.value || _connectionState.value is ConnectionState.Revoked) {
                 return@withLock null
@@ -413,9 +437,14 @@ class HerdallController(
     }
 
     /** An answer, note, reply or picture did not arrive. Always leaves an error, also when this phone was removed. */
-    private fun reportUndelivered(err: Throwable, message: String, retryAction: (() -> Unit)? = null) {
+    private fun reportUndelivered(
+        cfg: PairedHostConfig,
+        err: Throwable,
+        message: String,
+        retryAction: (() -> Unit)? = null,
+    ) {
         if (err is DeviceRevokedException) {
-            handleRevoked()
+            handleRevoked(cfg.hostId)
             setActionError(hostProblemText(err, HostAction.OTHER))
         } else {
             setActionError(message, retryAction)
@@ -488,7 +517,7 @@ class HerdallController(
                             !_isDemoMode.value && _pairedHost.value?.deviceId == candidateCfg.deviceId
                         }
                         if (stillMatches) {
-                            handleRevoked()
+                            handleRevoked(candidateCfg.hostId)
                         }
                     }
                     is DirectProbeResult.Reachable -> {
@@ -544,6 +573,7 @@ class HerdallController(
         deviceName: String,
         platform: String,
     ): Result<PairedHostConfig> {
+        if (rawUri.trim().startsWith(CLOUD_LINK_PREFIX)) return addCloudLink(rawUri)
         val parsed = PairingUriParser.parse(rawUri).getOrElse { return Result.failure(it) }
 
         val directWinner = client.findFirstReachablePairingHost(parsed, DIRECT_PROBE_BUDGET_MS)
@@ -555,7 +585,21 @@ class HerdallController(
             Result.failure(IllegalStateException("Could not reach your host over LAN/Tailscale within 2.5s"))
         }
 
-        val exchanged = exchangedResult.getOrElse { return Result.failure(it) }
+        return useNewHost(exchangedResult.getOrElse { return Result.failure(it) })
+    }
+
+    /** Shows the user's cloud sessions on this phone, next to its computers. There is one such entry. */
+    private suspend fun addCloudLink(rawUri: String): Result<PairedHostConfig> {
+        val cloud = cloudClient ?: return Result.failure(HostUnreachableException())
+        val host = cloud.open(rawUri).getOrElse { return Result.failure(it) }
+        val earlier = _pairedHosts.value.filter { it.isCloud }
+        // The same link again keeps this phone's place on the board and its marks.
+        val used = useNewHost(earlier.firstOrNull { it.hostId == host.hostId } ?: host)
+        if (used.isSuccess) earlier.filter { it.hostId != host.hostId }.forEach { unpairHost(it.hostId) }
+        return used
+    }
+
+    private fun useNewHost(exchanged: PairedHostConfig): Result<PairedHostConfig> {
         val nowMs = Clock.System.now().toEpochMilliseconds()
         val enrichedExchanged = exchanged.copy(lastConnectedAtMs = nowMs)
         var previousActive: PairedHostConfig? = null
@@ -663,6 +707,14 @@ class HerdallController(
         if (cleanId.isEmpty()) return@withLock
         val current = _pairedHosts.value
         val target = current.firstOrNull { it.hostId == cleanId || it.roomId == cleanId } ?: return@withLock
+        val access = target.cloud
+        val relayUrl = target.relayUrl
+        if (access != null && relayUrl != null) {
+            // Kept until it worked: without the key this phone could never take itself off again.
+            val nowMs = Clock.System.now().toEpochMilliseconds()
+            cloudLeaves = cloudLeaves + CloudLeave(access.key, relayUrl, target.deviceToken, nowMs)
+            leaveCloudBoards()
+        }
         val wasActive = target.hostId == _activeHostId.value
         val remaining = current.filterNot { it.hostId == target.hostId }
         if (!wasActive) {
@@ -693,6 +745,23 @@ class HerdallController(
         }
     }
 
+    /** Takes this phone off the boards the user removed, as often as it needs. */
+    private fun leaveCloudBoards() {
+        val cloud = cloudClient ?: return
+        scope.launch {
+            cloudLeaveMutex.withLock {
+                for (place in lock.withLock { cloudLeaves }) {
+                    val age = Clock.System.now().toEpochMilliseconds() - place.sinceMs
+                    if (age < CLOUD_DEVICE_TTL_MS && !cloud.leave(place)) continue
+                    lock.withLock {
+                        cloudLeaves = cloudLeaves - place
+                        persistFleetLocked(_pairedHosts.value, _activeHostId.value)
+                    }
+                }
+            }
+        }
+    }
+
     fun unpair() {
         val activeId = lock.withLock { _activeHostId.value }
         if (activeId != null) {
@@ -704,10 +773,7 @@ class HerdallController(
             streamJob = null
             lanUpgradeJob?.cancel()
             lanUpgradeJob = null
-            runCatching { storage.clear() }
-            _pairedHosts.value = emptyList()
-            _activeHostId.value = null
-            _pairedHost.value = null
+            persistFleetLocked(emptyList(), null)
             activeHost = null
             activeTransport = null
             lastEventId = null
@@ -751,7 +817,7 @@ class HerdallController(
                     client.fetchSurface(cfg, transport.host, "$SESSION_DETAIL_SURFACE_PREFIX$sessionKey")
                         .onSuccess { store.applyMessage(it) }
                         .onFailure { err ->
-                            if (err is DeviceRevokedException) handleRevoked()
+                            if (err is DeviceRevokedException) handleRevoked(cfg.hostId)
                         }
                 }
             }
@@ -761,7 +827,7 @@ class HerdallController(
                     client.fetchSurface(cfg, host, "$SESSION_DETAIL_SURFACE_PREFIX$sessionKey")
                         .onSuccess { store.applyMessage(it) }
                         .onFailure { err ->
-                            if (err is DeviceRevokedException) handleRevoked()
+                            if (err is DeviceRevokedException) handleRevoked(cfg.hostId)
                         }
                 }
             }
@@ -839,10 +905,7 @@ class HerdallController(
                 handle.sendAction(MISSION_CONTROL_SURFACE_ID, fn, sessionKey)
             },
         )
-        val err = res.exceptionOrNull()
-        if (err is DeviceRevokedException && lock.withLock { _activeHostId.value == cfg.hostId }) {
-            handleRevoked()
-        }
+        if (res.exceptionOrNull() is DeviceRevokedException) handleRevoked(cfg.hostId)
         return res.isSuccess
     }
 
@@ -885,10 +948,7 @@ class HerdallController(
                     )
                 },
             )
-            val err = res.exceptionOrNull()
-            if (err is DeviceRevokedException && lock.withLock { _activeHostId.value == cfg.hostId }) {
-                handleRevoked()
-            }
+            if (res.exceptionOrNull() is DeviceRevokedException) handleRevoked(cfg.hostId)
             res.isSuccess
         } finally {
             lock.withLock { _gateBusyIds.value = _gateBusyIds.value - gateId }
@@ -927,7 +987,7 @@ class HerdallController(
         if (orderedHosts.isNotEmpty()) {
             when (val probe = probeDirectHostsParallel(cfg, orderedHosts, BACKGROUND_DIRECT_PROBE_BUDGET_MS)) {
                 is DirectProbeResult.Revoked -> {
-                    if (isCurrentActive) handleRevoked()
+                    handleRevoked(cfg.hostId)
                     return Result.failure(DeviceRevokedException("Device revoked"))
                 }
                 is DirectProbeResult.Reachable -> {
@@ -954,6 +1014,11 @@ class HerdallController(
         timeoutMs: Long,
         op: suspend (RelaySessionHandle) -> Result<T>,
     ): Result<T> {
+        if (cfg.isCloud) {
+            val cloud = cloudClient ?: return Result.failure(HostUnreachableException("Relay unavailable"))
+            return withTimeoutOrNull(timeoutMs) { op(cloud.handle(cfg, cloudAccess(cfg))) }
+                ?: Result.failure(HostNoReplyException("Relay background action timed out"))
+        }
         val rc = relayClient ?: return Result.failure(HostUnreachableException("Relay unavailable"))
         if (!cfg.hasRelay) return Result.failure(HostUnreachableException("Relay not configured"))
         val outcome = CompletableDeferred<Result<T>>()
@@ -986,9 +1051,7 @@ class HerdallController(
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: DeviceRevokedException) {
-                if (lock.withLock { _activeHostId.value == cfg.hostId }) {
-                    handleRevoked()
-                }
+                handleRevoked(cfg.hostId)
                 outcome.complete(Result.failure(e))
             } catch (t: Throwable) {
                 outcome.complete(Result.failure(t))
@@ -1061,7 +1124,7 @@ class HerdallController(
                 // No retry: the apps put the text back into the box, and a second way to send it
                 // would deliver it twice.
                 if (err == null) _messageDelivered.value = true
-                else reportUndelivered(err, hostProblemText(err, HostAction.NOTE))
+                else reportUndelivered(cfg, err, hostProblemText(err, HostAction.NOTE))
             } finally {
                 _steeringBusy.value = false
             }
@@ -1109,7 +1172,7 @@ class HerdallController(
                     }
                 }
                 if (err != null) {
-                    if (err is DeviceRevokedException) handleRevoked()
+                    if (err is DeviceRevokedException) handleRevoked(cfg.hostId)
                     else setActionError(hostProblemText(err, HostAction.CLEAR_NOTES)) {
                         cancelSteering(sessionKey)
                     }
@@ -1153,7 +1216,7 @@ class HerdallController(
                     }
                 }
                 if (err != null) {
-                    if (err is DeviceRevokedException) handleRevoked()
+                    if (err is DeviceRevokedException) handleRevoked(cfg.hostId)
                     else setActionError(hostProblemText(err, HostAction.PAUSE)) {
                         requestSafeBrake(sessionKey, reason)
                     }
@@ -1308,7 +1371,7 @@ class HerdallController(
                         }
                     }
                     if (err != null) {
-                        reportUndelivered(err, hostProblemText(err, HostAction.SCREENSHOT)) {
+                        reportUndelivered(cfg, err, hostProblemText(err, HostAction.SCREENSHOT)) {
                             uploadInboxImage(sessionKey, imageBytes, cleanCaption)
                         }
                     } else {
@@ -1380,7 +1443,7 @@ class HerdallController(
                     }
                 }
                 if (err != null) {
-                    if (err is DeviceRevokedException) handleRevoked()
+                    if (err is DeviceRevokedException) handleRevoked(cfg.hostId)
                     else _handoffError.value = hostProblemText(err, HostAction.PLAN)
                 } else {
                     _inboxNotice.value = planLaunchedNotice(sessionKey, targetAgent)
@@ -1431,7 +1494,7 @@ class HerdallController(
                 }
                 if (err != null) {
                     // No retry, as for notes: a reply starts a turn, so twice would run it twice.
-                    reportUndelivered(err, hostProblemText(err, HostAction.REPLY))
+                    reportUndelivered(cfg, err, hostProblemText(err, HostAction.REPLY))
                 } else {
                     _messageDelivered.value = true
                     _inboxNotice.value = HerdallSharedStrings.replyResumedNotice(agentName)
@@ -1611,7 +1674,7 @@ class HerdallController(
                 } else {
                     // SECURITY: Never auto-replay a gate decision (especially Allow); Retry
                     // reconnects and refreshes live gate state so the user decides explicitly.
-                    reportUndelivered(err, hostProblemText(err, HostAction.ANSWER)) {
+                    reportUndelivered(cfg, err, hostProblemText(err, HostAction.ANSWER)) {
                         retryNow()
                     }
                 }
@@ -1674,7 +1737,7 @@ class HerdallController(
                     },
                     onFailure = { err ->
                         if (err is DeviceRevokedException) {
-                            handleRevoked()
+                            handleRevoked(cfg.hostId)
                         } else {
                             setActionError(hostProblemText(err, HostAction.MORE_TIME)) {
                                 extendGate(gateId, payloadDigest)
@@ -1733,7 +1796,7 @@ class HerdallController(
                 }
                 result.onFailure { err ->
                     if (err is DeviceRevokedException) {
-                        handleRevoked()
+                        handleRevoked(cfg.hostId)
                     } else {
                         setActionError(hostProblemText(err, HostAction.REVOKE_RULE)) {
                             revokeSessionRule(sessionKey, pattern)
@@ -1792,7 +1855,7 @@ class HerdallController(
                 }.onFailure { err ->
                     val text = hostProblemText(err, HostAction.HISTORY)
                     _historyState.update { it.copy(isBusy = false, error = text, failedOlder = older) }
-                    if (err is DeviceRevokedException) handleRevoked()
+                    if (err is DeviceRevokedException) handleRevoked(cfg.hostId)
                 }
             }
         }
@@ -1888,7 +1951,7 @@ class HerdallController(
                     )
                 }
                 if (resp.errorCode == "device_revoked") {
-                    handleRevoked()
+                    handleRevoked(cfg.hostId)
                 }
                 resp
             }
@@ -1901,7 +1964,7 @@ class HerdallController(
                     onFailure = { err ->
                         when {
                             err is DeviceRevokedException -> {
-                                handleRevoked()
+                                handleRevoked(cfg.hostId)
                                 FilePreviewResponse(
                                     ok = false,
                                     path = path,
@@ -2039,7 +2102,7 @@ class HerdallController(
                             _handoffError.value = null
                         }.onFailure { err ->
                             if (err is DeviceRevokedException) {
-                                handleRevoked()
+                                handleRevoked(cfg.hostId)
                             } else {
                                 _handoffError.value = hostProblemText(err, HostAction.BRIEF)
                             }
@@ -2084,10 +2147,10 @@ class HerdallController(
                 }
                 if (err != null) {
                     if (err is DeviceRevokedException) {
-                        handleRevoked()
+                        handleRevoked(cfg.hostId)
                         return@launch
                     } else {
-                        setActionError(hostProblemText(err, HostAction.CLEAR_ERROR)) {
+                        setActionError(hostProblemText(err, HostAction.CLEAR_ERROR, cfg.isCloud)) {
                             dismissAllErrors()
                         }
                     }
@@ -2189,6 +2252,8 @@ class HerdallController(
      * hosts, while preserving its alert/FCM push token so background alerts keep arriving.
      */
     private fun demoteDormantHostLiveActivity(oldHost: PairedHostConfig) {
+        // A cloud board never had them.
+        if (oldHost.isCloud) return
         val base = lock.withLock { cachedPushTokens } ?: return
         if (base.alertToken.isNullOrBlank() && base.fcmToken.isNullOrBlank() && base.pushToStartToken.isNullOrBlank()) {
             return
@@ -2262,7 +2327,7 @@ class HerdallController(
                         directCall = { h -> client.registerPushTokens(host, h, enriched) },
                         relayCall = { handle -> handle.sendPushTokens(enriched) },
                     )
-                    if (res.isSuccess && !enriched.fcmToken.isNullOrBlank() && !enriched.fcmGrant.isNullOrBlank()) {
+                    if (res.isSuccess && host.canAlertWith(enriched)) {
                         lock.withLock {
                             val latest = _pairedHosts.value.firstOrNull { it.hostId == host.hostId }
                             if (latest != null && latest.syncedFcmToken != enriched.fcmToken) {
@@ -2284,6 +2349,7 @@ class HerdallController(
         nowSec: Long,
         c: PlatformCrypto?,
     ): Boolean {
+        host.cloud?.let { return cloudClient?.needsAlerts(it, tokens) == true }
         val fcmTok = tokens.fcmToken
         if (!fcmTok.isNullOrBlank() && host.syncedFcmToken != fcmTok) {
             return true
@@ -2309,6 +2375,10 @@ class HerdallController(
         }
         return false
     }
+
+    /** A cloud board has no grants: the relay made a handle for the token instead. */
+    private fun PairedHostConfig.canAlertWith(request: PushTokensRequest): Boolean =
+        !request.fcmToken.isNullOrBlank() && (isCloud || !request.fcmGrant.isNullOrBlank())
 
     private fun recomputeFcmSyncedLocked() {
         val synced = _pairedHost.value?.syncedFcmToken?.takeIf { it.isNotBlank() }
@@ -2352,7 +2422,7 @@ class HerdallController(
                         if (snapshot.clearLiveActivityToken && cachedPushTokens?.liveActivityToken == null) {
                             pendingClearLiveActivityToken = false
                         }
-                        if (!enriched.fcmToken.isNullOrBlank() && !enriched.fcmGrant.isNullOrBlank()) {
+                        if (cfg.canAlertWith(enriched)) {
                             val cur = _pairedHosts.value.firstOrNull { it.hostId == cfg.hostId }
                             if (cur != null && cur.deviceId == cfg.deviceId && cur.syncedFcmToken != enriched.fcmToken) {
                                 upsertHostInFleetLocked(
@@ -2365,7 +2435,7 @@ class HerdallController(
                     }
                 }.onFailure { err ->
                     if (err is DeviceRevokedException) {
-                        handleRevoked()
+                        handleRevoked(cfg.hostId)
                     }
                 }
             }
@@ -2385,7 +2455,8 @@ class HerdallController(
         val roomId = cfg.roomId
         val rc = relayClient
         val c = crypto
-        if (!cfg.hasRelay || relayUrl == null || roomId == null || rc == null || c == null) {
+        // A grant works for whoever has the token, so none is made for a cloud board.
+        if (cfg.isCloud || !cfg.hasRelay || relayUrl == null || roomId == null || rc == null || c == null) {
             return request
         }
 
@@ -2533,9 +2604,9 @@ class HerdallController(
             }
             if (err != null) {
                 if (err is DeviceRevokedException) {
-                    handleRevoked()
+                    handleRevoked(cfg.hostId)
                 } else {
-                    setActionError(hostProblemText(err, HostAction.OTHER)) {
+                    setActionError(hostProblemText(err, HostAction.OTHER, cfg.isCloud)) {
                         dispatchSafeAction(function, sessionKey)
                     }
                 }
@@ -2543,7 +2614,54 @@ class HerdallController(
         }
     }
 
-    private fun handleRevoked() = lock.withLock {
+    private fun cloudAccess(cfg: PairedHostConfig) = object : CloudAccessStore {
+        /** The same link added again is another place on the board. */
+        private fun entry() = _pairedHosts.value
+            .firstOrNull { it.hostId == cfg.hostId && it.deviceToken == cfg.deviceToken }
+
+        override fun isKept(): Boolean = lock.withLock { entry() != null }
+
+        override fun read(): CloudAccess = lock.withLock { entry()?.cloud ?: checkNotNull(cfg.cloud) }
+
+        override fun write(change: (CloudAccess) -> CloudAccess): Unit = lock.withLock {
+            val host = entry() ?: return@withLock
+            upsertHostInFleetLocked(host.copy(cloud = host.cloud?.let(change)))
+        }
+    }
+
+    private suspend fun streamCloud(cfg: PairedHostConfig, onReady: () -> Unit) {
+        val cloud = cloudClient ?: throw HostUnreachableException("Relay unavailable")
+        cloud.stream(
+            config = cfg,
+            store = cloudAccess(cfg),
+            getDetailSession = { lock.withLock { watchedDetailSession } },
+            onSessionReady = { handle ->
+                onReady()
+                val tr = ActiveTransport.Relay(handle)
+                lock.withLock { activeTransport = tr }
+                _hostCapabilities.value = HostCapabilities(filePreviewMode = "off")
+                _connectionState.value = ConnectionState.Connected(cfg.hostName, TransportKind.RELAY)
+                flushCachedPushTokens(cfg, tr)
+            },
+            onA2uiRawJson = { rawJson ->
+                store.applyRawJson(rawJson)
+                tryResolvePendingCatchUpDigest(Clock.System.now().toEpochMilliseconds(), isFreshSnapshot = true)
+            },
+        )
+    }
+
+    /**
+     * [hostId] is the entry that refused, not always the one that is open: the user may have switched
+     * while the request was on its way. Another computer says it again when it is opened.
+     */
+    private fun handleRevoked(hostId: String) = lock.withLock {
+        val host = _pairedHosts.value.firstOrNull { it.hostId == hostId } ?: return@withLock
+        if (host.isCloud) {
+            unpairHost(hostId)
+            setActionError(HerdallSharedStrings.cloudLinkClosed())
+            return@withLock
+        }
+        if (hostId != _activeHostId.value) return@withLock
         streamJob?.cancel()
         streamJob = null
         lanUpgradeJob?.cancel()
@@ -2609,12 +2727,29 @@ class HerdallController(
                 // 1. If Relay is available, run a single 2.5s parallel direct probe (LAN/Tailscale)
                 //    first so home users stay 0ms LAN while 5G users fail over to Relay in <= 2.5s!
                 val rc = relayClient
-                if (currentCfg.hasRelay && rc != null) {
+                if (currentCfg.isCloud) {
+                    _connectionState.value = ConnectionState.Connecting(currentCfg.hostName)
+                    try {
+                        streamCloud(currentCfg) {
+                            connectedOnce = true
+                            attempt = 0
+                        }
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (_: DeviceRevokedException) {
+                        handleRevoked(currentCfg.hostId)
+                        return@launch
+                    } catch (t: Throwable) {
+                        lastErr = t.message ?: t::class.simpleName
+                    } finally {
+                        lock.withLock { activeTransport = null }
+                    }
+                } else if (currentCfg.hasRelay && rc != null) {
                     _connectionState.value = ConnectionState.Connecting(currentCfg.hostName)
                     val directTarget: String? = if (hosts.isNotEmpty()) {
                         when (val probe = probeDirectHostsParallel(currentCfg, hosts, DIRECT_PROBE_BUDGET_MS)) {
                             is DirectProbeResult.Revoked -> {
-                                handleRevoked()
+                                handleRevoked(currentCfg.hostId)
                                 return@launch
                             }
                             is DirectProbeResult.Reachable -> {
@@ -2666,7 +2801,7 @@ class HerdallController(
                         } catch (ce: CancellationException) {
                             throw ce
                         } catch (_: DeviceRevokedException) {
-                            handleRevoked()
+                            handleRevoked(latestCfg.hostId)
                             return@launch
                         } catch (t: Throwable) {
                             lastErr = t.message ?: t::class.simpleName
@@ -2711,7 +2846,7 @@ class HerdallController(
                         } catch (ce: CancellationException) {
                             throw ce
                         } catch (_: DeviceRevokedException) {
-                            handleRevoked()
+                            handleRevoked(latestCfg.hostId)
                             return@launch
                         } catch (t: Throwable) {
                             lastErr = t.message ?: t::class.simpleName
@@ -2729,7 +2864,7 @@ class HerdallController(
                         }
                         when (val probe = client.probeHealth(latestCfg, host, DIRECT_PROBE_BUDGET_MS)) {
                             is DirectProbeResult.Revoked -> {
-                                handleRevoked()
+                                handleRevoked(latestCfg.hostId)
                                 return@launch
                             }
                             is DirectProbeResult.Reachable -> {
@@ -2774,7 +2909,7 @@ class HerdallController(
                         } catch (ce: CancellationException) {
                             throw ce
                         } catch (_: DeviceRevokedException) {
-                            handleRevoked()
+                            handleRevoked(latestCfg.hostId)
                             return@launch
                         } catch (t: Throwable) {
                             lastErr = t.message ?: t::class.simpleName

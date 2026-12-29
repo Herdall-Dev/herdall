@@ -58,11 +58,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.herdall.android.HerdallAndroidViewModel
 import dev.herdall.android.R
 import dev.herdall.android.ui.common.PrimaryButton
+import dev.herdall.android.ui.common.forSession
 import dev.herdall.android.ui.common.rememberNow
 import dev.herdall.android.ui.inbox.Reach
 import dev.herdall.android.ui.inbox.reachOf
 import dev.herdall.shared.model.GateDecision
 import dev.herdall.shared.model.InboxSection
+import dev.herdall.shared.model.LimitAdviceKind
 import dev.herdall.shared.model.PendingGateInfo
 import dev.herdall.shared.model.SessionSnapshot
 import dev.herdall.shared.model.SessionStatus
@@ -130,7 +132,7 @@ internal fun SessionScreen(
     links: SessionLinks,
 ) {
     val mission by vm.missionState.collectAsStateWithLifecycle()
-    val capabilities by vm.hostCapabilities.collectAsStateWithLifecycle()
+    val hostCapabilities by vm.hostCapabilities.collectAsStateWithLifecycle()
     val host by vm.pairedHost.collectAsStateWithLifecycle()
     val connection by vm.connectionState.collectAsStateWithLifecycle()
     val seenOutcomes by vm.seenOutcomes.collectAsStateWithLifecycle()
@@ -148,9 +150,15 @@ internal fun SessionScreen(
     val shown = sent?.session ?: live
 
     if (shown == null) {
-        MissingSession(showBack, mission.isInitialLoaded, links.onBack)
+        MissingSession(
+            showBack = showBack,
+            isLoaded = mission.isInitialLoaded || reach == Reach.UNPAIRED,
+            isFromComputer = isDemo || host?.isCloud == false,
+            onBack = links.onBack,
+        )
         return
     }
+    val capabilities = remember(hostCapabilities, shown) { hostCapabilities.forSession(shown) }
 
     LaunchedEffect(live?.lastEventAtMs, live?.status) {
         live?.let(vm::markOutcomeSeen)
@@ -184,7 +192,10 @@ internal fun SessionScreen(
     }
 
     val gate = shown.waiting?.gate
-    val limitAdvice = shown.limitAdvice(mission.quotas, now)
+    val limitAdvice = shown.limitAdvice(mission.quotas, now)?.let {
+        // Nobody can leave a cloud session open so that it goes on by itself: its machine pauses.
+        if (shown.cloud == null) it else it.copy(kind = LimitAdviceKind.HAND_OFF)
+    }
     val box = shown.messageBox(capabilities, hostName, now, limitAdvice)
     val onScreen = gate?.gateId ?: box.kind.name
     var settledFor by remember(sessionKey) { mutableStateOf<String?>(null) }
@@ -401,7 +412,7 @@ private fun SessionHeader(session: SessionSnapshot, hostName: String?, now: Long
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MissingSession(showBack: Boolean, isLoaded: Boolean, onBack: () -> Unit) {
+private fun MissingSession(showBack: Boolean, isLoaded: Boolean, isFromComputer: Boolean, onBack: () -> Unit) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -432,7 +443,7 @@ private fun MissingSession(showBack: Boolean, isLoaded: Boolean, onBack: () -> U
             )
             if (isLoaded) {
                 Text(
-                    stringResource(R.string.session_gone_body),
+                    stringResource(if (isFromComputer) R.string.session_gone_body else R.string.session_gone_body_cloud),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

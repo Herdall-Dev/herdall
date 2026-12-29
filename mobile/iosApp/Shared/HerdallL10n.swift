@@ -247,6 +247,7 @@ enum L10n {
         )
     }
     static var detailOtherSession: String { tr("detail.other_session", defaultValue: "Open the other session") }
+    static var detailOpenInClaude: String { tr("detail.open_in_claude", defaultValue: "Open in Claude") }
     static var detailCopied: String { tr("detail.copied", defaultValue: "Copied.") }
     static var detailLoading: String { tr("detail.loading", defaultValue: "Loading") }
     static var detailDictate: String { tr("detail.dictate", defaultValue: "Dictate") }
@@ -465,6 +466,45 @@ enum L10n {
         )
     }
     static var computerUnpairConfirm: String { tr("computer.unpair_confirm", defaultValue: "Unpair") }
+
+    // MARK: - Cloud sessions
+
+    static var cloudAdd: String { tr("cloud.add", defaultValue: "Add cloud sessions") }
+    static var cloudAddFooter: String {
+        tr(
+            "cloud.add_footer",
+            defaultValue: "Shows your cloud sessions on this phone, also while your computer is off. They travel through the relay, end-to-end encrypted."
+        )
+    }
+    static var cloudAdded: String { tr("cloud.added", defaultValue: "Added") }
+    static var cloudComputers: String { tr("cloud.computers", defaultValue: "Computers and cloud") }
+    static var cloudEmptyText: String {
+        tr(
+            "cloud.empty_text",
+            defaultValue: "Sessions you start in the cloud environment you set up for Herdall show up here."
+        )
+    }
+    static var cloudRemove: String { tr("cloud.remove", defaultValue: "Remove from this phone") }
+    static var cloudRemoveConfirm: String { tr("cloud.remove_confirm", defaultValue: "Remove") }
+    static var cloudRemoveText: String {
+        tr(
+            "cloud.remove_text",
+            defaultValue: "The sessions stay on your other devices. To see them here again, add the cloud link again."
+        )
+    }
+    static var cloudRemoveTitle: String {
+        tr(
+            "cloud.remove_title",
+            defaultValue: "Remove cloud sessions from this phone?"
+        )
+    }
+    static var cloudShow: String { tr("cloud.show", defaultValue: "Show cloud sessions") }
+    static var cloudWatchOnly: String {
+        tr(
+            "cloud.watch_only",
+            defaultValue: "You can only watch cloud sessions here. To answer or write, open the session in Claude."
+        )
+    }
 
     // MARK: - Note
 

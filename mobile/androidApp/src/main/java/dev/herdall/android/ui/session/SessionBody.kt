@@ -374,6 +374,8 @@ private fun FailedContent(state: SessionActionsState) {
             Spacer(Modifier.height(12.dp))
             BodyText(it)
         }
+        // The work is on the cloud machine, so nobody here can take it over.
+        if (session.cloud != null) return
         Spacer(Modifier.height(4.dp))
         if (state.waitsForLimit) {
             QuietButton(

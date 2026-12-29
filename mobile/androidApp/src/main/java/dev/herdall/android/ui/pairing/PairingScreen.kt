@@ -58,9 +58,12 @@ import dev.herdall.android.ui.common.TonalButton
 import dev.herdall.android.ui.common.openAppSettings
 import dev.herdall.android.ui.common.readClipboard
 import dev.herdall.android.ui.theme.herdallColors
+import dev.herdall.shared.cloud.CLOUD_LINK_PREFIX
 import dev.herdall.shared.model.diagnosePairingError
 
-private const val PAIR_PREFIX = "herdall://pair?"
+/** A link of a computer, or the one link of the user's cloud sessions. */
+internal fun isPairingLink(text: String): Boolean =
+    text.startsWith("herdall://pair?") || text.startsWith(CLOUD_LINK_PREFIX)
 
 /** Scan the code of the computer, or paste its link. */
 @Composable
@@ -111,7 +114,7 @@ internal fun PairingScreen(vm: HerdallAndroidViewModel, onBack: () -> Unit, onPa
                         contentAlignment = Alignment.Center,
                     ) {
                         QrCameraPreview(Modifier.fillMaxSize()) { code ->
-                            if (scanned == null && !busy && code.startsWith(PAIR_PREFIX)) {
+                            if (scanned == null && !busy && isPairingLink(code)) {
                                 scanned = code
                                 pair(code)
                             }
@@ -148,7 +151,7 @@ internal fun PairingScreen(vm: HerdallAndroidViewModel, onBack: () -> Unit, onPa
                 TonalButton(
                     stringResource(R.string.pairing_paste),
                     onClick = {
-                        val copied = readClipboard(context)?.takeIf { it.startsWith(PAIR_PREFIX) }
+                        val copied = readClipboard(context)?.takeIf(::isPairingLink)
                         nothingCopied = copied == null
                         if (copied == null) {
                             showsLink = true

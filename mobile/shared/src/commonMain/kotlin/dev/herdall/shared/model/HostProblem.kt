@@ -103,8 +103,12 @@ internal fun hostProblemOf(error: Throwable, action: HostAction): HostProblem {
     }
 }
 
-internal fun hostProblemText(error: Throwable, action: HostAction): String =
-    HerdallSharedStrings.hostProblem(hostProblemOf(error, action), action)
+/** With [isCloud] no computer is involved, so the text must not send the user to one. */
+internal fun hostProblemText(error: Throwable, action: HostAction, isCloud: Boolean = false): String {
+    val problem = hostProblemOf(error, action)
+    return (if (isCloud) HerdallSharedStrings.cloudProblem(problem) else null)
+        ?: HerdallSharedStrings.hostProblem(problem, action)
+}
 
 /**
  * "That request is no longer open." for screens that find out by themselves that a request is gone.

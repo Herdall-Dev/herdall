@@ -86,14 +86,11 @@ class AndroidSecureHostStore(
 
     @Synchronized
     override fun saveFleet(state: PairedHostsStoreState) {
-        if (state.hosts.isEmpty()) {
+        if (state.hosts.isEmpty() && state.cloudLeaves.isEmpty()) {
             clear()
             return
         }
-        val normalized = PairedHostsStoreState(
-            hosts = state.hosts,
-            activeHostId = state.activeHost?.hostId,
-        )
+        val normalized = state.copy(activeHostId = state.activeHost?.hostId)
         encryptAndPut(KEY_HOST_FLEET, json.encodeToString(normalized))
         prefs.edit().remove(KEY_HOST_CONFIG).apply()
     }
@@ -108,7 +105,7 @@ class AndroidSecureHostStore(
             it.hostId == config.hostId ||
                 (config.fingerprintB64Url.isNotBlank() && it.fingerprintB64Url == config.fingerprintB64Url)
         } + config
-        saveFleet(PairedHostsStoreState(hosts = nextHosts, activeHostId = config.hostId))
+        saveFleet(current.copy(hosts = nextHosts, activeHostId = config.hostId))
     }
 
     @Synchronized

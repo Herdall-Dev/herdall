@@ -295,8 +295,11 @@ final class HerdallAppModel {
                 guard let self, !Task.isCancelled else { break }
                 self.missionState = state
                 if state.isInitialLoaded && !self.isDemoMode {
+                    // With the cloud link on this phone the cloud machines alert it themselves
+                    // (`alerts_elsewhere` in src/cloud/mod.rs), and iOS would show both.
+                    let hasCloudLink = self.controller.pairedHosts.value.contains { $0.isCloud }
                     self.notifier.syncAttentionAlerts(
-                        state.attention,
+                        state.attention.filter { !hasCloudLink || state.sessions[$0.sessionKey]?.cloud == nil },
                         sessions: state.sessions,
                         hostId: self.pairedHost?.hostId,
                         hostName: self.pairedHost?.hostName ?? state.host.name,
@@ -335,6 +338,7 @@ final class HerdallAppModel {
             for await host in hostFlow {
                 guard let self, !Task.isCancelled else { break }
                 self.pairedHost = host
+                if host?.isCloud == true, !self.isDemoMode { self.liveActivity.endIfRunning() }
             }
         })
 
@@ -477,7 +481,7 @@ final class HerdallAppModel {
                 notifier.requestAuthorizationIfNeeded()
                 UIApplication.shared.registerForRemoteNotifications()
             }
-            if !isDemoMode {
+            if !isDemoMode, !showsCloud {
                 liveActivity.reconcileOnForeground(
                     mission: missionState, hostName: glanceHostName, hostId: pairedHost?.hostId,
                     canAnswer: hostCapabilities.canApprove
@@ -491,9 +495,16 @@ final class HerdallAppModel {
         }
     }
 
+    /// The code of a computer or of the user's cloud sessions.
+    nonisolated static func isPairingLink(_ text: String) -> Bool {
+        text.hasPrefix("herdall://pair?") || isCloudLink(text)
+    }
+
+    nonisolated static func isCloudLink(_ text: String) -> Bool { text.hasPrefix("herdall://cloud?") }
+
     func handleDeepLink(_ url: URL) {
         let raw = url.absoluteString
-        if raw.hasPrefix("herdall://pair?") {
+        if Self.isPairingLink(raw) {
             // Not while the computer from the last link is being paired.
             if !pairingBusy { pendingDeepLinkUri = raw }
             return
@@ -523,6 +534,8 @@ final class HerdallAppModel {
                 liveActivity.endAll()
             }
         }
+        // A problem of the removed entry must not stay behind on the next screen.
+        controller.clearError()
         controller.unpairHost(hostId: hostId)
     }
 
@@ -543,6 +556,9 @@ final class HerdallAppModel {
             pairedHostName: pairedHost?.hostName, missionHostName: missionState.host.name
         )
     }
+
+    /// The list shows the user's cloud sessions instead of a computer.
+    var isCloud: Bool { !isDemoMode && pairedHost?.isCloud == true }
 
     /// False until a computer is paired, and after it removed this phone.
     var isUsable: Bool {
@@ -589,7 +605,10 @@ final class HerdallAppModel {
 
     /// How a paired computer is connected, in words. Only the selected one has a live connection.
     func connectionText(for hostId: String) -> String {
-        guard hostId == activeHostId else { return L10n.computerPaired }
+        guard hostId == activeHostId else {
+            let isCloud = pairedHosts.contains { $0.hostId == hostId && $0.isCloud }
+            return isCloud ? L10n.cloudAdded : L10n.computerPaired
+        }
         switch onEnum(of: connectionState) {
         case .connected(let live):
             switch live.transport {
@@ -830,13 +849,21 @@ final class HerdallAppModel {
         controller.replyIdleSession(sessionKey: sessionKey, text: text)
     }
 
+    /// Reads the controller: the observed host can still be the one before.
+    private var showsCloud: Bool { controller.pairedHost.value?.isCloud == true }
+
     private var glanceHostName: String { pairedHost?.hostName ?? missionState.host.name }
 
     /// The Live Activity and the widget, from the same state.
     private func syncGlance() {
         let hostId = pairedHost?.hostId
         let canAnswer = hostCapabilities.canApprove
-        liveActivity.sync(mission: missionState, hostName: glanceHostName, hostId: hostId, canAnswer: canAnswer)
+        if showsCloud {
+            // Each cloud machine knows only its own sessions, so nobody could update it in the background.
+            liveActivity.endIfRunning()
+        } else {
+            liveActivity.sync(mission: missionState, hostName: glanceHostName, hostId: hostId, canAnswer: canAnswer)
+        }
         let nowMs = currentTimeMs()
         let snapshot = LiveSurfaceProjector.shared.project(
             mission: missionState, hostName: glanceHostName, nowMs: nowMs, lastActiveSessionKey: nil,
@@ -1024,6 +1051,7 @@ final class HerdallAppModel {
         pairingError = nil
         liveActivity.endAll()
         notifier.reset()
+        controller.clearError()
         controller.unpair()
     }
 

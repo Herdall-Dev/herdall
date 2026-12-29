@@ -27,7 +27,8 @@ struct AgentListView: View {
                 if model.pairedHosts.count > 1 {
                     ToolbarItem(placement: .topBarLeading) { ComputerMenu(path: $path) }
                 }
-                if model.isUsable {
+                // Cloud sessions have no history: the relay only keeps their last state.
+                if model.isUsable, !model.isCloud {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button(L10n.historyTitle, systemImage: "clock.arrow.circlepath") {
                             path = [.history]
@@ -132,7 +133,8 @@ struct AgentListView: View {
             ContentUnavailableView {
                 Label(L10n.agentsEmptyTitle, systemImage: "moon.zzz")
             } description: {
-                Text(L10n.agentsEmptyText(model.hostName)).foregroundStyle(Color.quietText)
+                Text(model.isCloud ? L10n.cloudEmptyText : L10n.agentsEmptyText(model.hostName))
+                    .foregroundStyle(Color.quietText)
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, minHeight: 440)
@@ -511,7 +513,7 @@ private struct ComputerMenu: View {
             Button(L10n.agentsManageComputers, systemImage: "gearshape") { path = [.settings] }
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: "desktopcomputer")
+                Image(systemName: model.isCloud ? "cloud" : "desktopcomputer")
                 Text(model.hostName).lineLimit(1)
             }
         }
@@ -540,6 +542,10 @@ private struct UnpairedState: View {
                     Text(L10n.agentsUnpairedText).foregroundStyle(Color.quietText)
                     if let host = model.discoveredLanHost, !host.isEmpty {
                         Text(L10n.agentsUnpairedFound(host)).fontWeight(.medium).foregroundStyle(.primary)
+                    }
+                    // Why the last entry is gone, when the cloud link was turned off on another device.
+                    if let error = model.actionError, !error.isEmpty {
+                        ProblemLine(message: error, dismiss: { model.clearActionError() }).foregroundStyle(.primary)
                     }
                 }
             } actions: {

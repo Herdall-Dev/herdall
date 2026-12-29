@@ -96,7 +96,8 @@ struct SettingsView: View {
             }
             .foregroundStyle(Color.accentColor)
         } header: {
-            ListTitle(L10n.agentsComputers)
+            let hasCloud = !model.isDemoMode && model.pairedHosts.contains { $0.isCloud }
+            ListTitle(hasCloud ? L10n.cloudComputers : L10n.agentsComputers)
         } footer: {
             if !model.isDemoMode, model.isLive { Text(whatThisPhoneMayDo).foregroundStyle(Color.quietText) }
         }
@@ -113,6 +114,7 @@ struct SettingsView: View {
     }
 
     private var whatThisPhoneMayDo: String {
+        if model.isCloud { return L10n.cloudWatchOnly }
         let caps = model.hostCapabilities
         let sends = (caps.steeringEnabled && caps.canSteer)
             || caps.remoteOpenReplyEnabled || caps.remoteIdleReplyEnabled
@@ -172,7 +174,8 @@ struct SettingsLinkRow: View {
     }
 }
 
-/// One paired computer: how it is connected, what this phone may do there, and unpairing.
+/// One paired computer: how it is connected, what this phone may do there, and unpairing. The cloud
+/// entry is no computer, so it has only its status and a way to remove it.
 struct ComputerView: View {
     let hostId: String
     @Binding var path: [Route]
@@ -183,7 +186,8 @@ struct ComputerView: View {
         if let host = model.pairedHosts.first(where: { $0.hostId == hostId }) {
             form(host)
         } else {
-            ContentUnavailableView(L10n.computerRemoved, systemImage: "desktopcomputer")
+            // When the cloud link was turned off on another device, the error says so.
+            ContentUnavailableView(model.actionError ?? L10n.computerRemoved, systemImage: "desktopcomputer")
         }
     }
 
@@ -192,7 +196,7 @@ struct ComputerView: View {
         return Form {
             if !isActive {
                 Section {
-                    Button(L10n.computerShow) {
+                    Button(host.isCloud ? L10n.cloudShow : L10n.computerShow) {
                         model.switchHost(hostId)
                         path = []
                     }
@@ -200,36 +204,43 @@ struct ComputerView: View {
             }
             Section {
                 FactRow(title: L10n.computerStatus, value: model.connectionText(for: hostId))
-                FactRow(
-                    title: L10n.computerAddress,
-                    value: host.isRelayOnly ? L10n.computerRelayOnly : host.endpointDisplay
-                )
-                if isActive, model.isLive, let power = model.missionState.host.power {
-                    FactRow(title: L10n.computerPower, value: powerText(power))
-                    if power.awakeGuardActive { Text(L10n.computerKeptAwake) }
+                if !host.isCloud {
+                    FactRow(
+                        title: L10n.computerAddress,
+                        value: host.isRelayOnly ? L10n.computerRelayOnly : host.endpointDisplay
+                    )
+                    if isActive, model.isLive, let power = model.missionState.host.power {
+                        FactRow(title: L10n.computerPower, value: powerText(power))
+                        if power.awakeGuardActive { Text(L10n.computerKeptAwake) }
+                    }
+                    FactRow(title: L10n.computerFingerprint, value: host.shortFingerprint)
+                    FactRow(title: L10n.computerDeviceId, value: host.deviceId)
                 }
-                FactRow(title: L10n.computerFingerprint, value: host.shortFingerprint)
-                FactRow(title: L10n.computerDeviceId, value: host.deviceId)
             } header: {
                 ListTitle(L10n.computerConnection)
+            } footer: {
+                if host.isCloud { Text(L10n.cloudWatchOnly).foregroundStyle(Color.quietText) }
             }
-            if isActive, model.isLive { permissions }
+            if isActive, model.isLive, !host.isCloud { permissions }
             Section {
-                Button(L10n.computerUnpair, role: .destructive) { confirmsUnpair = true }
+                Button(host.isCloud ? L10n.cloudRemove : L10n.computerUnpair, role: .destructive) { confirmsUnpair = true }
                     .foregroundStyle(Color.stateFailed)
             }
         }
         .textSelection(.enabled)
         .navigationTitle(host.hostName)
         .navigationBarTitleDisplayMode(.inline)
-        .alert(L10n.computerUnpairTitle(host.hostName), isPresented: $confirmsUnpair) {
-            Button(L10n.computerUnpairConfirm, role: .destructive) {
+        .alert(
+            host.isCloud ? L10n.cloudRemoveTitle : L10n.computerUnpairTitle(host.hostName),
+            isPresented: $confirmsUnpair
+        ) {
+            Button(host.isCloud ? L10n.cloudRemoveConfirm : L10n.computerUnpairConfirm, role: .destructive) {
                 path = model.pairedHosts.count > 1 ? [.settings] : []
                 model.unpairHost(hostId)
             }
             Button(L10n.commonCancel, role: .cancel) {}
         } message: {
-            Text(L10n.computerUnpairText)
+            Text(host.isCloud ? L10n.cloudRemoveText : L10n.computerUnpairText)
         }
     }
 

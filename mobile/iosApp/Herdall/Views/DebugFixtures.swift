@@ -169,6 +169,21 @@ struct DebugFixture {
             })
         case "timeout":
             fixture.mission = mission([edit(now, seconds: 4)])
+        case "cloud", "cloud-computer":
+            // Read by the phone itself, or listed by a computer that allows everything.
+            if name == "cloud" {
+                fixture.hosts = [host("Cloud", room: hostId, cloud: CloudAccess(key: "", pinned: [], muted: [], alertsFor: nil, alertsAtMs: 0))]
+                fixture.connection = ConnectionState.Connected(host: "Cloud", transport: .relay)
+                fixture.capabilities = allOff(on: nil, hasHistory: false)
+            }
+            fixture.mission = mission([
+                cloud("cloud-waiting", "waiting_input", now, extra: """
+                "waiting":{"reason":"question","since_ms":\(now - 720_000)}
+                """),
+                cloud("cloud-working", "running", now, extra: #""last_tool_summary":"Reading docs/install.md""#),
+                cloud("cloud-done", "idle", now, extra: #""last_outcome_preview":"The guide starts with Homebrew.""#),
+                cloud("cloud-failed", "error", now, extra: #""last_error":"Usage limit reached""#),
+            ])
         case "elsewhere":
             fixture.mission = mission([elsewhere(now)])
         case "error":
@@ -193,10 +208,10 @@ struct DebugFixture {
 
     private static let allOff = allOff(on: nil)
 
-    private static func allOff(on hostOs: String?) -> HostCapabilities { HostCapabilities(
+    private static func allOff(on hostOs: String?, hasHistory: Bool = true) -> HostCapabilities { HostCapabilities(
         gateEnabled: false, canApprove: false, steeringEnabled: false, canSteer: false,
         inboxEnabled: false, remoteHandoffEnabled: false, remoteIdleReplyEnabled: false,
-        openReplyEnabled: false, remoteOpenReplyEnabled: false, historyEnabled: true,
+        openReplyEnabled: false, remoteOpenReplyEnabled: false, historyEnabled: hasHistory,
         filePreviewMode: "off", longTurnNotifySecs: nil, alertHostTag: nil, hostOs: hostOs
     ) }
 
@@ -249,6 +264,13 @@ struct DebugFixture {
         "last_gate_fallback":{"gate_id":"g-old","reason":"answered_on_host","at_ms":\(now - 5000)},
         "waiting":{"reason":"permission","since_ms":\(now - 60000),"tool_name":"Bash",
         "target_summary":"npm run migrate -- --env staging"}
+        """)
+    }
+
+    private static func cloud(_ key: String, _ status: String, _ now: Int64, extra: String) -> String {
+        session(key, "Rewrite the install guide", status, now, minutes: 12, extra: """
+        "reply_route":"cloud","cloud":{"url":"https://claude.ai/code/session_sample"},
+        "active_plan_path":"docs/plan.md","files_touched":["docs/install.md"],\(extra)
         """)
     }
 
@@ -331,12 +353,12 @@ struct DebugFixture {
         return store.missionState.value
     }
 
-    private static func host(_ name: String, room: String) -> PairedHostConfig {
+    private static func host(_ name: String, room: String, cloud: CloudAccess? = nil) -> PairedHostConfig {
         PairedHostConfig(
             hostName: name, hosts: ["192.168.1.20"], tlsPort: 7443, fingerprintB64Url: "c2FtcGxlLWZpbmdlcnByaW50",
             deviceId: "sample-phone", deviceToken: "", e2eeKeyB64Url: nil, relayUrl: nil, roomId: room,
             clientTicket: nil, cachedPushGrants: [:], syncedFcmToken: nil,
-            lastConnectedAtMs: currentTimeMs() - 2_400_000, alertHostTag: nil
+            lastConnectedAtMs: currentTimeMs() - 2_400_000, alertHostTag: nil, cloud: cloud
         )
     }
 }

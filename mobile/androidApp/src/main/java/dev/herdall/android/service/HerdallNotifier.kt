@@ -21,6 +21,7 @@ import dev.herdall.shared.model.AttentionItem
 import dev.herdall.shared.model.HostCapabilities
 import dev.herdall.shared.model.LimitAlertMemory
 import dev.herdall.shared.model.LiveSurfaceProjector
+import dev.herdall.shared.model.PairedHostConfig
 import dev.herdall.shared.model.SessionSnapshot
 import dev.herdall.shared.model.isFinishedTurnWorthAnAlert
 import dev.herdall.shared.relay.AndroidFcmAlertPayload
@@ -40,6 +41,18 @@ internal fun limitWindowName(window: String?, resetsAtMs: Long?, nowMs: Long): L
         LimitWindowName.FIVE_HOURS
     else -> LimitWindowName.ANY
 }
+
+/**
+ * The [sessions] of the [active] entry that may ring while the app is open. With the cloud link on
+ * this phone the cloud machines alert it themselves (`alerts_elsewhere` in src/cloud/mod.rs), so a
+ * computer that lists the same sessions must not do it a second time.
+ */
+internal fun ringingSessions(
+    sessions: Map<String, SessionSnapshot>,
+    active: PairedHostConfig?,
+    paired: List<PairedHostConfig>,
+): Map<String, SessionSnapshot> =
+    if (active?.isCloud == true || paired.none { it.isCloud }) sessions else sessions.filterValues { it.cloud == null }
 
 /**
  * Alerts for sessions that need somebody, failed or finished, and for limits that run low. They come

@@ -35,18 +35,20 @@ import dev.herdall.android.ui.common.transportLine
 import dev.herdall.android.ui.theme.herdallColors
 import dev.herdall.shared.model.ConnectionState
 import dev.herdall.shared.model.HostCapabilities
+import dev.herdall.shared.model.PairedHostConfig
 
 private const val WEBSITE = "https://herdall.dev"
 private const val PRIVACY = "https://herdall.dev/privacy"
 
-/** How one computer is reached right now. Only the active one has a live connection. */
+/** How [host] is reached right now. Only the active one has a live connection. */
 @Composable
-internal fun connectionLine(isActive: Boolean, connection: ConnectionState): String {
+internal fun connectionLine(host: PairedHostConfig, isActive: Boolean, connection: ConnectionState): String {
     val context = LocalContext.current
-    if (!isActive) return stringResource(R.string.computer_paired)
+    if (!isActive) return stringResource(if (host.isCloud) R.string.cloud_added else R.string.computer_paired)
     return when (connection) {
         is ConnectionState.Connected -> transportLine(context, connection.transport)
-        is ConnectionState.HostOffline -> stringResource(R.string.computer_offline)
+        is ConnectionState.HostOffline ->
+            stringResource(if (host.isCloud) R.string.cloud_no_connection else R.string.computer_offline)
         is ConnectionState.Connecting, is ConnectionState.Reconnecting -> stringResource(R.string.computer_connecting)
         ConnectionState.Revoked -> stringResource(R.string.inbox_revoked_title)
         ConnectionState.Unpaired -> stringResource(R.string.computer_paired)
@@ -112,7 +114,8 @@ internal fun SettingsScreen(
             }
         }
         item {
-            SectionHeader(stringResource(R.string.settings_computers))
+            val hasCloud = !isDemo && hosts.any { it.isCloud }
+            SectionHeader(stringResource(if (hasCloud) R.string.settings_computers_cloud else R.string.settings_computers))
             Group {
                 val count = (if (isDemo) 1 else hosts.size) + 1
                 if (isDemo) {
@@ -122,18 +125,19 @@ internal fun SettingsScreen(
                 } else {
                     hosts.forEachIndexed { index, host ->
                         GroupSegment(index, count, onClick = { onOpenComputer(host.hostId) }) {
-                            RowContent(host.hostName, detail = connectionLine(host.hostId == activeId, connection))
+                            RowContent(host.hostName, detail = connectionLine(host, host.hostId == activeId, connection))
                         }
                     }
                 }
                 GroupSegment(count - 1, count, onClick = onPair) {
                     RowContent(
-                        stringResource(if (hosts.isEmpty()) R.string.settings_pair else R.string.settings_pair_another),
+                        stringResource(if (hosts.all { it.isCloud }) R.string.settings_pair else R.string.settings_pair_another),
                         titleColor = herdallColors.link,
                     )
                 }
             }
-            if (isDemo || (hosts.isNotEmpty() && connection is ConnectionState.Connected)) {
+            val isComputerActive = hosts.any { it.hostId == activeId && !it.isCloud }
+            if (isDemo || (isComputerActive && connection is ConnectionState.Connected)) {
                 GroupFooter(stringResource(whatThisPhoneMayDo(capabilities)))
             }
         }

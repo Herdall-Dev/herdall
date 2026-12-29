@@ -24,6 +24,11 @@ internal enum class HostSwitch {
 }
 
 internal object HerdallSharedStrings {
+    // Reasons why a cloud link was not added, for `diagnosePairingError`. Lower case, like its input.
+    const val CLOUD_LINK_CLOSED = "cloud link closed"
+    const val CLOUD_LINK_INVALID = "cloud link invalid"
+    const val CLOUD_LINK_UNREACHABLE = "cloud link unreachable"
+
     private fun loc(): HerdallLocale = HerdallLocalization.currentLocale()
 
     fun defaultComputerName(locale: HerdallLocale = loc()): String = when (locale) {
@@ -177,6 +182,24 @@ internal object HerdallSharedStrings {
         val lower = rawMessage?.trim().orEmpty().lowercase()
         return when (locale) {
             HerdallLocale.EN -> when {
+                lower == CLOUD_LINK_CLOSED ->
+                    PairingErrorAdvice(
+                        title = "This cloud link is turned off",
+                        guidance = "Run `herdall cloud on` on your computer and scan the new code.",
+                        suggestOpenSettings = false,
+                    )
+                lower == CLOUD_LINK_INVALID ->
+                    PairingErrorAdvice(
+                        title = "This cloud link does not work",
+                        guidance = "Copy or scan the whole link from `herdall cloud on`. If it still fails, update Herdall on this phone.",
+                        suggestOpenSettings = false,
+                    )
+                lower == CLOUD_LINK_UNREACHABLE ->
+                    PairingErrorAdvice(
+                        title = "The cloud link could not be checked",
+                        guidance = "Check this phone's internet connection and try again.",
+                        suggestOpenSettings = false,
+                    )
                 lower.contains("offline") || lower.contains("asleep") ->
                     PairingErrorAdvice(
                         title = "Your computer is offline",
@@ -217,6 +240,24 @@ internal object HerdallSharedStrings {
                     )
             }
             HerdallLocale.TR -> when {
+                lower == CLOUD_LINK_CLOSED ->
+                    PairingErrorAdvice(
+                        title = "Bu bulut bağlantısı kapatılmış",
+                        guidance = "Bilgisayarında `herdall cloud on` çalıştır ve yeni kodu tara.",
+                        suggestOpenSettings = false,
+                    )
+                lower == CLOUD_LINK_INVALID ->
+                    PairingErrorAdvice(
+                        title = "Bu bulut bağlantısı çalışmıyor",
+                        guidance = "`herdall cloud on` çıktısındaki bağlantının tamamını tara veya kopyala. Yine olmazsa telefondaki Herdall'ı güncelle.",
+                        suggestOpenSettings = false,
+                    )
+                lower == CLOUD_LINK_UNREACHABLE ->
+                    PairingErrorAdvice(
+                        title = "Bulut bağlantısı kontrol edilemedi",
+                        guidance = "Telefonun internet bağlantısını kontrol edip tekrar dene.",
+                        suggestOpenSettings = false,
+                    )
                 lower.contains("offline") || lower.contains("asleep") ->
                     PairingErrorAdvice(
                         title = "Bilgisayarın çevrimdışı",
@@ -368,6 +409,24 @@ internal object HerdallSharedStrings {
                 HostAction.HISTORY -> "Geçmiş yüklenemedi. Tekrar dene."
                 HostAction.OTHER -> "Bu işlem olmadı. Tekrar dene."
             }
+        }
+    }
+
+    /** The problems between this phone and the cloud link; null for one that can only come from a computer. */
+    fun cloudProblem(problem: HostProblem, locale: HerdallLocale = loc()): String? = when (locale) {
+        HerdallLocale.EN -> when (problem) {
+            HostProblem.UNREACHABLE ->
+                "Your cloud sessions can't be reached. Check this phone's internet connection, then try again."
+            HostProblem.BUSY -> "Too many requests at once. Try again in a moment."
+            HostProblem.NO_REPLY -> "There was no reply. Check this phone's internet connection, then try again."
+            else -> null
+        }
+        HerdallLocale.TR -> when (problem) {
+            HostProblem.UNREACHABLE ->
+                "Bulut oturumlarına ulaşılamıyor. Telefonun internet bağlantısını kontrol et, sonra tekrar dene."
+            HostProblem.BUSY -> "Aynı anda çok fazla istek var. Biraz sonra tekrar dene."
+            HostProblem.NO_REPLY -> "Yanıt gelmedi. Telefonun internet bağlantısını kontrol et, sonra tekrar dene."
+            else -> null
         }
     }
 
@@ -890,6 +949,31 @@ internal object HerdallSharedStrings {
     fun stoppedByYou(agent: String, locale: HerdallLocale = loc()): String = when (locale) {
         HerdallLocale.EN -> "You stopped $agent. Type in its window to go on."
         HerdallLocale.TR -> "$agent durduruldu. Devam etmek için penceresine yaz."
+    }
+
+    fun cloudName(locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Cloud"
+        HerdallLocale.TR -> "Bulut"
+    }
+
+    fun agentInCloud(agent: String, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "$agent in the cloud"
+        HerdallLocale.TR -> "$agent, bulutta"
+    }
+
+    fun replyInCloud(agent: String, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "$agent runs in the cloud. Open the session there to write to it."
+        HerdallLocale.TR -> "$agent bulutta çalışıyor. Yazmak için oturumu orada aç."
+    }
+
+    fun answerInCloud(agent: String, locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "$agent runs in the cloud. Open the session there to answer."
+        HerdallLocale.TR -> "$agent bulutta çalışıyor. Cevaplamak için oturumu orada aç."
+    }
+
+    fun cloudLinkClosed(locale: HerdallLocale = loc()): String = when (locale) {
+        HerdallLocale.EN -> "Cloud sessions were turned off on another device, so they are gone from this phone too."
+        HerdallLocale.TR -> "Bulut oturumları başka bir cihazda kapatıldı, bu yüzden bu telefondan da kalktı."
     }
 
     fun replyInItsWindow(agent: String, locale: HerdallLocale = loc()): String = when (locale) {

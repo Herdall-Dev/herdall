@@ -196,15 +196,12 @@ class IosKeychainHostStore : HostConfigStorage {
     }
 
     override fun saveFleet(state: PairedHostsStoreState) = withLocked {
-        if (state.hosts.isEmpty()) {
+        if (state.hosts.isEmpty() && state.cloudLeaves.isEmpty()) {
             deleteAccount(ACCOUNT_V2)
             deleteAccount(ACCOUNT)
             return@withLocked
         }
-        val normalized = PairedHostsStoreState(
-            hosts = state.hosts,
-            activeHostId = state.activeHost?.hostId,
-        )
+        val normalized = state.copy(activeHostId = state.activeHost?.hostId)
         writeRaw(ACCOUNT_V2, json.encodeToString(normalized))
         deleteAccount(ACCOUNT)
     }
@@ -217,7 +214,7 @@ class IosKeychainHostStore : HostConfigStorage {
             it.hostId == config.hostId ||
                 (config.fingerprintB64Url.isNotBlank() && it.fingerprintB64Url == config.fingerprintB64Url)
         } + config
-        saveFleet(PairedHostsStoreState(hosts = nextHosts, activeHostId = config.hostId))
+        saveFleet(current.copy(hosts = nextHosts, activeHostId = config.hostId))
     }
 
     override fun clear() = withLocked {

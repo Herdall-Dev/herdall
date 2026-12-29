@@ -1041,6 +1041,182 @@
         }
       }
     },
+    "cloud.add": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add cloud sessions"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bulut oturumlarını ekle"
+          }
+        }
+      }
+    },
+    "cloud.add_footer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows your cloud sessions on this phone, also while your computer is off. They travel through the relay, end-to-end encrypted."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bulut oturumlarını bilgisayarın kapalıyken de bu telefonda gösterir. Relay üzerinden uçtan uca şifreli gelirler."
+          }
+        }
+      }
+    },
+    "cloud.added": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eklendi"
+          }
+        }
+      }
+    },
+    "cloud.computers": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Computers and cloud"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilgisayarlar ve bulut"
+          }
+        }
+      }
+    },
+    "cloud.empty_text": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessions you start in the cloud environment you set up for Herdall show up here."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herdall için ayarladığın bulut ortamında başlattığın oturumlar burada görünür."
+          }
+        }
+      }
+    },
+    "cloud.remove": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from this phone"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu telefondan kaldır"
+          }
+        }
+      }
+    },
+    "cloud.remove_confirm": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaldır"
+          }
+        }
+      }
+    },
+    "cloud.remove_text": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The sessions stay on your other devices. To see them here again, add the cloud link again."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oturumlar diğer cihazlarında kalır. Burada yeniden görmek için bulut bağlantısını tekrar ekle."
+          }
+        }
+      }
+    },
+    "cloud.remove_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove cloud sessions from this phone?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bulut oturumları bu telefondan kaldırılsın mı?"
+          }
+        }
+      }
+    },
+    "cloud.show": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show cloud sessions"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bulut oturumlarını göster"
+          }
+        }
+      }
+    },
+    "cloud.watch_only": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can only watch cloud sessions here. To answer or write, open the session in Claude."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bulut oturumlarını buradan yalnızca izleyebilirsin. Cevaplamak veya yazmak için oturumu Claude'da aç."
+          }
+        }
+      }
+    },
     "common.cancel": {
       "localizations": {
         "en": {
@@ -1901,6 +2077,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld not bekliyor."
+          }
+        }
+      }
+    },
+    "detail.open_in_claude": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in Claude"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude'da aç"
           }
         }
       }

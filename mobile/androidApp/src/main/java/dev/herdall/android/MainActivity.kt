@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
 import dev.herdall.android.ui.HerdallApp
+import dev.herdall.android.ui.pairing.isPairingLink
 import dev.herdall.android.ui.theme.HerdallTheme
 import dev.herdall.shared.model.parseSessionDeepLink
 
@@ -105,7 +106,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         val uri = intent?.data?.toString() ?: return
-        if (uri.startsWith("herdall://pair?")) {
+        if (isPairingLink(uri)) {
             intent.data = null
             vm.onDeepLinkReceived(uri)
             return

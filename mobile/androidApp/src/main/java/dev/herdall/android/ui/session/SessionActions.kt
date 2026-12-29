@@ -1,5 +1,6 @@
 package dev.herdall.android.ui.session
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
@@ -68,6 +69,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -91,10 +93,13 @@ import dev.herdall.android.ui.common.PrimaryButton
 import dev.herdall.android.ui.common.QuietButton
 import dev.herdall.android.ui.common.TonalButton
 import dev.herdall.android.ui.common.VoiceDictationButton
+import dev.herdall.android.ui.common.cloudPage
 import dev.herdall.android.ui.common.isLargeText
+import dev.herdall.android.ui.common.openExternalUrl
 import dev.herdall.android.ui.common.rememberOnDeviceVoiceDictator
 import dev.herdall.android.ui.handoff.HandoffActions
 import dev.herdall.android.ui.inbox.Reach
+import dev.herdall.android.ui.inbox.offlineLine
 import dev.herdall.shared.model.AnswerState
 import dev.herdall.shared.model.GateDecision
 import dev.herdall.shared.model.GatePromptKind
@@ -208,7 +213,7 @@ internal class SessionActionsState(
         get() = limitAdvice?.isWait == true
 
     val showsHandoffInline: Boolean
-        get() = session.isQuotaLimitError && !waitsForLimit
+        get() = session.isQuotaLimitError && !waitsForLimit && session.cloud == null
 
     @get:StringRes
     val onComputerLabel: Int
@@ -261,14 +266,28 @@ internal fun SessionActions(state: SessionActionsState, modifier: Modifier = Mod
                     )
                 }
             }
+            state.session.cloudPage?.let { OpenInClaude(it) }
         }
     }
+}
+
+/** A cloud session is answered at its own service: in the Claude app, or in the browser without it. */
+@Composable
+private fun OpenInClaude(url: String) {
+    val context = LocalContext.current
+    val failed = stringResource(R.string.cloud_open_failed)
+    PrimaryButton(
+        stringResource(R.string.cloud_open),
+        onClick = { if (!openExternalUrl(context, url)) Toast.makeText(context, failed, Toast.LENGTH_LONG).show() },
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /** The same words as above the list, so greyed out buttons have a reason. */
 @Composable
 private fun ReachLine(state: SessionActionsState) {
     val host = state.hostName?.ifBlank { null } ?: stringResource(R.string.your_computer)
+    val paired by state.vm.pairedHost.collectAsStateWithLifecycle()
     Row(
         Modifier
             .fillMaxWidth()
@@ -278,7 +297,7 @@ private fun ReachLine(state: SessionActionsState) {
     ) {
         Text(
             when (state.reach) {
-                Reach.OFFLINE -> stringResource(R.string.inbox_offline, host)
+                Reach.OFFLINE -> offlineLine(host, isCloud = paired?.isCloud == true)
                 Reach.REVOKED, Reach.UNPAIRED -> stringResource(R.string.session_phone_removed)
                 else -> stringResource(R.string.inbox_connecting, host)
             },

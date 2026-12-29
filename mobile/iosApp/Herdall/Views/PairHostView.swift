@@ -3,7 +3,7 @@ import HerdallShared
 import SwiftUI
 import UIKit
 
-/// Pairs a computer: scan its code, or paste the link. A link that opened the app is only filled in;
+/// Pairs a computer or adds the user's cloud sessions: scan the code, or paste the link. A link that opened the app is only filled in;
 /// pairing always takes a scan or a tap.
 struct PairHostView: View {
     @Environment(HerdallAppModel.self) private var model
@@ -30,6 +30,10 @@ struct PairHostView: View {
         }
     }
 
+    private var isCloudLink: Bool {
+        HerdallAppModel.isCloudLink(link.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -37,7 +41,7 @@ struct PairHostView: View {
                 if !cameFromLink { scanner }
                 linkSection
             }
-            .navigationTitle(L10n.settingsPair)
+            .navigationTitle(isCloudLink ? L10n.cloudAdd : L10n.settingsPair)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } }
@@ -132,7 +136,7 @@ struct PairHostView: View {
                     link = text
                     // After the change above has cleared the old message.
                     await Task.yield()
-                    isNotALink = !text.hasPrefix("herdall://pair?")
+                    isNotALink = !HerdallAppModel.isPairingLink(text)
                 }
             }
             .buttonBorderShape(.capsule)
@@ -153,7 +157,7 @@ struct PairHostView: View {
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
                 if isNotALink { Text(L10n.pairNotALink).foregroundStyle(Color.stateFailed) }
-                Text(L10n.pairConnectionFooter).foregroundStyle(Color.quietText)
+                Text(isCloudLink ? L10n.cloudAddFooter : L10n.pairConnectionFooter).foregroundStyle(Color.quietText)
             }
         }
     }
@@ -301,7 +305,7 @@ private final class QrScannerViewController: UIViewController, AVCaptureMetadata
               let obj = metadataObjects.first as? AVMetadataMachineReadableCodeObject,
               obj.type == .qr,
               let value = obj.stringValue,
-              value.hasPrefix("herdall://pair?")
+              HerdallAppModel.isPairingLink(value)
         else { return }
         callback(value)
     }

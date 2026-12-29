@@ -71,10 +71,7 @@ final class LiveActivityManager {
             hostId: hostId,
             canAnswer: canAnswer
         ) else {
-            lastActiveSessionKey = nil
-            if lastState != nil || !activeActivities().isEmpty {
-                endAll()
-            }
+            endIfRunning()
             return
         }
 
@@ -105,6 +102,11 @@ final class LiveActivityManager {
             }
             await self?.apply(state, hostName: snapshot.hostName)
         }
+    }
+
+    func endIfRunning() {
+        lastActiveSessionKey = nil
+        if lastState != nil || !activeActivities().isEmpty { endAll() }
     }
 
     func endAll() {

@@ -4,8 +4,14 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import dev.herdall.android.HerdallApplication
 import dev.herdall.shared.crypto.AndroidPlatformCrypto
+import dev.herdall.shared.model.PairedHostConfig
+import dev.herdall.shared.relay.AndroidFcmAlertPayload
 import dev.herdall.shared.relay.RelayEnvelopeCodec
 import dev.herdall.shared.storage.AndroidSecureHostStore
+
+/** A cloud machine hears up to two minutes later that the user muted a session, so this phone checks too. */
+internal fun PairedHostConfig.isMuted(payload: AndroidFcmAlertPayload): Boolean =
+    payload.sessionKey in cloud?.muted.orEmpty()
 
 /**
  * Receives end-to-end encrypted data-only FCM pushes from `relay.herdall.dev`.
@@ -42,6 +48,7 @@ class HerdallMessagingService : FirebaseMessagingService() {
                 deviceId = config.deviceId,
                 envelopeB64 = encB64,
             ) ?: continue
+            if (config.isMuted(payload)) return
 
             val notifier = (application as? HerdallApplication)?.runtime?.notifier
                 ?: HerdallNotifier(applicationContext)

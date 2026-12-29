@@ -118,8 +118,12 @@ internal fun ScreenshotScreen(vm: HerdallAndroidViewModel, draft: PendingInboxDr
         isDecoded = true
     }
 
+    val hosts by vm.pairedHosts.collectAsStateWithLifecycle()
+    val host by vm.pairedHost.collectAsStateWithLifecycle()
     val rows = remember(mission, seenOutcomes) {
         mission.inboxSections(seenOutcomes, System.currentTimeMillis()).flatMap { it.rows }
+            // The picture goes to the computer, where a cloud session cannot open it.
+            .filter { it.session.cloud == null }
     }
     var chosen by remember(draft.id) { mutableStateOf<String?>(null) }
     // The session it was taken for, then the first one in the list, until the user picks.
@@ -133,6 +137,8 @@ internal fun ScreenshotScreen(vm: HerdallAndroidViewModel, draft: PendingInboxDr
 
     val problem = when {
         isDemo -> null
+        host?.isCloud == true ->
+            if (hosts.all { it.isCloud }) R.string.screenshot_unpaired else R.string.screenshot_cloud
         connection is ConnectionState.Unpaired || connection is ConnectionState.Revoked -> R.string.screenshot_unpaired
         connection is ConnectionState.HostOffline -> R.string.screenshot_offline
         connection !is ConnectionState.Connected || !mission.isInitialLoaded -> R.string.screenshot_connecting

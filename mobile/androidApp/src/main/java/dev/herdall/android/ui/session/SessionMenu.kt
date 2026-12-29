@@ -39,9 +39,12 @@ import dev.herdall.shared.model.InboxRow
 import dev.herdall.shared.model.SessionSnapshot
 import dev.herdall.shared.model.SessionStatus
 
-/** Turns still open can be watched: one alert when this turn ends, however short it was. */
+/**
+ * Turns still open can be watched: one alert when this turn ends, however short it was. A cloud
+ * machine takes no such wish.
+ */
 internal val SessionSnapshot.canBeWatched: Boolean
-    get() = status == SessionStatus.RUNNING || status == SessionStatus.WAITING_INPUT
+    get() = cloud == null && (status == SessionStatus.RUNNING || status == SessionStatus.WAITING_INPUT)
 
 @Composable
 internal fun MenuEntry(text: String, icon: ImageVector, detail: String? = null, onClick: () -> Unit) {
@@ -85,6 +88,8 @@ internal fun SessionMenu(
     val session = state.session
     val vm = state.vm
     val key = session.sessionKey
+    val isCloud = session.cloud != null
+    if (isCloud && !isListed && nextRequest == null) return
     var open by remember { mutableStateOf(false) }
     fun run(action: () -> Unit): () -> Unit = {
         open = false
@@ -122,7 +127,7 @@ internal fun SessionMenu(
             if (state.box.noteMode != null && (!state.box.isAvailable || state.session.canChooseNoteTime)) {
                 MenuEntry(stringResource(R.string.menu_write_note), Icons.Outlined.EditNote, onClick = run(onWriteNote))
             }
-            if (!state.showsHandoffInline) {
+            if (!state.showsHandoffInline && !isCloud) {
                 MenuEntry(
                     stringResource(R.string.menu_handoff),
                     Icons.Outlined.SwapHoriz,
@@ -155,7 +160,10 @@ internal fun SessionMenu(
                     onClick = run { vm.muteSession(key, !session.muted) },
                 )
             }
-            MenuEntry(stringResource(R.string.menu_activity_log), Icons.Outlined.History, onClick = run(onOpenLog))
+            // The cloud keeps only the last state of a session, no events.
+            if (!isCloud) {
+                MenuEntry(stringResource(R.string.menu_activity_log), Icons.Outlined.History, onClick = run(onOpenLog))
+            }
             if (isListed && session.canDismiss) {
                 MenuEntry(
                     stringResource(R.string.menu_dismiss),
