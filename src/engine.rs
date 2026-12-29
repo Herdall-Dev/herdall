@@ -226,7 +226,7 @@ enum ActorCmd {
         only: Option<String>,
         reply: oneshot::Sender<Vec<(SessionSnapshot, SessionHost)>>,
     },
-    ListQuietHosts {
+    ListSessionHosts {
         reply: oneshot::Sender<Vec<(SessionSnapshot, SessionHost)>>,
     },
     SetOpenSessions {
@@ -1242,10 +1242,10 @@ impl SessionEngine {
     }
 
     /// Every session that is not working, listed or not.
-    pub async fn list_quiet_hosts(&self) -> Result<Vec<(SessionSnapshot, SessionHost)>> {
+    pub async fn list_session_hosts(&self) -> Result<Vec<(SessionSnapshot, SessionHost)>> {
         let (tx, rx) = oneshot::channel();
         self.cmd_tx
-            .send(ActorCmd::ListQuietHosts { reply: tx })
+            .send(ActorCmd::ListSessionHosts { reply: tx })
             .await
             .map_err(|_| anyhow!("session actor closed"))?;
         rx.await.map_err(|_| anyhow!("session actor dropped reply"))
@@ -1700,11 +1700,10 @@ impl ActorState {
             ActorCmd::ListReplyHosts { only, reply } => {
                 let _ = reply.send(self.list_reply_hosts(only));
             }
-            ActorCmd::ListQuietHosts { reply } => {
-                let _ = reply.send(self.hosts_of(|key, s| {
-                    !matches!(s.status, SessionStatus::Running | SessionStatus::WaitingInput)
-                        && !self.child_to_parent.contains_key(key)
-                }));
+            ActorCmd::ListSessionHosts { reply } => {
+                // Working ones too: one that waited too long goes stale in a sweep, and must be
+                // known as open by then.
+                let _ = reply.send(self.hosts_of(|key, _| !self.child_to_parent.contains_key(key)));
             }
             ActorCmd::SetOpenSessions { open, now_ms, reply } => {
                 self.handle_set_open_sessions(open, now_ms);
@@ -5939,8 +5938,15 @@ impl ActorState {
                 folded_into_parent: false,
             });
         } else {
-            if self.is_session_visible(&candidate, now_ms) {
+            let is_visible = self.is_session_visible(&candidate, now_ms);
+            if is_visible {
                 self.retired_from_stream.remove(&session_key);
+            }
+            // Pinning makes it news again, unpinning ends that: said with this very change.
+            if is_visible && !self.is_news(&candidate, now_ms) {
+                self.kept_open.insert(session_key.clone(), candidate.last_event_at_ms);
+            } else {
+                self.kept_open.remove(&session_key);
             }
             self.emit_stream_event(StreamEvent::SessionUpdated {
                 daemon_epoch: self.daemon_epoch.clone(),
@@ -10187,6 +10193,12 @@ mod tests {
         engine.sweep_stale(t0 + day).await.unwrap();
         told();
 
+        // Pinning old news makes it news at once, and unpinning takes that back.
+        engine.set_session_pref("claude:failed".into(), Some(true), None, false, t0 + day).await.unwrap();
+        assert_eq!(told(), [gone("failed")]);
+        engine.set_session_pref("claude:failed".into(), Some(false), None, false, t0 + day).await.unwrap();
+        assert_eq!(told(), [kept("failed")]);
+
         // The user's own "remove from list" beats an open window, until the next turn.
         engine.set_session_pref("claude:done".into(), None, None, true, t0 + day).await.unwrap();
         engine.sweep_stale(t0 + day).await.unwrap();
@@ -10201,6 +10213,31 @@ mod tests {
         engine.shutdown_and_drain().await;
         let again = SessionEngine::start(SqliteStore::open_writer(&db).unwrap()).unwrap();
         assert!(!again.get_session("claude:failed".into()).await.unwrap().unwrap().kept_open);
+    }
+
+    #[tokio::test]
+    async fn a_request_that_waited_too_long_stays_listed_while_its_window_is_open() {
+        let tmp = TempDir::new().unwrap();
+        let engine = SessionEngine::start(SqliteStore::open_writer(&tmp.path().join("w.db")).unwrap()).unwrap();
+        let t0 = 2_000_000_000_000i64;
+        for event in ["UserPromptSubmit", "PermissionRequest"] {
+            let payload = json!({
+                "session_id": "w", "cwd": "/tmp/demo", "hook_event_name": event,
+                "prompt": "Fix the parser", "tool_name": "Bash", "tool_input": {"command": "ls"}
+            });
+            engine.ingest_and_wait(raw_env(AgentKind::Claude, event, t0, payload)).await.unwrap();
+        }
+        let hosts = engine.list_session_hosts().await.unwrap();
+        assert_eq!(hosts.len(), 1, "looked at while it still waits");
+        assert_eq!(hosts[0].0.status, SessionStatus::WaitingInput);
+        engine.set_open_sessions(HashSet::from(["claude:w".to_string()]), t0).await.unwrap();
+        let mut rx = engine.subscribe();
+        engine.sweep_stale(t0 + 61 * 60_000).await.unwrap();
+        while let Ok(ev) = rx.try_recv() {
+            assert!(!matches!(ev, StreamEvent::SessionRemoved { .. }));
+        }
+        let (_, list) = engine.list_sessions(false, t0 + 61 * 60_000).await.unwrap();
+        assert_eq!((list[0].status, list[0].kept_open), (SessionStatus::Stale, true));
     }
 
     #[tokio::test]

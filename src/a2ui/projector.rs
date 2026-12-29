@@ -266,6 +266,7 @@ pub struct MissionControlProjector {
     last_flight_log: DailyFlightLog,
     last_host_power: Option<HostPowerState>,
     last_seq: u64,
+    knows_kept_open: bool,
 }
 
 impl MissionControlProjector {
@@ -288,7 +289,14 @@ impl MissionControlProjector {
             last_flight_log: DailyFlightLog::default(),
             last_host_power: None,
             last_seq: 0,
+            knows_kept_open: false,
         }
+    }
+
+    /// Whether this app said that it files old news of open windows under "Earlier". Apps before
+    /// 1.3 would show an old failure as a new one for days, so they do not get those sessions.
+    pub fn set_knows_kept_open(&mut self, knows: bool) {
+        self.knows_kept_open = knows;
     }
 
     pub fn watched_detail_session(&self) -> Option<&str> {
@@ -356,7 +364,9 @@ impl MissionControlProjector {
     ) -> A2uiMessage {
         self.sessions.clear();
         for s in sessions {
-            self.sessions.insert(s.session_key.clone(), s);
+            if self.knows_kept_open || !s.kept_open {
+                self.sessions.insert(s.session_key.clone(), s);
+            }
         }
         self.last_summary = compute_summary(&self.sessions);
         self.last_attention = compute_attention(&self.sessions);
@@ -400,6 +410,21 @@ impl MissionControlProjector {
                     flight_log.clone(),
                     host_power.clone(),
                 )]
+            }
+            StreamEvent::SessionUpdated { daemon_epoch, seq, session, .. }
+                if session.kept_open && !self.knows_kept_open =>
+            {
+                if !self.sessions.contains_key(&session.session_key) {
+                    let mut msgs = Vec::new();
+                    self.push_derived_deltas(*seq, &mut msgs);
+                    return msgs;
+                }
+                self.apply_stream_event(&StreamEvent::SessionRemoved {
+                    daemon_epoch: daemon_epoch.clone(),
+                    seq: *seq,
+                    session_key: session.session_key.clone(),
+                    folded_into_parent: false,
+                })
             }
             StreamEvent::SessionUpdated {
                 seq,
@@ -865,6 +890,39 @@ mod tests {
                 .as_ref()
                 .is_some_and(|u| u.path == "/milestones")
         }));
+    }
+
+    #[test]
+    fn an_older_app_never_gets_old_news_of_an_open_window() {
+        let session = |key: &str, kept_open: bool| -> SessionSnapshot {
+            serde_json::from_value(json!({
+                "session_key": key, "agent": "claude", "surface": "cli", "project_name": "demo", "status": "error",
+                "seq": 1, "turn_seq": 1, "started_at_ms": 1, "status_changed_at_ms": 1, "last_event_at_ms": 1,
+                "kept_open": kept_open
+            }))
+            .unwrap()
+        };
+        let update = |seq: u64, key: &str| StreamEvent::SessionUpdated {
+            daemon_epoch: "e".into(),
+            seq,
+            session: Box::new(session(key, true)),
+            flight_log: None,
+        };
+        for knows in [false, true] {
+            let mut proj = MissionControlProjector::new("Mac", "e", None);
+            proj.set_knows_kept_open(knows);
+            let first = proj.reset_with_snapshot(1, vec![session("a", false), session("b", true)], vec![]);
+            let first = serde_json::to_value(&first).unwrap();
+            let listed = first["createSurface"]["dataModel"]["sessions"].as_object().unwrap().len();
+            assert_eq!(listed, if knows { 2 } else { 1 });
+            // News that gets old leaves the list of an older app, once.
+            let value_of = |msgs: Vec<A2uiMessage>, path: &str| {
+                msgs.into_iter().filter_map(|m| m.update_data_model).find(|u| u.path == path).map(|u| u.value)
+            };
+            let left = value_of(proj.apply_stream_event(&update(2, "a")), "/sessions/a").unwrap();
+            assert_eq!(serde_json::to_value(left).unwrap().is_null(), !knows);
+            assert_eq!(value_of(proj.apply_stream_event(&update(3, "a")), "/sessions/a").is_some(), knows);
+        }
     }
 
     #[test]

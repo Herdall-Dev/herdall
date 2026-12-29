@@ -181,7 +181,7 @@ async fn open_now(
     mut desktop: ClaudeDesktop,
     now_ms: i64,
 ) -> Result<(HashSet<String>, ClaudeDesktop)> {
-    let sessions = desk.engine.list_quiet_hosts().await?;
+    let sessions = desk.engine.list_session_hosts().await?;
     let desk = desk.clone();
     Ok(tokio::task::spawn_blocking(move || {
         let in_desktop = |s: &SessionSnapshot| s.agent == AgentKind::Claude && s.surface == AgentSurface::Desktop;

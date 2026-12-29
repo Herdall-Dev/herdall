@@ -170,6 +170,9 @@ struct A2uiStreamQuery {
     since_seq: Option<u64>,
     #[serde(default)]
     detail_session: Option<String>,
+    /// The app knows `SessionSnapshot.kept_open`.
+    #[serde(default)]
+    kept_open: bool,
 }
 
 #[derive(Deserialize)]
@@ -799,6 +802,7 @@ async fn a2ui_stream_handler(
         state.engine.daemon_epoch(),
         q.detail_session.clone(),
     );
+    projector.set_knows_kept_open(q.kept_open);
     let init_msg = projector.reset_with_snapshot_full(
         init_seq,
         init_sessions,

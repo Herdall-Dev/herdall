@@ -1035,7 +1035,7 @@ impl ApnsDispatcher {
         let now_ms = Utc::now().timestamp_millis();
         if let Ok((_, mut initial_sessions)) = engine.list_sessions(false, now_ms).await {
             alerted_transitions.extend(alert_keys(&initial_sessions, long_turn_secs));
-            initial_sessions.retain(|s| !s.kept_open);
+            take_old_news(&mut initial_sessions);
             if let Some(st) =
                 project_live_surface_for_apns(&initial_sessions, &self.host_name, None, now_ms)
             {
@@ -1278,7 +1278,8 @@ impl ApnsDispatcher {
         let long_turn_secs = self.current_long_turn_secs();
         let current_alert_keys = alert_keys(&visible_sessions, long_turn_secs);
         // Old news of an open window rings nobody and keeps no Live Activity up.
-        visible_sessions.retain(|s| !s.kept_open);
+        let old_news = take_old_news(&mut visible_sessions);
+        alerted_transitions.extend(alert_keys(&old_news, long_turn_secs));
         let Ok((_, all_sessions)) = engine.list_sessions(true, now_ms).await else {
             return;
         };
@@ -1973,6 +1974,13 @@ fn is_user_canceled_reason(reason: Option<&str>) -> bool {
             "user_canceled" | "user_cancelled" | "canceled" | "cancelled"
         )
     })
+}
+
+/// Takes the sessions out that are only listed because they are still open.
+fn take_old_news(sessions: &mut Vec<SessionSnapshot>) -> Vec<SessionSnapshot> {
+    let (old, news) = std::mem::take(sessions).into_iter().partition(|s| s.kept_open);
+    *sessions = news;
+    old
 }
 
 /// What a phone may already have been told. Old news counts too: pinned, it is news again, and
@@ -3294,7 +3302,10 @@ mod tests {
         let first = alert_keys(std::slice::from_ref(&failed), 60);
         assert_eq!(first.len(), 1);
         failed.kept_open = true;
-        assert_eq!(alert_keys(&[failed], 60), first, "pinning it later must not ring again");
+        let mut listed = vec![failed];
+        let old = take_old_news(&mut listed);
+        assert!(listed.is_empty());
+        assert_eq!(alert_keys(&old, 60), first, "pinning it later must not ring again");
     }
 
     #[test]

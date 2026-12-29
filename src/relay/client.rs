@@ -2278,22 +2278,35 @@ async fn handle_c2h(
             true
         }
         "history_req" => {
-            let call_id = inner.get("call_id").and_then(Value::as_str).unwrap_or("");
+            let call_id = inner.get("call_id").and_then(Value::as_str).unwrap_or("").to_string();
             let before_ms = inner.get("before_ms").and_then(Value::as_i64);
-            let page = crate::open_sessions::history(&ctx.replies, before_ms, Utc::now().timestamp_millis()).await;
-            let reply = match page {
-                Ok(page) => fitted_history_reply(conn_id, call_id, page),
-                Err(_) => json!({
+            let failed = |call_id: &str, code: &str| {
+                json!({
                     "t": "history_res",
                     "call_id": call_id,
                     "ok": false,
                     "error": "history unavailable",
-                    "error_code": phone_error::FAILED,
-                }),
+                    "error_code": code,
+                })
             };
-            if let Some(sess) = active_clients.get_mut(conn_id) {
-                return send_encrypted_inner(ws_tx, conn_id, sess, &reply).await;
-            }
+            // Looks at the process of each session: never on the connection's own loop.
+            let Ok(permit) = fp_res_tx.clone().try_reserve_owned() else {
+                let reply = failed(&call_id, phone_error::TOO_BUSY);
+                if let Some(sess) = active_clients.get_mut(conn_id) {
+                    return send_encrypted_inner(ws_tx, conn_id, sess, &reply).await;
+                }
+                return true;
+            };
+            let desk = ctx.replies.clone();
+            let (conn_id, device_id) = (conn_id.to_string(), device_id.to_string());
+            tokio::spawn(async move {
+                let page = crate::open_sessions::history(&desk, before_ms, Utc::now().timestamp_millis()).await;
+                let reply = match page {
+                    Ok(page) => fitted_history_reply(&conn_id, &call_id, page),
+                    Err(_) => failed(&call_id, phone_error::FAILED),
+                };
+                permit.send((conn_id, device_id, reply));
+            });
             true
         }
         "handoff_req" => {
@@ -2497,6 +2510,7 @@ async fn handle_inner_hello(
         .get("include_ended")
         .and_then(Value::as_bool)
         .unwrap_or(false);
+    let knows_kept_open = inner.get("kept_open").and_then(Value::as_bool).unwrap_or(false);
     let detail_session = inner
         .get("detail_session")
         .and_then(Value::as_str)
@@ -2591,6 +2605,7 @@ async fn handle_inner_hello(
         sess.authenticated = true;
         sess.include_ended = include_ended;
         sess.last_sent_key = Some((seq, 1));
+        sess.projector.set_knows_kept_open(knows_kept_open);
         let _ = sess.projector.set_detail_session(detail_session.clone());
         let init_inner = build_bounded_mission_snapshot_inner(
             &mut sess.projector,
