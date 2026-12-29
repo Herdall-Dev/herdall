@@ -79,7 +79,7 @@
             "name": "Can the relay read my live sessions, file previews or approvals?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "No. It can read the text of iPhone alerts and Live Activities, but it doesn’t store or log it. Run herdall relay privacy on to hide the details."
+              "text": "No. It can read the text of iPhone alerts and Live Activities, but it doesn’t store or log it. Run herdall relay privacy on to hide the details. Cloud sessions, which are off by default, work differently: the relay keeps them sealed for up to 7 days."
             }
           },
           {
@@ -135,6 +135,15 @@
       <p>The admin API, which changes settings and pairs phones, only listens on <code>127.0.0.1</code>.</p>
       <p>The relay stores a key to recognize your computer, connection counters and a record of phones you’ve revoked. It deletes them after 30 days without use.</p>
 
+      <h2 id="cloud-sessions">Cloud sessions</h2>
+      <p>Off by default. If you turn on <a href="/docs/cloud-sessions">cloud sessions</a>, the relay also keeps the last state of up to 40 of them for up to 7 days, because the cloud machine sleeps soon after a turn.</p>
+      <ul>
+        <li><strong>They’re sealed with AES-256-GCM</strong> on the cloud machine, and the relay can’t open them. The key stays on your devices and in the variable of your cloud environment.</li>
+        <li><strong>The variable in the cloud environment can add sessions, not read them.</strong> It can also send alerts to your phones. The phone link can read everything, so keep it to yourself.</li>
+        <li><strong>Nothing goes back.</strong> Herdall can’t answer or write to a cloud session.</li>
+        <li><strong>To delete everything,</strong> run <code>herdall cloud off</code>. That closes the link for every device and machine at once.</li>
+      </ul>
+
       <h2>What stays on your computer</h2>
       <p>For the handoff brief, Herdall keeps your messages to an agent and the agent’s last answers in <code>~/.herdall/</code> for up to 7 days. Known kinds of secrets are stripped first. The <a href="/privacy">privacy policy</a> has the details.</p>
 
@@ -188,7 +197,7 @@ herdall relay url https://your-relay.example.com</code></pre>
         <details>
           <summary>Can the relay read my live sessions, file previews or approvals?</summary>
           <div class="faq-body">
-            <p>No. It can read the text of iPhone alerts and Live Activities, but it doesn’t store or log it. Run herdall relay privacy on to hide the details.</p>
+            <p>No. It can read the text of iPhone alerts and Live Activities, but it doesn’t store or log it. Run herdall relay privacy on to hide the details. Cloud sessions, which are off by default, work differently: the relay keeps them sealed for up to 7 days.</p>
           </div>
         </details>
         <details>
@@ -202,6 +211,7 @@ herdall relay url https://your-relay.example.com</code></pre>
         <h2 id="related-heading">Read next</h2>
         <ul class="related-links">
           <li><a href="/privacy">Privacy policy</a></li>
+          <li><a href="/docs/cloud-sessions">See your cloud sessions in Herdall</a></li>
           <li><a href="/docs/linux-vps">Herdall on a Linux server</a></li>
           <li><a href="/compare">How Herdall compares</a></li>
         </ul>

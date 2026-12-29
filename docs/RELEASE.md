@@ -34,7 +34,10 @@ Prerequisites: Cloudflare Workers Paid plan (for SQLite Durable Objects + Rate L
    npm --prefix relay test && npm --prefix relay run typecheck
    npx --prefix relay wrangler deploy --config relay/wrangler.toml
    curl -sSf https://relay.herdall.dev/health
+   # Cloud boards (migration v2, class CloudBoard) are there when this prints 401, not 404 or 503
+   curl -s -o /dev/null -w '%{http_code}\n' "https://relay.herdall.dev/v1/cloud/$(printf 'A%.0s' $(seq 43))/sessions"
    ```
+   Deploy the relay before the apps and the daemon that need it. For the first release with cloud sessions, publish the Linux tarballs next: the setup script of a cloud environment installs the latest release.
 
 ---
 
@@ -43,7 +46,7 @@ Prerequisites: Cloudflare Workers Paid plan (for SQLite Durable Objects + Rate L
 The `site/` directory is a zero-dependency static site deployed on Cloudflare Workers Static Assets (`html_handling: "drop-trailing-slash"`, `not_found_handling: "404-page"`):
 - `https://herdall.dev/` (Overview, interactive approval demo, install steps)
 - `https://herdall.dev/agents` + `/agents/{claude-code,codex-cli,antigravity,gemini-cli,cursor,opencode,windsurf,cline}`
-- `https://herdall.dev/compare`, `/features/baton-pass`, `/docs/linux-vps`, `/security`, `/changelog`
+- `https://herdall.dev/compare`, `/features/baton-pass`, `/docs/linux-vps`, `/docs/cloud-sessions` (with the first release that has them), `/security`, `/changelog`
 - `https://herdall.dev/privacy` (App Store & Play Store Privacy Policy URL)
 - `https://herdall.dev/support` (App Store Support URL & FAQ)
 - Crawl & GEO assets: `robots.txt`, `sitemap.xml`, `llms.txt`, `llms-full.txt`, `404.html`, `og-image.png`, `site.webmanifest`, and `site/_headers` (Strict CSP, HSTS, `Cache-Control`, `Referrer-Policy: strict-origin-when-cross-origin`)
@@ -104,7 +107,7 @@ In Cloudflare Dashboard (`herdall.dev` zone):
    - **Privacy Policy URL:** `https://herdall.dev/privacy`
    - **Support URL:** `https://herdall.dev/support`
    - **App Review Demo Notes:** Tell Apple reviewers they can tap **Try it with sample data** on the first screen to explore all features (answering requests, results, handoff, limits) offline without pairing a computer.
-   - **App Privacy Nutrition Label:** Data Not Linked to You → Device ID (anonymous random push token) for App Functionality only; Zero Tracking.
+   - **App Privacy Nutrition Label:** Data Not Linked to You → Device ID (anonymous random push token) for App Functionality only; Zero Tracking. A phone that shows cloud sessions itself also leaves this token, sealed, at the relay for up to 60 days. Check the label against `PRIVACY.md` before the first release with cloud sessions.
 
 ---
 
@@ -134,5 +137,5 @@ In Cloudflare Dashboard (`herdall.dev` zone):
 5. **Google Play Console Metadata:**
    - Upload `mobile/androidApp/build/outputs/bundle/release/androidApp-release.aab`
    - **Privacy Policy URL:** `https://herdall.dev/privacy`
-   - **Data Safety Form:** Device or other IDs (FCM push token, App Functionality, encrypted in transit, not shared, user can delete via Unpair/Revoke).
+   - **Data Safety Form:** Device or other IDs (FCM push token, App Functionality, encrypted in transit, not shared, user can delete via Unpair/Revoke). For cloud sessions the relay keeps the token sealed for up to 60 days; check the form against `PRIVACY.md` before the first release that has them.
    - **Background Alerts:** Delivered strictly via E2EE Firebase Cloud Messaging (`HerdallMessagingService`); zero foreground service permissions required.

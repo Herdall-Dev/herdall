@@ -57,6 +57,18 @@ Off by default. When it's on, a message typed in Herdall goes into the session t
 - If the session is closed, Herdall can continue it in a new run with Claude Code, Codex and Gemini CLI.
 - `herdall replies` shows whether it's on, which phones may reply and which agents take replies.
 
+## Cloud sessions
+
+Off by default. Claude Code sessions on the web can appear in the same list. They can only be watched: to answer or write, open the session in Claude.
+
+- `herdall cloud on` turns it on and prints what the cloud environment needs at claude.ai/code: `relay.herdall.dev` as an allowed domain, the variable `HERDALL_CLOUD_LINK` and a setup script.
+- `--show computer` (the default) lists them on this computer and the phones paired with it, while it is on. `--show phone` lists them on the phone itself, also while the computer is off, and prints a QR code for it. `--show both` does both. `herdall cloud show <place>` changes it later.
+- The cloud machine sleeps a few minutes after a turn. Its session then shows as finished and stays in the list for 24 hours, or as long as it is pinned.
+- The relay keeps the last state of up to 40 sessions, sealed, for up to 7 days, and the alert handle (never the push token) and mutes of each phone that reads them for up to 60 days. The variable can add sessions but not read them. The phone link can.
+- `herdall cloud off` ends the link everywhere and deletes all of that at once.
+
+Details: https://herdall.dev/docs/cloud-sessions
+
 ## Privacy and security
 
 Live sessions, approvals and file previews are end-to-end encrypted between the computer and the phone. iPhone alerts and Live Activities are the exception: the session title, status, computer name and a short summary, such as the current command, pass through the relay and Apple as readable text. Low-limit alerts carry the agent name, how much is left and the reset time the same way. The relay does not store or log them. `herdall relay privacy on` hides the details.
@@ -67,6 +79,7 @@ Live sessions, approvals and file previews are end-to-end encrypted between the 
 - Android alerts are end-to-end encrypted.
 - You can run your own relay on Cloudflare, or turn it off with `herdall relay disable`. Either way, alerts stop when the phone app is closed.
 - File previews are off by default. Text is redacted. Images are sent as they are.
+- Cloud sessions are the only session content the relay keeps, and only if you turn them on.
 
 Details: https://herdall.dev/security
 
@@ -99,6 +112,7 @@ On zsh, write the PATH line to `~/.zshrc`. Restart agent sessions that are alrea
 - `herdall handoff --copy`: copies a handoff brief
 - `herdall devices list` and `herdall devices revoke <id>`: paired phones
 - `herdall relay status`, `enable`, `disable`, `privacy on`, `url <url>`: the relay
+- `herdall cloud on`, `show <place>`, `add "<link>"` and `off`: sessions on cloud machines
 - `herdall setup --dry-run`: lists the hooks it would add
 - `herdall uninstall-hooks`: removes Herdall's own hook entries
 

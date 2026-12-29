@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#e4eae7">
+  <meta name="apple-itunes-app" content="app-id=6845359298">
+  <title>See Claude Code cloud sessions in Herdall | Herdall</title>
+  <meta name="description" content="Show Claude Code sessions from the web in Herdall, on your computer, on your phone while the computer is off, or on both. Setup, limits and what the relay keeps.">
+  <link rel="canonical" href="https://herdall.dev/docs/cloud-sessions">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Herdall">
+  <meta property="og:title" content="See Claude Code cloud sessions in Herdall | Herdall">
+  <meta property="og:description" content="Show Claude Code sessions from the web in Herdall, on your computer, on your phone while the computer is off, or on both. Setup, limits and what the relay keeps.">
+  <meta property="og:url" content="https://herdall.dev/docs/cloud-sessions">
+  <meta property="og:image" content="https://herdall.dev/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="See Claude Code cloud sessions in Herdall | Herdall">
+  <meta name="twitter:description" content="Show Claude Code sessions from the web in Herdall, on your computer, on your phone while the computer is off, or on both. Setup, limits and what the relay keeps.">
+  <meta name="twitter:image" content="https://herdall.dev/og-image.png">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/schibsted-grotesk.woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css?v=70f8b98a73">
+  <script src="/app.js?v=fd6acf9d13" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Home",
+            "item": "https://herdall.dev/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Docs",
+            "item": "https://herdall.dev/docs/linux-vps"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "Cloud sessions",
+            "item": "https://herdall.dev/docs/cloud-sessions"
+          }
+        ]
+      },
+      {
+        "@type": "TechArticle",
+        "@id": "https://herdall.dev/docs/cloud-sessions#article",
+        "headline": "See your cloud sessions in Herdall",
+        "name": "See Claude Code cloud sessions in Herdall | Herdall",
+        "description": "Show Claude Code sessions from the web in Herdall, on your computer, on your phone while the computer is off, or on both. Setup, limits and what the relay keeps.",
+        "url": "https://herdall.dev/docs/cloud-sessions",
+        "datePublished": "2026-12-29",
+        "dateModified": "2026-12-29",
+        "author": {
+          "@id": "https://herdall.dev/#organization"
+        },
+        "publisher": {
+          "@id": "https://herdall.dev/#organization"
+        },
+        "about": {
+          "@id": "https://herdall.dev/#software"
+        },
+        "isPartOf": {
+          "@id": "https://herdall.dev/#website"
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+
+    <header class="site-header wrap">
+      <a href="/" class="brand"><img src="/favicon.svg" alt="" width="32" height="32">Herdall</a>
+      <nav class="site-nav" aria-label="Main">
+        <a class="nav-wide" href="/agents">Agents</a>
+        <a class="nav-wide" href="/guides" aria-current="page">Guides</a>
+        <a class="nav-wide" href="/security">Security</a>
+        <a class="nav-wide" href="/changelog">Changelog</a>
+        <a href="https://github.com/Herdall-Dev/herdall">GitHub</a>
+        <a class="nav-install" href="/#install">Install</a>
+      </nav>
+    </header>
+
+  <main>
+    <article class="wrap page">
+      <div class="prose">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <ol>
+          <li><a href="/">Home</a></li>
+          <li><a href="/docs/linux-vps">Docs</a></li>
+          <li aria-current="page">Cloud sessions</li>
+        </ol>
+      </nav>
+
+      <h1 id="main-content" tabindex="-1">See your cloud sessions in Herdall</h1>
+      <p class="page-lead">Claude Code sessions on the web can appear in the same list as the ones on your computer. You choose where: on your computer, on your phone even while the computer is off, or on both. It’s off until you turn it on.</p>
+      <p class="meta-note">Updated December 29, 2026</p>
+
+      
+      <h2>Turn it on</h2>
+      <p>Run this on your computer:</p>
+      <figure class="code-figure">
+        <div class="code-figure-head">
+          <figcaption id="cloud-on-caption">Turn cloud sessions on</figcaption>
+          <button type="button" class="copy-button" command="--copy" commandfor="cloud-on-code" aria-label="Copy Turn cloud sessions on"><span data-copy-label>Copy</span></button><span class="visually-hidden" role="status"></span>
+        </div>
+        <pre role="region" aria-labelledby="cloud-on-caption" tabindex="0"><code id="cloud-on-code">herdall cloud on</code></pre>
+      </figure>
+      <ul>
+        <li>As it is, the sessions appear on this computer and on the phones paired with it, while it’s on.</li>
+        <li>Add <code>--show phone</code> to see them on the phone itself, also while the computer is off.</li>
+        <li>Add <code>--show both</code> for both.</li>
+      </ul>
+      <p>The command prints three things for your cloud environment. Open <a href="https://claude.ai/code">claude.ai/code</a>, edit the environment and fill them in:</p>
+      <ol>
+        <li><strong>Network access:</strong> choose Limited and add <code>relay.herdall.dev</code> to the allowed domains. Leave <strong>Allow package managers</strong> on, because the setup script downloads Herdall from GitHub.</li>
+        <li><strong>Environment variables:</strong> paste the line that starts with <code>HERDALL_CLOUD_LINK=</code>.</li>
+        <li><strong>Setup script:</strong> paste the two lines that install Herdall there.</li>
+      </ol>
+      <p>New sessions in that environment then appear by themselves. One link works for all your environments.</p>
+
+      <h2>Add your phone</h2>
+      <p>With <code>phone</code> or <code>both</code>, the command also prints a QR code. Scan it with Herdall on your phone. The phone then has an entry named <strong>Cloud</strong> next to your computers.</p>
+      <p>Whoever has this code can read your cloud sessions, so don’t share it. To use it on another computer, copy the link under the code, run <code>herdall cloud add</code> there and paste the link when it asks.</p>
+
+      <h2>Change where they appear</h2>
+      <ul>
+        <li><code>herdall cloud</code> says whether it’s on and where the sessions appear.</li>
+        <li><code>herdall cloud show both</code> changes it. Use <code>computer</code> or <code>phone</code> for only one.</li>
+        <li><code>herdall cloud on</code> prints the values, and the phone’s QR code, again.</li>
+      </ul>
+      <p>Going back to <code>computer</code> doesn’t take the link from a phone that has it. Remove the Cloud entry on the phone too.</p>
+
+      <h2>What you can’t do</h2>
+      <ul>
+        <li><strong>You can only watch.</strong> To answer or write, open the session in Claude. In Herdall you can pin, mute and remove it.</li>
+        <li><strong>The cloud machine sleeps a few minutes after a turn.</strong> Herdall then shows the session as finished. It stays in the list for 24 hours, or as long as you pin it.</li>
+        <li><strong>Alerts come from one place.</strong> With <code>phone</code> or <code>both</code>, the cloud machine sends them, and only to phones that scanned the code. Otherwise your computer sends them while it’s on.</li>
+        <li><strong>There’s no Live Activity</strong> for sessions your phone reads itself.</li>
+        <li><strong>Claude Code only.</strong> Other agents’ cloud sessions don’t appear.</li>
+      </ul>
+
+      <h2 id="what-the-relay-keeps">What the relay keeps</h2>
+      <p>Sessions on your own computer only pass through our relay. A cloud machine isn’t there when your phone asks, so if you turn this on, the relay keeps:</p>
+      <ul>
+        <li>The last state of up to 40 sessions, sealed on the cloud machine, for up to 7 days.</li>
+        <li>For each phone that reads them, where its alerts go and the sessions you muted, also sealed, for up to 60 days. This never includes the phone’s push token. Your computer adds what you muted there and whether alerts hide details.</li>
+        <li>When each of these was written, its size and number, and IDs that don’t name you.</li>
+      </ul>
+      <p>The relay can’t open what’s sealed. The key stays on your devices and in the variable of your cloud environment, and is never sent to the relay.</p>
+      <p>The variable in your environment can add sessions to your list and send alerts to your phones, until you turn cloud sessions off. It can’t read sessions. Everyone who uses that environment can see it, so don’t put it into one you share. iPhone alerts from a cloud machine pass through the relay and Apple as readable text. <strong>Hide details in iPhone alerts</strong> on your computer applies to them too, within a few minutes.</p>
+
+      <h2>Turn it off</h2>
+      <figure class="code-figure">
+        <div class="code-figure-head">
+          <figcaption id="cloud-off-caption">Turn cloud sessions off</figcaption>
+          <button type="button" class="copy-button" command="--copy" commandfor="cloud-off-code" aria-label="Copy Turn cloud sessions off"><span data-copy-label>Copy</span></button><span class="visually-hidden" role="status"></span>
+        </div>
+        <pre role="region" aria-labelledby="cloud-off-caption" tabindex="0"><code id="cloud-off-code">herdall cloud off</code></pre>
+      </figure>
+      <p>This ends the link for every device and cloud machine, and deletes everything above from the relay at once. A mark that the link is closed stays for 60 days. If the relay can’t be reached, the command says so and the link still works, so run it again. Then delete the variable and the setup script from your cloud environment.</p>
+    
+      
+      <section aria-labelledby="related-heading">
+        <h2 id="related-heading">Read next</h2>
+        <ul class="related-links">
+          <li><a href="/privacy">Privacy policy</a></li>
+          <li><a href="/security">What Herdall can see, and what it can’t</a></li>
+          <li><a href="/agents/claude-code">Herdall with Claude Code</a></li>
+        </ul>
+      </section>
+      </div>
+    </article>
+  </main>
+
+  <div class="closing">
+    <section class="wrap closing-inner" aria-labelledby="closing-heading">
+      <div class="closing-row">
+        <h2 id="closing-heading" class="display">Try it on the agent you have open.</h2>
+        <div class="cmd cmd-long">
+          <code id="closing-brew">brew install --cask herdall-dev/tap/herdall</code>
+          <button type="button" class="copy-button" command="--copy" commandfor="closing-brew" aria-label="Copy the Homebrew command"><span data-copy-label>Copy</span></button><span class="visually-hidden" role="status"></span>
+        </div>
+      </div>
+      <p class="closing-note">Apple Silicon, macOS 14 or later. <a class="tap" href="/docs/linux-vps">Install on Linux</a></p>
+    </section>
+    <footer class="site-footer wrap">
+      <span>Herdall 1.3.0, 29 December 2026. MIT licensed.</span>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="/agents">Agents</a>
+        <a href="/compare">Compare</a>
+        <a href="/guides">Guides</a>
+        <a href="/security">Security</a>
+        <a href="/changelog">Changelog</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/support">Support</a>
+        <a href="https://github.com/Herdall-Dev/herdall">Source on GitHub</a>
+      </nav>
+    </footer>
+  </div>
+</body>
+</html>

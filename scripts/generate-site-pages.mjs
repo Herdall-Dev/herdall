@@ -926,6 +926,79 @@ herdall devices list`,
       { href: '/support', label: 'Troubleshooting' },
     ],
   },
+  // 3b. /docs/cloud-sessions
+  {
+    route: '/docs/cloud-sessions',
+    title: 'See Claude Code cloud sessions in Herdall | Herdall',
+    description:
+      'Show Claude Code sessions from the web in Herdall, on your computer, on your phone while the computer is off, or on both. Setup, limits and what the relay keeps.',
+    h1: 'See your cloud sessions in Herdall',
+    metaNote: 'Updated December 29, 2026',
+    lead: 'Claude Code sessions on the web can appear in the same list as the ones on your computer. You choose where: on your computer, on your phone even while the computer is off, or on both. It’s off until you turn it on.',
+    navActive: 'guides',
+    datePublished: '2026-12-29',
+    breadcrumbs: [
+      { name: 'Docs', route: '/docs/linux-vps' },
+      { name: 'Cloud sessions', route: '/docs/cloud-sessions' },
+    ],
+    bodyHtml: `
+      <h2>Turn it on</h2>
+      <p>Run this on your computer:</p>
+      ${renderCodeBlock('cloud-on', 'Turn cloud sessions on', 'herdall cloud on')}
+      <ul>
+        <li>As it is, the sessions appear on this computer and on the phones paired with it, while it’s on.</li>
+        <li>Add <code>--show phone</code> to see them on the phone itself, also while the computer is off.</li>
+        <li>Add <code>--show both</code> for both.</li>
+      </ul>
+      <p>The command prints three things for your cloud environment. Open <a href="https://claude.ai/code">claude.ai/code</a>, edit the environment and fill them in:</p>
+      <ol>
+        <li><strong>Network access:</strong> choose Limited and add <code>relay.herdall.dev</code> to the allowed domains. Leave <strong>Allow package managers</strong> on, because the setup script downloads Herdall from GitHub.</li>
+        <li><strong>Environment variables:</strong> paste the line that starts with <code>HERDALL_CLOUD_LINK=</code>.</li>
+        <li><strong>Setup script:</strong> paste the two lines that install Herdall there.</li>
+      </ol>
+      <p>New sessions in that environment then appear by themselves. One link works for all your environments.</p>
+
+      <h2>Add your phone</h2>
+      <p>With <code>phone</code> or <code>both</code>, the command also prints a QR code. Scan it with Herdall on your phone. The phone then has an entry named <strong>Cloud</strong> next to your computers.</p>
+      <p>Whoever has this code can read your cloud sessions, so don’t share it. To use it on another computer, copy the link under the code, run <code>herdall cloud add</code> there and paste the link when it asks.</p>
+
+      <h2>Change where they appear</h2>
+      <ul>
+        <li><code>herdall cloud</code> says whether it’s on and where the sessions appear.</li>
+        <li><code>herdall cloud show both</code> changes it. Use <code>computer</code> or <code>phone</code> for only one.</li>
+        <li><code>herdall cloud on</code> prints the values, and the phone’s QR code, again.</li>
+      </ul>
+      <p>Going back to <code>computer</code> doesn’t take the link from a phone that has it. Remove the Cloud entry on the phone too.</p>
+
+      <h2>What you can’t do</h2>
+      <ul>
+        <li><strong>You can only watch.</strong> To answer or write, open the session in Claude. In Herdall you can pin, mute and remove it.</li>
+        <li><strong>The cloud machine sleeps a few minutes after a turn.</strong> Herdall then shows the session as finished. It stays in the list for 24 hours, or as long as you pin it.</li>
+        <li><strong>Alerts come from one place.</strong> With <code>phone</code> or <code>both</code>, the cloud machine sends them, and only to phones that scanned the code. Otherwise your computer sends them while it’s on.</li>
+        <li><strong>There’s no Live Activity</strong> for sessions your phone reads itself.</li>
+        <li><strong>Claude Code only.</strong> Other agents’ cloud sessions don’t appear.</li>
+      </ul>
+
+      <h2 id="what-the-relay-keeps">What the relay keeps</h2>
+      <p>Sessions on your own computer only pass through our relay. A cloud machine isn’t there when your phone asks, so if you turn this on, the relay keeps:</p>
+      <ul>
+        <li>The last state of up to 40 sessions, sealed on the cloud machine, for up to 7 days.</li>
+        <li>For each phone that reads them, where its alerts go and the sessions you muted, also sealed, for up to 60 days. This never includes the phone’s push token. Your computer adds what you muted there and whether alerts hide details.</li>
+        <li>When each of these was written, its size and number, and IDs that don’t name you.</li>
+      </ul>
+      <p>The relay can’t open what’s sealed. The key stays on your devices and in the variable of your cloud environment, and is never sent to the relay.</p>
+      <p>The variable in your environment can add sessions to your list and send alerts to your phones, until you turn cloud sessions off. It can’t read sessions. Everyone who uses that environment can see it, so don’t put it into one you share. iPhone alerts from a cloud machine pass through the relay and Apple as readable text. <strong>Hide details in iPhone alerts</strong> on your computer applies to them too, within a few minutes.</p>
+
+      <h2>Turn it off</h2>
+      ${renderCodeBlock('cloud-off', 'Turn cloud sessions off', 'herdall cloud off')}
+      <p>This ends the link for every device and cloud machine, and deletes everything above from the relay at once. A mark that the link is closed stays for 60 days. If the relay can’t be reached, the command says so and the link still works, so run it again. Then delete the variable and the setup script from your cloud environment.</p>
+    `,
+    related: [
+      { href: '/privacy', label: 'Privacy policy' },
+      { href: '/security', label: 'What Herdall can see, and what it can’t' },
+      { href: '/agents/claude-code', label: 'Herdall with Claude Code' },
+    ],
+  },
   // 4. /agents hub (Tier 2)
   {
     route: '/agents',
@@ -959,6 +1032,15 @@ herdall devices list`,
       </ul>
       <p>The admin API, which changes settings and pairs phones, only listens on <code>127.0.0.1</code>.</p>
       <p>The relay stores a key to recognize your computer, connection counters and a record of phones you’ve revoked. It deletes them after 30 days without use.</p>
+
+      <h2 id="cloud-sessions">Cloud sessions</h2>
+      <p>Off by default. If you turn on <a href="/docs/cloud-sessions">cloud sessions</a>, the relay also keeps the last state of up to 40 of them for up to 7 days, because the cloud machine sleeps soon after a turn.</p>
+      <ul>
+        <li><strong>They’re sealed with AES-256-GCM</strong> on the cloud machine, and the relay can’t open them. The key stays on your devices and in the variable of your cloud environment.</li>
+        <li><strong>The variable in the cloud environment can add sessions, not read them.</strong> It can also send alerts to your phones. The phone link can read everything, so keep it to yourself.</li>
+        <li><strong>Nothing goes back.</strong> Herdall can’t answer or write to a cloud session.</li>
+        <li><strong>To delete everything,</strong> run <code>herdall cloud off</code>. That closes the link for every device and machine at once.</li>
+      </ul>
 
       <h2>What stays on your computer</h2>
       <p>For the handoff brief, Herdall keeps your messages to an agent and the agent’s last answers in <code>~/.herdall/</code> for up to 7 days. Known kinds of secrets are stripped first. The <a href="/privacy">privacy policy</a> has the details.</p>
@@ -1009,7 +1091,7 @@ herdall relay url https://your-relay.example.com`,
     faqs: [
       {
         q: 'Can the relay read my live sessions, file previews or approvals?',
-        a: 'No. It can read the text of iPhone alerts and Live Activities, but it doesn’t store or log it. Run herdall relay privacy on to hide the details.',
+        a: 'No. It can read the text of iPhone alerts and Live Activities, but it doesn’t store or log it. Run herdall relay privacy on to hide the details. Cloud sessions, which are off by default, work differently: the relay keeps them sealed for up to 7 days.',
       },
       {
         q: 'How do I report a security problem?',
@@ -1018,6 +1100,7 @@ herdall relay url https://your-relay.example.com`,
     ],
     related: [
       { href: '/privacy', label: 'Privacy policy' },
+      { href: '/docs/cloud-sessions', label: 'See your cloud sessions in Herdall' },
       { href: '/docs/linux-vps', label: 'Herdall on a Linux server' },
       { href: '/compare', label: 'How Herdall compares' },
     ],
@@ -1808,6 +1891,7 @@ const SITEMAP_ENTRIES = [
   { loc: `${ORIGIN}/compare`, priority: '0.9', changefreq: 'weekly' },
   { loc: `${ORIGIN}/features/baton-pass`, priority: '0.9', changefreq: 'weekly' },
   { loc: `${ORIGIN}/docs/linux-vps`, priority: '0.9', changefreq: 'weekly' },
+  { loc: `${ORIGIN}/docs/cloud-sessions`, priority: '0.8', changefreq: 'weekly' },
   ...AGENT_DEFINITIONS.map((a) => ({
     loc: `${ORIGIN}/agents/${a.slug}`,
     priority: ['claude-code', 'codex-cli', 'antigravity'].includes(a.slug) ? '0.9' : '0.8',

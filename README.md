@@ -9,6 +9,7 @@ Herdall observes your local coding agents passively on macOS and streams glancea
 - **One list, ordered by whose move it is:** Every session sits under Needs you, Failed, Done, Working or Earlier, the same way on macOS, iOS, and Android. Opening one shows only what its state needs: the request with its diff or command, the question, the final message with changed files, or the current steps. Warnings about two sessions on one file, repeated failures, a stalled tool, or a full context appear in the session they concern. A finished session stays while its window is open; closed ones of the last 30 days are in the history.
 - **Opt-In Safe Remote Control (OFF by default):** Per-device authorized **Permission Approval Gate** (unified Diff & Plan previews, Low/Medium/High Risk Classifier, 2-step High-Risk guard, 30-minute session rules, interactive Questions / MCP Elicitation, Deny with a reason, strictly on-device voice dictation, and lock-screen actions that can only hand a request back to the computer or mute it), **live notes** & Safe Brake (`herdall mcp` / `herdall channel`), **replies that continue the session you left open**, and **screenshots with drawing** sent to an agent over E2EE.
 - **Hardened File, Markdown, Diff, Image & Offline HTML Previewer:** Inspect touched files, plans, diffs, images (PNG, JPEG, GIF, WebP), and sandboxed offline HTML prototypes (JS off by default, strict CSP) directly from your phone with `O_NOFOLLOW`/`F_GETPATH` containment, TCC circuit breakers, and secret redaction.
+- **Cloud sessions (OFF by default):** Claude Code sessions on the web appear in the same list, on your computer, on your phone while the computer is off, or on both. They can be watched, not answered. See [Cloud Sessions](#cloud-sessions).
 - **Zero-TCC macOS Power Ergonomics:** Native SwiftUI Menu Bar app (`Herdall.app`) with a panel, a full window, and a setup window, **Deep Session Teleport** (`⌘⇧H` global hotkey to `tmux`, Kitty, WezTerm, Ghostty, Warp, VS Code, Cursor, Zed, and opt-in iTerm2/Terminal tabs), an optional **floating panel**, **Smart Awake Guard**, and catch-up digests.
 - **Private by design:** Strictly passive hooks (<50ms fail-open, zero prompt mutation), no user accounts, zero analytics, 1-RTT P-256 ECDH + AES-256-GCM encryption for live sessions over the relay, E2EE Android FCM push, and strictly on-device voice dictation (fail-closed, zero cloud audio). iPhone alerts and Live Activities are not end-to-end encrypted; `herdall relay privacy on` hides their details (see [Security Model](#security-model)). See [PRIVACY.md](PRIVACY.md).
 
@@ -19,7 +20,7 @@ Herdall observes your local coding agents passively on macOS and streams glancea
 | Component | Path | Stack |
 |---|---|---|
 | **Local Collector, TLS Bridge & E2EE Relay Client** | `src/` | Rust (`axum`, `rustls` TLS 1.3, `ring` P-256 ECDH / AES-256-GCM, `rusqlite` WAL v4, UDS, Bonjour `_herdall._tcp`, A2UI v1.0 SSE & WS, dual APNs/FCM push engine) |
-| **E2EE & Push Relay** | `relay/` | Cloudflare Worker + SQLite Durable Objects (`RelayRoom` Hibernation WS + global `PushAuthCache`, typed APNs/Live Activity & E2EE FCM pass-through, zero runtime npm deps) |
+| **E2EE & Push Relay** | `relay/` | Cloudflare Worker + SQLite Durable Objects (`RelayRoom` Hibernation WS + global `PushAuthCache` + opt-in `CloudBoard` for sealed cloud sessions, typed APNs/Live Activity & E2EE FCM pass-through, zero runtime npm deps) |
 | **macOS Menu Bar App** | `mac/HerdallMac/` | Native SwiftUI (`MenuBarExtra` panel, main window, floating panel, setup window, Settings with one access level per phone, lock-race-safe `DaemonLifecycleCoordinator`, embedded `Contents/Helpers/herdall`) |
 | **Shared Mobile Core** | `mobile/shared/` | Kotlin Multiplatform (`A2uiStore`, `HerdallController`, cross-platform P-256/AES-GCM crypto, 2.5s parallel LAN probe → E2EE Relay failover, probe-before-switch LAN upgrade, 15d push capability cache, Demo Mode) |
 | **iOS Companion** | `mobile/iosApp/` | SwiftUI + CryptoKit + AVFoundation QR + Bonjour + Dynamic Island Live Activity (`HerdallWidgetExtension`) + plain wording for remote alerts (`HerdallNotificationService`) |
@@ -61,9 +62,36 @@ herdall relay status         # Inspect Remote E2EE Relay connection, room ID, an
 herdall relay enable         # Enable off-network E2EE Relay
 herdall relay privacy on     # Enable iOS Lock-Screen Privacy Mode (generic alert text)
 herdall relay rotate         # Rotate relay room secret & invalidate all prior remote credentials
+herdall cloud                # Show whether cloud sessions are on and where they appear
 herdall devices list         # List paired mobile devices
 herdall devices revoke <id>  # Revoke a device immediately (local + signed relay kick proof)
 ```
+
+### Cloud Sessions
+
+Claude Code sessions on the web can appear in Herdall next to your local ones. Off by default.
+
+1. Turn it on and choose where the sessions appear:
+   ```bash
+   herdall cloud on                # On this computer and the phones paired with it, while it is on
+   herdall cloud on --show phone   # On the phone itself, also while this computer is off
+   herdall cloud on --show both
+   ```
+2. The command prints three things for your cloud environment at claude.ai/code: a domain to allow, a variable, and a setup script. Paste them there. Leave **Allow package managers** on, because the script downloads Herdall from GitHub. New sessions in that environment then appear by themselves.
+3. With `phone` or `both` it also prints a QR code. Scan it with Herdall on the phone, which then has an entry named **Cloud**. Keep the code to yourself: whoever has it can read your cloud sessions.
+
+```bash
+herdall cloud show both      # Change where they appear (computer, phone, both)
+herdall cloud on             # Print the values, and the phone's QR code, again
+herdall cloud add            # Use the same phone link on another computer (asks for it)
+herdall cloud off            # End the link everywhere and delete the sessions at the relay
+```
+
+- **Watch only.** To answer or write, open the session in Claude. You can pin, mute and remove it in Herdall.
+- The cloud machine sleeps minutes after a turn. Its session stays in the list as done, for 24 hours or as long as it is pinned.
+- With `phone` or `both`, alerts come from the cloud machine and only to phones that scanned the code. There is no Live Activity for sessions the phone reads itself.
+- `herdall cloud show computer` does not take the link from a phone that has it. Remove the **Cloud** entry there too.
+- After `herdall cloud off`, also delete the variable and the setup script from the cloud environment.
 
 ---
 
@@ -74,6 +102,7 @@ herdall devices revoke <id>  # Revoke a device immediately (local + signed relay
 - **Direct pinned TLS 1.3 on LAN/Tailscale:** Owner-only (`0600`) ECDSA P-256 cert pinned by SHA-256 fingerprint in the QR code.
 - **End-to-end encrypted sessions over 5G (`relay.herdall.dev`):** Forward-secret 1-RTT P-256 ECDH + AES-256-GCM session framing with counter-nonce replay protection, verified bit-for-bit across TypeScript, Rust `ring`, Android `javax.crypto`, and Apple `CryptoKit`. The relay cannot read live sessions, approval decisions, or file previews.
 - **iPhone alerts and Live Activities are not end-to-end encrypted:** Apple needs readable fields to draw the Lock Screen and Dynamic Island, so the session title, status, host name, and a short summary such as the current step, command, or question pass through the relay to Apple as text both can read. Low-limit alerts carry the agent name, how much is left, and the reset time the same way. The relay does not store or log them. `herdall relay privacy on` replaces alert text with generic copy and stops pushed Live Activities; `herdall apns configure` sends pushes straight to Apple with your own `.p8` key, bypassing the relay.
+- **Cloud sessions are kept at the relay, sealed, and only if you turn them on:** the last state of up to 40 sessions for up to 7 days, and for each phone that reads them its alert handle (never the push token) and mutes for up to 60 days. The variable in the cloud environment can add sessions but not read them; the phone link can. `herdall cloud off` deletes everything at once. Details, also on what the relay sees, are in [PRIVACY.md](PRIVACY.md).
 - **Signed offline revocation:** Revoking a lost device publishes an HMAC revocation proof to `RelayRoom` so the device stays locked out even while your Mac is asleep.
 
 ---

@@ -8,6 +8,8 @@ By default it only watches. Answering permission prompts, sending notes to an ag
 
 Live sessions, approvals and file previews are end-to-end encrypted between the computer and the phone. iPhone alerts and Live Activities are the exception: the session title, status, computer name and a short summary, such as the current command, pass through the relay and Apple as readable text. Low-limit alerts carry the agent name, how much is left and the reset time the same way. The relay does not store or log them. `herdall relay privacy on` hides the details.
 
+Claude Code sessions on the web can appear too, if you turn cloud sessions on. They can only be watched. The relay then keeps their last state, sealed, for up to 7 days.
+
 ## Agents
 - [What works with each agent](https://herdall.dev/agents): live limits, context use, handoff and answering, for all nine
 - [Claude Code](https://herdall.dev/agents/claude-code)
@@ -29,6 +31,7 @@ Live sessions, approvals and file previews are end-to-end encrypted between the 
 ## Reference
 - [How the handoff works](https://herdall.dev/features/baton-pass)
 - [Herdall on a Linux server](https://herdall.dev/docs/linux-vps)
+- [See your cloud sessions in Herdall](https://herdall.dev/docs/cloud-sessions)
 - [How Herdall compares](https://herdall.dev/compare): Claude Code Remote Control, Mac notch apps, your own webhook, tmux over SSH
 - [What Herdall can see, and what it can't](https://herdall.dev/security)
 - [Support](https://herdall.dev/support)
