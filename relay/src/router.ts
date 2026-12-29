@@ -1,25 +1,32 @@
 import {
   base64UrlEncode,
+  CLOUD_PUSH_HANDLE_PREFIX,
   constantTimeEqualStr,
   deriveRoomGateKey,
   deriveRoomId,
   isValidRoomId,
   mintPushGrant,
+  openCloudPushHandle,
+  sealCloudPushHandle,
   sha256B64Url,
   utf8Bytes,
+  verifyCloudBoardAccess,
   verifyPushGrant,
   verifyRoomHost,
   type PushEnv,
   type PushKind,
   type PushPlatform,
 } from "./crypto.js";
-import type { CachedAuthToken, Env } from "./types.js";
+import { IP_PREFIX_HEADER, isValidSlot, MAX_SEALED_CHARS } from "./cloud_board_core.js";
+import type { CachedAuthToken, Env, RateLimiterBinding } from "./types.js";
 
 export const MAX_PUSH_BODY_BYTES = 6 * 1024; // 6 KiB hard cap
 const GRANT_TTL_SEC = 30 * 24 * 60 * 60; // 30 days
 const ISOLATE_CACHE_MARGIN_SEC = 30;
 
 const ROOM_ROUTE_RE = /^\/v1\/rooms\/([A-Za-z0-9_-]{43})\/(host|client)$/;
+const CLOUD_ROUTE_RE =
+  /^\/v1\/cloud\/([A-Za-z0-9_-]{43})(?:\/(live|sessions|devices)(?:\/([A-Za-z0-9_-]+))?)?$/;
 const IOS_HEX_TOKEN_RE = /^[0-9a-fA-F]{32,512}$/;
 const ANDROID_FCM_TOKEN_RE = /^[\x21-\x7E]{64,4096}$/;
 const B64URL_CIPHERTEXT_RE = /^[A-Za-z0-9_-]{20,3072}$/;
@@ -495,6 +502,12 @@ export async function handleWorkerRequest(
     return handleRoomClientRoute(request, env, roomId);
   }
 
+  const cloudMatch = CLOUD_ROUTE_RE.exec(url.pathname);
+  if (cloudMatch) {
+    const [, boardId, area, slot] = cloudMatch;
+    return handleCloudRoute(request, env, boardId, area, slot, url.searchParams.get("after"));
+  }
+
   if (request.method === "POST" && url.pathname === "/v1/push/capability") {
     return handlePushCapability(request, env, nowSecFn());
   }
@@ -580,6 +593,140 @@ async function handleRoomClientRoute(
   );
 }
 
+/** Who may do what on a cloud board. Anything that is not listed does not exist. */
+function cloudRoleFor(method: string, area?: string, hasSlot = false): "publish" | "view" | null {
+  switch (`${method} ${area ?? "board"}${hasSlot ? "/slot" : ""}`) {
+    case "PUT sessions/slot":
+    case "GET devices":
+      return "publish";
+    case "GET live":
+    case "GET sessions":
+    case "DELETE sessions/slot":
+    case "PUT devices/slot":
+    case "POST devices/slot":
+    case "DELETE devices/slot":
+    case "DELETE board":
+      return "view";
+    default:
+      return null;
+  }
+}
+
+async function handleCloudRoute(
+  request: Request,
+  env: Env,
+  boardId: string,
+  area: string | undefined,
+  slot: string | undefined,
+  after: string | null,
+): Promise<Response> {
+  const role = cloudRoleFor(request.method, area, slot !== undefined);
+  if (!role || (slot !== undefined && !isValidSlot(slot))) {
+    return jsonResponse({ ok: false, error: "not_found" }, 404);
+  }
+  if (!env.CLOUD_BOARDS) {
+    return jsonResponse({ ok: false, error: "cloud_boards_not_configured" }, 503);
+  }
+  const ipPrefix = normalizeIpPrefix(request.headers.get("CF-Connecting-IP"));
+  if (await isOverLimit(env.CLOUD_IP_LIMITER, ipPrefix)) return rateLimited();
+
+  const secret = extractBearerToken(request);
+  const otherHash = request.headers.get("X-Herdall-Cloud-Peer")?.trim();
+  if (!secret || !otherHash) {
+    return jsonResponse({ ok: false, error: "missing_authorization" }, 401);
+  }
+  if (!(await verifyCloudBoardAccess(boardId, role, secret, otherHash))) {
+    return jsonResponse({ ok: false, error: "invalid_cloud_link" }, 403);
+  }
+  // Each role has its own budget: a machine must not keep the user from reading or closing a board.
+  if (await isOverLimit(env.CLOUD_BOARD_LIMITER, `${boardId}:${role}`)) return rateLimited();
+  if (request.method === "POST" && slot) {
+    return handleCloudPushHandle(request, env, boardId, slot, otherHash);
+  }
+
+  // The board sees neither secret.
+  const path = area === "live" ? "live" : area ? area.slice(0, -1) : "";
+  const target = new URL(`https://board.internal/${path}${slot ? `/${slot}` : ""}`);
+  if (after && /^\d{1,16}$/.test(after)) target.searchParams.set("after", after);
+  const stub = env.CLOUD_BOARDS.get(env.CLOUD_BOARDS.idFromName(boardId));
+
+  if (area === "live") {
+    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
+      return jsonResponse({ ok: false, error: "upgrade_required" }, 426);
+    }
+    return stub.fetch(new Request(target, { headers: { Upgrade: "websocket" } }));
+  }
+  const headers = { [IP_PREFIX_HEADER]: ipPrefix };
+  if (request.method !== "PUT") {
+    return stub.fetch(new Request(target, { method: request.method, headers }));
+  }
+  const parsed = await readBoundedJson(request, MAX_SEALED_CHARS + 256);
+  if (!parsed.ok) return jsonResponse({ ok: false, error: parsed.error }, parsed.status);
+  const { seq, e } = parsed.data;
+  return stub.fetch(
+    new Request(target, { method: "PUT", headers, body: JSON.stringify({ seq, e }) }),
+  );
+}
+
+/** Asks a board whether it is open (410 if not) and still holds a phone's entry. */
+function askForDevice(
+  boards: DurableObjectNamespace,
+  boardId: string,
+  slot: string,
+): Promise<Response> {
+  const stub = boards.get(boards.idFromName(boardId));
+  return stub.fetch(new Request(`https://board.internal/device/${slot}`));
+}
+
+/** Gives a phone something to leave on the board that can alert it, but is not its push token. */
+async function handleCloudPushHandle(
+  request: Request,
+  env: Env,
+  boardId: string,
+  slot: string,
+  publishHash: string,
+): Promise<Response> {
+  const relayKey = getRelayHmacKey(env);
+  if (!relayKey) {
+    return jsonResponse({ ok: false, error: "push_relay_not_configured" }, 503);
+  }
+  if (env.ALLOW_UNATTESTED_CAPABILITY !== "true") {
+    return jsonResponse({ ok: false, error: "attestation_verification_not_implemented" }, 501);
+  }
+  const parsed = await readBoundedJson(request, MAX_PUSH_BODY_BYTES);
+  if (!parsed.ok) return jsonResponse({ ok: false, error: parsed.error }, parsed.status);
+  const { platform, apns_env: apnsEnv, token } = parsed.data;
+  if (platform !== "ios" && platform !== "android") {
+    return jsonResponse({ ok: false, error: "invalid_platform" }, 400);
+  }
+  const pushEnv = parsePushEnv(platform, apnsEnv);
+  if (!pushEnv) return jsonResponse({ ok: false, error: "invalid_apns_env" }, 400);
+  if (typeof token !== "string" || !validateTokenForPlatform(platform, alertKind(platform), token)) {
+    return jsonResponse({ ok: false, error: "invalid_token_format" }, 400);
+  }
+  const board = await askForDevice(env.CLOUD_BOARDS!, boardId, slot);
+  if (!board.ok) return board;
+  const handle = await sealCloudPushHandle(relayKey, {
+    p: platform,
+    e: pushEnv,
+    t: platform === "ios" ? token.toLowerCase() : token,
+    b: boardId,
+    s: slot,
+    ph: publishHash,
+  });
+  return jsonResponse({ ok: true, handle }, 200);
+}
+
+async function isOverLimit(limiter: RateLimiterBinding | undefined, key: string): Promise<boolean> {
+  return limiter !== undefined && !(await limiter.limit({ key })).success;
+}
+
+function rateLimited(): Response {
+  return jsonResponse({ ok: false, error: "rate_limited", rate_limited: true }, 429, {
+    "Retry-After": "60",
+  });
+}
+
 async function handlePushCapability(
   request: Request,
   env: Env,
@@ -648,15 +795,9 @@ async function handlePushCapability(
     }
   }
 
-  let pushEnv: PushEnv = "prod";
-  if (platform === "ios") {
-    if (body.apns_env === "sandbox") {
-      pushEnv = "sbx";
-    } else if (body.apns_env === undefined || body.apns_env === "production") {
-      pushEnv = "prod";
-    } else {
-      return jsonResponse({ ok: false, error: "invalid_apns_env" }, 400);
-    }
+  const pushEnv = parsePushEnv(platform, body.apns_env);
+  if (!pushEnv) {
+    return jsonResponse({ ok: false, error: "invalid_apns_env" }, 400);
   }
 
   if (!Array.isArray(body.tokens) || body.tokens.length === 0 || body.tokens.length > 3) {
@@ -742,6 +883,85 @@ async function handlePushSend(
     return jsonResponse({ ok: false, error: "invalid_push_request" }, 400);
   }
 
+  const callerRoomId = await deriveRoomId(hostSecret);
+  const target = grantStr.startsWith(CLOUD_PUSH_HANDLE_PREFIX)
+    ? await cloudPushTarget(env, hmacKey, hostSecret, grantStr, platform, kind)
+    : await grantPushTarget(env, hmacKey, callerRoomId, grantStr, platform, kind, token, nowSec);
+  if (target instanceof Response) return target;
+
+  if (platform === "ios") {
+    const bundleId = env.APNS_BUNDLE_ID?.trim() || "dev.herdall.ios";
+    if (kind === "alert") {
+      const built = buildApnsAlertPayload(body.alert, bundleId, callerRoomId);
+      if (!built.ok) {
+        return jsonResponse({ ok: false, error: built.error }, 400);
+      }
+      return forwardToApns(
+        env,
+        authCache,
+        fetchFn,
+        nowSec,
+        target.env,
+        target.token,
+        "alert",
+        built.value.topic,
+        built.value.priority,
+        built.value.collapseId,
+        built.value.body,
+      );
+    }
+    const built = buildApnsLiveActivityPayload(
+      body.live_activity,
+      kind as "la" | "pts",
+      bundleId,
+      callerRoomId,
+    );
+    if (!built.ok) {
+      return jsonResponse({ ok: false, error: built.error }, 400);
+    }
+    return forwardToApns(
+      env,
+      authCache,
+      fetchFn,
+      nowSec,
+      target.env,
+      target.token,
+      "liveactivity",
+      built.value.topic,
+      built.value.priority,
+      undefined,
+      built.value.body,
+    );
+  }
+
+  // Android E2EE FCM
+  const fcmProjectId = env.FCM_PROJECT_ID?.trim();
+  if (!fcmProjectId) {
+    return jsonResponse({ ok: false, error: "fcm_not_configured" }, 503);
+  }
+  const builtFcm = buildFcmDataPayload(body.fcm, target.token, callerRoomId);
+  if (!builtFcm.ok) {
+    return jsonResponse({ ok: false, error: builtFcm.error }, 400);
+  }
+  return forwardToFcm(env, authCache, fetchFn, nowSec, fcmProjectId, builtFcm.body);
+}
+
+interface PushTarget {
+  token: string;
+  env: PushEnv;
+}
+
+/** Checks a push of a paired computer: it names the token and shows a grant for it. */
+async function grantPushTarget(
+  env: Env,
+  hmacKey: Uint8Array,
+  callerRoomId: string,
+  grantStr: string,
+  platform: PushPlatform,
+  kind: string,
+  token: string,
+  nowSec: number,
+): Promise<PushTarget | Response> {
   if (!validateTokenForPlatform(platform, kind, token)) {
     return jsonResponse({ ok: false, error: "invalid_token_format" }, 400);
   }
@@ -755,7 +975,6 @@ async function handlePushSend(
     return jsonResponse({ ok: false, error: "invalid_grant" }, 401);
   }
 
-  const callerRoomId = await deriveRoomId(hostSecret);
   const tokenHash = await sha256B64Url(normalizedToken);
   const g = verifiedGrant.payload;
 
@@ -784,61 +1003,42 @@ async function handlePushSend(
     }
   }
 
-  if (platform === "ios") {
-    const bundleId = env.APNS_BUNDLE_ID?.trim() || "dev.herdall.ios";
-    if (kind === "alert") {
-      const built = buildApnsAlertPayload(body.alert, bundleId, callerRoomId);
-      if (!built.ok) {
-        return jsonResponse({ ok: false, error: built.error }, 400);
-      }
-      return forwardToApns(
-        env,
-        authCache,
-        fetchFn,
-        nowSec,
-        g.e,
-        normalizedToken,
-        "alert",
-        built.value.topic,
-        built.value.priority,
-        built.value.collapseId,
-        built.value.body,
-      );
-    }
-    const built = buildApnsLiveActivityPayload(
-      body.live_activity,
-      kind as "la" | "pts",
-      bundleId,
-      callerRoomId,
-    );
-    if (!built.ok) {
-      return jsonResponse({ ok: false, error: built.error }, 400);
-    }
-    return forwardToApns(
-      env,
-      authCache,
-      fetchFn,
-      nowSec,
-      g.e,
-      normalizedToken,
-      "liveactivity",
-      built.value.topic,
-      built.value.priority,
-      undefined,
-      built.value.body,
-    );
+  return { token: normalizedToken, env: g.e };
+}
+
+/** Checks a push of a cloud machine: it holds only the phone's handle and never sees the token. */
+async function cloudPushTarget(
+  env: Env,
+  relayKey: Uint8Array,
+  writeToken: string,
+  handleStr: string,
+  platform: PushPlatform,
+  kind: string,
+): Promise<PushTarget | Response> {
+  if (!env.CLOUD_BOARDS) {
+    return jsonResponse({ ok: false, error: "cloud_boards_not_configured" }, 503);
+  }
+  const handle = await openCloudPushHandle(relayKey, handleStr);
+  if (!handle) return jsonResponse({ ok: false, error: "invalid_grant" }, 401);
+  if (
+    !constantTimeEqualStr(await sha256B64Url(writeToken), handle.ph) ||
+    handle.p !== platform ||
+    kind !== alertKind(platform)
+  ) {
+    return jsonResponse({ ok: false, error: "grant_mismatch" }, 403);
   }
 
-  // Android E2EE FCM
-  const fcmProjectId = env.FCM_PROJECT_ID?.trim();
-  if (!fcmProjectId) {
-    return jsonResponse({ ok: false, error: "fcm_not_configured" }, 503);
-  }
-  const builtFcm = buildFcmDataPayload(body.fcm, token, callerRoomId);
-  if (!builtFcm.ok) {
-    return jsonResponse({ ok: false, error: builtFcm.error }, 400);
-  }
-  return forwardToFcm(env, authCache, fetchFn, nowSec, fcmProjectId, builtFcm.body);
+  // The question below wakes the board, so it counts like every other request of a machine.
+  if (await isOverLimit(env.CLOUD_BOARD_LIMITER, `${handle.b}:publish`)) return rateLimited();
+  const board = await askForDevice(env.CLOUD_BOARDS, handle.b, handle.s);
+  const held = board.ok && ((await board.json()) as { held?: boolean }).held === true;
+  if (!held) return jsonResponse({ ok: false, invalid_token: true }, 410);
+
+  // Counted after the board has agreed, so a machine of a closed link cannot use up the budget of
+  // the next one, and apart from the alerts of the user's own computers.
+  const limiter = env.PUSH_ALERT_LIMITER ?? env.PUSH_SEND_LIMITER;
+  if (await isOverLimit(limiter, `cloud:${await sha256B64Url(handle.t)}`)) return rateLimited();
+  return { token: handle.t, env: handle.e };
 }
 
 async function forwardToApns(
@@ -978,6 +1178,15 @@ async function forwardToFcm(
   }
 
   return jsonResponse({ ok: false, upstream_status: upstream.status }, 502);
+}
+
+function alertKind(platform: PushPlatform): PushKind {
+  return platform === "ios" ? "alert" : "fcm";
+}
+
+function parsePushEnv(platform: PushPlatform, apnsEnv: unknown): PushEnv | null {
+  if (platform !== "ios" || apnsEnv === undefined || apnsEnv === "production") return "prod";
+  return apnsEnv === "sandbox" ? "sbx" : null;
 }
 
 function validateTokenForPlatform(platform: PushPlatform, kind: string, token: string): boolean {

@@ -1,9 +1,10 @@
+import { CloudBoard } from "./cloud_board.js";
 import { PushAuthCache } from "./push_auth_cache.js";
 import { RelayRoom } from "./relay_room.js";
 import { handleWorkerRequest, IsolateAuthCache } from "./router.js";
 import type { Env } from "./types.js";
 
-export { PushAuthCache, RelayRoom };
+export { CloudBoard, PushAuthCache, RelayRoom };
 
 const isolateAuthCache = new IsolateAuthCache();
 

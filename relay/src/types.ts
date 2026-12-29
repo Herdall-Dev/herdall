@@ -5,10 +5,14 @@ export interface RateLimiterBinding {
 export interface Env {
   RELAY_ROOMS: DurableObjectNamespace;
   PUSH_AUTH_CACHE: DurableObjectNamespace;
+  CLOUD_BOARDS?: DurableObjectNamespace;
   PUSH_SEND_LIMITER?: RateLimiterBinding;
   PUSH_ALERT_LIMITER?: RateLimiterBinding;
   PUSH_CAP_LIMITER?: RateLimiterBinding;
   ROOM_CONN_LIMITER?: RateLimiterBinding;
+  CLOUD_BOARD_LIMITER?: RateLimiterBinding;
+  CLOUD_IP_LIMITER?: RateLimiterBinding;
+  CLOUD_NEW_BOARD_LIMITER?: RateLimiterBinding;
 
   // Vars & Secrets
   RELAY_HMAC_KEY?: string;

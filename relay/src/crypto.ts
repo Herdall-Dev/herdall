@@ -137,6 +137,25 @@ export async function verifyRoomHost(roomId: string, hostSecret: string): Promis
   return constantTimeEqualStr(derived, roomId);
 }
 
+/**
+ * A cloud board has two secrets: machines hold the one to write, phones and computers the one to
+ * read. The id commits to the hashes of both, so whoever shows one secret and the hash of the other
+ * proves its role without the relay having to remember anything.
+ */
+export async function verifyCloudBoardAccess(
+  boardId: string,
+  role: "publish" | "view",
+  secret: string,
+  otherHash: string,
+): Promise<boolean> {
+  if (!isValidRoomId(boardId) || !isValidRoomId(otherHash)) return false;
+  if (secret.length < 32 || secret.length > 256) return false;
+  const ownHash = await sha256B64Url(secret);
+  const [publishHash, viewHash] = role === "publish" ? [ownHash, otherHash] : [otherHash, ownHash];
+  const derived = await sha256B64Url(`herdall-cloud-v1|${publishHash}|${viewHash}`);
+  return constantTimeEqualStr(derived, boardId);
+}
+
 export interface ClientTicketPayload {
   v: 1;
   rid: string;
@@ -295,6 +314,76 @@ export async function verifyPushGrant(
       exp: obj.exp,
     },
   };
+}
+
+/**
+ * What a phone leaves on a cloud board instead of its push token. Any cloud machine can read the
+ * board and copy the handle, so only the relay can open it, and it names the board, the phone's
+ * slot and the write token it works with.
+ */
+export interface CloudPushHandle {
+  p: PushPlatform;
+  e: PushEnv;
+  /** The push token itself. */
+  t: string;
+  /** Board id. */
+  b: string;
+  /** The phone's device slot. */
+  s: string;
+  /** Hash of the write token. */
+  ph: string;
+}
+
+export const CLOUD_PUSH_HANDLE_PREFIX = "hch1.";
+const GCM_NONCE_BYTES = 12;
+
+async function cloudPushKey(relayKey: Uint8Array): Promise<CryptoKey> {
+  const raw = await hkdfSha256(
+    relayKey,
+    new Uint8Array(0),
+    utf8Bytes("herdall-cloud-push-v1"),
+    32,
+  );
+  return crypto.subtle.importKey("raw", toArrayBuffer(raw), "AES-GCM", false, [
+    "encrypt",
+    "decrypt",
+  ]);
+}
+
+export async function sealCloudPushHandle(
+  relayKey: Uint8Array,
+  handle: CloudPushHandle,
+): Promise<string> {
+  const nonce = crypto.getRandomValues(new Uint8Array(GCM_NONCE_BYTES));
+  const sealed = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv: nonce },
+    await cloudPushKey(relayKey),
+    toArrayBuffer(utf8Bytes(JSON.stringify(handle))),
+  );
+  const out = new Uint8Array(nonce.length + sealed.byteLength);
+  out.set(nonce);
+  out.set(new Uint8Array(sealed), nonce.length);
+  return CLOUD_PUSH_HANDLE_PREFIX + base64UrlEncode(out);
+}
+
+export async function openCloudPushHandle(
+  relayKey: Uint8Array,
+  handle: string,
+): Promise<CloudPushHandle | null> {
+  if (!handle.startsWith(CLOUD_PUSH_HANDLE_PREFIX)) return null;
+  const raw = base64UrlDecode(handle.slice(CLOUD_PUSH_HANDLE_PREFIX.length));
+  if (!raw || raw.length <= GCM_NONCE_BYTES) return null;
+  try {
+    const opened = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: toArrayBuffer(raw.subarray(0, GCM_NONCE_BYTES)) },
+      await cloudPushKey(relayKey),
+      toArrayBuffer(raw.subarray(GCM_NONCE_BYTES)),
+    );
+    // Only the relay can have sealed this, so its shape needs no second check.
+    return JSON.parse(utf8String(new Uint8Array(opened))) as CloudPushHandle;
+  } catch {
+    return null;
+  }
 }
 
 export function pemToPkcs8Bytes(pem: string): Uint8Array {

@@ -15,9 +15,17 @@ class_name = "RelayRoom"
 name = "PUSH_AUTH_CACHE"
 class_name = "PushAuthCache"
 
+[[durable_objects.bindings]]
+name = "CLOUD_BOARDS"
+class_name = "CloudBoard"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["RelayRoom", "PushAuthCache"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["CloudBoard"]
 
 [[ratelimits]]
 name = "PUSH_SEND_LIMITER"
@@ -49,4 +57,30 @@ namespace_id = "1004"
 
 [ratelimits.simple]
 limit = 20
+period = 60
+
+[[ratelimits]]
+name = "CLOUD_BOARD_LIMITER"
+namespace_id = "1005"
+
+[ratelimits.simple]
+limit = 240
+period = 60
+
+# Cloud machines of many people share a few addresses, so this one is only a flood guard.
+[[ratelimits]]
+name = "CLOUD_IP_LIMITER"
+namespace_id = "1006"
+
+[ratelimits.simple]
+limit = 1200
+period = 60
+
+# Anybody can make up a board, so the write that creates one has a limit of its own per address.
+[[ratelimits]]
+name = "CLOUD_NEW_BOARD_LIMITER"
+namespace_id = "1007"
+
+[ratelimits.simple]
+limit = 40
 period = 60
