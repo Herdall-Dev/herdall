@@ -25,6 +25,16 @@ enum L10n {
     static var agentsClearFailed: String { tr("agents.clear_failed", defaultValue: "Clear all") }
     static var agentsMarkSeen: String { tr("agents.mark_seen", defaultValue: "Mark as seen") }
     static var agentsSettings: String { tr("agents.settings", defaultValue: "Settings") }
+    static var historyTitle: String { tr("history.title", defaultValue: "History") }
+    static var historyFooter: String {
+        tr("history.footer", defaultValue: "Sessions of the last 30 days that were closed or that you removed from the list. After 7 days only the summary is left.")
+    }
+    static var historyEmpty: String { tr("history.empty", defaultValue: "Nothing here yet.") }
+    static var historyOlder: String { tr("history.older", defaultValue: "Show older sessions") }
+    static var historyLoading: String { tr("history.loading", defaultValue: "Loading the history") }
+    static func historyUpdate(_ value: String) -> String {
+        String(format: tr("history.update", defaultValue: "Update Herdall on %@ to see older sessions here."), value)
+    }
     static var agentsComputers: String { tr("agents.computers", defaultValue: "Computers") }
     static var agentsSwitchComputer: String { tr("agents.switch_computer", defaultValue: "Switch computer") }
     static var agentsManageComputers: String { tr("agents.manage_computers", defaultValue: "Manage computers") }

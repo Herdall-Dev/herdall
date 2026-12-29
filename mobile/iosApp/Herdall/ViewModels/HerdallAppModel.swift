@@ -46,6 +46,7 @@ final class HerdallAppModel {
     var inboxBusy: Bool = false
     var inboxNotice: String? = nil
     var handoffState: HandoffResponse?
+    var historyState: HistoryState
     var handoffBusy: Bool = false
     var handoffError: String?
     var discoveredLanHost: String?
@@ -125,6 +126,7 @@ final class HerdallAppModel {
         self.inboxBusy = ctrl.inboxBusy.value.boolValue
         self.inboxNotice = ctrl.inboxNotice.value as String?
         self.handoffState = ctrl.handoffState.value
+        self.historyState = ctrl.historyState.value
         self.handoffBusy = ctrl.handoffBusy.value.boolValue
         self.handoffError = ctrl.handoffError.value as String?
         self.discoveredLanHost = ctrl.discoveredLanHost.value as String?
@@ -282,6 +284,7 @@ final class HerdallAppModel {
         let ruleRevokeBusyFlow = controller.ruleRevokeBusyKeys
         let inboxNoticeFlow = controller.inboxNotice
         let handoffStateFlow = controller.handoffState
+        let historyFlow = controller.historyState
         let handoffBusyFlow = controller.handoffBusy
         let handoffErrorFlow = controller.handoffError
         let discoveredFlow = controller.discoveredLanHost
@@ -418,6 +421,13 @@ final class HerdallAppModel {
             for await msg in inboxNoticeFlow {
                 guard let self, !Task.isCancelled else { break }
                 self.inboxNotice = msg as String?
+            }
+        })
+
+        observationTasks.append(Task { [weak self] in
+            for await history in historyFlow {
+                guard let self, !Task.isCancelled else { break }
+                self.historyState = history
             }
         })
 
@@ -594,11 +604,18 @@ final class HerdallAppModel {
         }
     }
 
-    /// The freshest snapshot of a session: the open detail first, then the list.
+    /// The freshest snapshot of a session: the open detail first, then the list, then the history.
     func session(_ key: String) -> SessionSnapshot? {
         if let detail = detailState?.session, detail.sessionKey == key { return detail }
-        return missionState.sessions[key]
+        return missionState.sessions[key] ?? historyState.session(sessionKey: key)
     }
+
+    /// False for a session that is only in the history: nothing about its place in the list applies.
+    func isListed(_ key: String) -> Bool { missionState.sessions[key] != nil }
+
+    func loadHistory() { controller.loadHistory() }
+
+    func loadOlderHistory() { controller.loadOlderHistory() }
 
     func confirm(_ text: String, symbol: String = "checkmark") {
         confirmationTask?.cancel()

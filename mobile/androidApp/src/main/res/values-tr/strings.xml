@@ -212,6 +212,14 @@
     <string name="handoff_hide_brief">Özeti gizle</string>
     <string name="handoff_still_working">%1$s hâlâ çalışıyor. Başka bir ajan aynı dosyaları değiştirmeden önce onu duraklat.</string>
 
+    <!-- Sessions that left the list -->
+    <string name="history_title">Geçmiş</string>
+    <string name="history_footer">Son 30 günün kapanan ya da listeden kaldırdığın oturumları. 7 günden sonra yalnızca özet kalır.</string>
+    <string name="history_empty">Henüz bir şey yok.</string>
+    <string name="history_older">Daha eskileri göster</string>
+    <string name="history_loading">Geçmiş yükleniyor</string>
+    <string name="history_update">Eski oturumları burada görmek için %1$s bilgisayarındaki Herdall’ı güncelle.</string>
+
     <!-- Limits and week -->
     <string name="limits_title">Sınırlar</string>
     <string name="limits_until">· yenilenme %1$s</string>

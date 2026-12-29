@@ -370,6 +370,8 @@ struct SessionView: View {
     private func menu(_ s: SessionScreen) -> some View {
         let session = s.session
         let caps = model.hostCapabilities
+        // A session from the history has no place in the list to pin, mute or remove.
+        let isListed = model.isListed(sessionKey)
         return Menu(L10n.menuMore, systemImage: "ellipsis") {
             // As on the list: while the computer is away nothing it has to do is offered.
             Section {
@@ -387,7 +389,7 @@ struct SessionView: View {
                         model.openHandoff(sessionKey: sessionKey)
                     }
                 }
-                if caps.inboxEnabled {
+                if caps.inboxEnabled, isListed {
                     Button(L10n.menuScreenshot, systemImage: "photo") { picksPhoto = true }
                 }
             }
@@ -398,20 +400,22 @@ struct SessionView: View {
                         session.watched
                     } set: { model.watchTurn(sessionKey, watched: $0) })
                 }
-                Button(session.pinned ? L10n.menuUnpin : L10n.menuPin,
-                       systemImage: session.pinned ? "pin.slash" : "pin") {
-                    model.pinSession(sessionKey, pinned: !session.pinned)
-                }
-                Button(session.muted ? L10n.menuUnmute : L10n.menuMute,
-                       systemImage: session.muted ? "bell" : "bell.slash") {
-                    model.muteSession(sessionKey, muted: !session.muted)
+                if isListed {
+                    Button(session.pinned ? L10n.menuUnpin : L10n.menuPin,
+                           systemImage: session.pinned ? "pin.slash" : "pin") {
+                        model.pinSession(sessionKey, pinned: !session.pinned)
+                    }
+                    Button(session.muted ? L10n.menuUnmute : L10n.menuMute,
+                           systemImage: session.muted ? "bell" : "bell.slash") {
+                        model.muteSession(sessionKey, muted: !session.muted)
+                    }
                 }
             }
             .disabled(model.isOffline)
             Section {
                 Button(L10n.menuActivity, systemImage: "clock") { path.append(.activity(sessionKey)) }
             }
-            if session.canDismiss {
+            if isListed, session.canDismiss {
                 Section {
                     Button(L10n.menuDismiss, systemImage: "xmark", role: .destructive) {
                         model.dismissEnded(sessionKey)

@@ -8,6 +8,7 @@ enum Route: Hashable {
     case activity(String)
     case file(sessionKey: String, path: String)
     case limits
+    case history
     case settings
     case computer(String)
 }
@@ -77,7 +78,11 @@ struct RootView: View {
         }
         #if DEBUG
         .onAppear {
-            if let start = DebugLaunch.startPath { path = start }
+            if let start = DebugLaunch.startPath {
+                path = start
+                // Only the page in front appears, so the history below it would stay empty.
+                if start.first == .history { model.loadHistory() }
+            }
             openDebugSheet()
         }
         #endif
@@ -129,6 +134,8 @@ struct RootView: View {
             FilePreviewView(sessionKey: key, path: filePath)
         case .limits:
             LimitsView()
+        case .history:
+            HistoryView(path: $path)
         case .settings:
             SettingsView(path: $path)
         case .computer(let hostId):

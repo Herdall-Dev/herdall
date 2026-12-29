@@ -226,6 +226,23 @@ internal fun SessionRow(
     }
 }
 
+/** A session that left the list: it opens, and that is all. */
+@Composable
+internal fun HistoryRow(row: InboxRow, index: Int, count: Int, isOnline: Boolean, onOpen: () -> Unit) {
+    val label = row.accessibilityLabel
+    Surface(
+        onClick = onOpen,
+        shape = groupShape(index, count),
+        color = herdallColors.card,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ScreenMargin)
+            .semantics(mergeDescendants = true) { contentDescription = label },
+    ) {
+        Box(Modifier.clearAndSetSemantics {}) { RowText(row, isOnline) }
+    }
+}
+
 /** The icon sits at the edge; the words join it as soon as there is room for all of them. */
 @Composable
 private fun SwipeHint(action: RowAction, atStart: Boolean, revealed: () -> Float) {

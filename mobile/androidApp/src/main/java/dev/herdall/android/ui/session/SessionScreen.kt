@@ -140,7 +140,9 @@ internal fun SessionScreen(
 
     val reach = reachOf(connection, host != null, isDemo)
     val latestReach by rememberUpdatedState(reach)
-    val live = mission.sessions[sessionKey]
+    val history by vm.historyState.collectAsStateWithLifecycle()
+    val isListed = sessionKey in mission.sessions
+    val live = mission.sessions[sessionKey] ?: history.session(sessionKey)
     val hostName = if (isDemo) mission.host.name else host?.hostName?.ifBlank { null } ?: mission.host.name
     var sent by remember(sessionKey) { mutableStateOf<SentAnswer?>(null) }
     val shown = sent?.session ?: live
@@ -281,6 +283,7 @@ internal fun SessionScreen(
                 actions = {
                     SessionMenu(
                         state = actions,
+                        isListed = isListed,
                         nextRequest = nextRequest,
                         otherRequests = otherRequests.size,
                         onPause = { askPause = true },

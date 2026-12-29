@@ -55,6 +55,7 @@ import dev.herdall.android.ui.activity.ActivityLogScreen
 import dev.herdall.android.ui.handoff.HandoffSheet
 import dev.herdall.android.ui.inbox.InboxLinks
 import dev.herdall.android.ui.inbox.InboxScreen
+import dev.herdall.android.ui.history.HistoryScreen
 import dev.herdall.android.ui.limits.LimitsScreen
 import dev.herdall.android.ui.pairing.PairingScreen
 import dev.herdall.android.ui.preview.FilePreviewScreen
@@ -69,6 +70,7 @@ import dev.herdall.shared.model.SessionStatus
 private object Route {
     const val INBOX = "inbox"
     const val LIMITS = "limits"
+    const val HISTORY = "history"
     const val SETTINGS = "settings"
     const val PAIR = "pair"
     const val SESSION = "session/{key}?gate={gate}"
@@ -101,6 +103,7 @@ internal fun HerdallApp(vm: HerdallAndroidViewModel, onAskForNotifications: () -
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
     val mission by vm.missionState.collectAsStateWithLifecycle()
+    val history by vm.historyState.collectAsStateWithLifecycle()
     val pairedHost by vm.pairedHost.collectAsStateWithLifecycle()
     val configuration = LocalConfiguration.current
     val isWide = configuration.screenWidthDp >= TWO_PANE_FROM && configuration.screenHeightDp >= 480
@@ -146,6 +149,7 @@ internal fun HerdallApp(vm: HerdallAndroidViewModel, onAskForNotifications: () -
     val inboxLinks = InboxLinks(
         onOpenSession = { openSession(it) },
         onOpenLimits = { nav.openFromInbox(Route.LIMITS) },
+        onOpenHistory = { nav.openFromInbox(Route.HISTORY) },
         onOpenSettings = { nav.openFromInbox(Route.SETTINGS) },
         onPair = { nav.openFromInbox(Route.PAIR) },
     )
@@ -153,8 +157,8 @@ internal fun HerdallApp(vm: HerdallAndroidViewModel, onAskForNotifications: () -
         selectedKey = null
         nav.popBackStack(Route.INBOX, inclusive = false)
     }
-    fun sessionLinks(): SessionLinks = SessionLinks(
-        onBack = toInbox,
+    fun sessionLinks(onBack: () -> Unit = toInbox): SessionLinks = SessionLinks(
+        onBack = onBack,
         onAnswered = { if (!isWide) toInbox() },
         onOpenSession = { openSession(it) },
         onOpenFile = { key, path -> nav.navigate(Route.file(key, path)) },
@@ -178,7 +182,7 @@ internal fun HerdallApp(vm: HerdallAndroidViewModel, onAskForNotifications: () -
                 InboxScreen(vm, selectedKey = null, snackbar = snackbar, links = inboxLinks)
                 return@composable
             }
-            val shown = selectedKey?.takeIf { it in mission.sessions }
+            val shown = selectedKey?.takeIf { it in mission.sessions || history.session(it) != null }
             // One message must not appear in both panes.
             val silent = remember { SnackbarHostState() }
             Row(Modifier.fillMaxSize()) {
@@ -214,10 +218,18 @@ internal fun HerdallApp(vm: HerdallAndroidViewModel, onAskForNotifications: () -
                 focusGateId = item.arguments?.getString("gate"),
                 showBack = true,
                 snackbar = snackbar,
-                links = sessionLinks(),
+                // Opened from the history it goes back there.
+                links = sessionLinks(if (nav.previousBackStackEntry?.destination?.route == Route.HISTORY) back else toInbox),
             )
         }
         composable(Route.LIMITS) { LimitsScreen(vm, onBack = back) }
+        composable(Route.HISTORY) {
+            HistoryScreen(
+                vm = vm,
+                onBack = back,
+                onOpen = { key -> if (isWide) openSession(key) else nav.navigate(Route.session(key, null)) },
+            )
+        }
         composable(Route.LOG) { ActivityLogScreen(vm, it.text("key"), onBack = back) }
         composable(Route.FILE) { FilePreviewScreen(vm, it.text("key"), it.text("path"), onBack = back) }
         composable(Route.COMPUTER) {
@@ -247,7 +259,7 @@ internal fun HerdallApp(vm: HerdallAndroidViewModel, onAskForNotifications: () -
 
     val handoffKey by vm.handoffSheetSession.collectAsStateWithLifecycle()
     handoffKey?.let { key ->
-        val session = mission.sessions[key]
+        val session = mission.sessions[key] ?: history.session(key)
         if (session != null) HandoffSheet(vm, session) else LaunchedEffect(key) { vm.closeHandoff() }
     }
     val draft by vm.pendingInboxDraft.collectAsStateWithLifecycle()

@@ -7,7 +7,7 @@ import UserNotifications
 // Launch arguments for screenshots and manual checks. Debug builds only.
 //
 //   --demo                     the sample story
-//   --open <screen>            limits, settings, computer, session:<key>, about:<key>, activity:<key>,
+//   --open <screen>            limits, history, history-session:<key>, settings, computer, session:<key>, about:<key>, activity:<key>,
 //                              file:<key>:<path>
 //   --sheet <sheet>            pair, pair-link, pair-error, screenshot, handoff:<key>; note (with --open session)
 //   --glance                   Live Activity, widget and one real alert from the state on screen
@@ -27,6 +27,8 @@ enum DebugLaunch {
         let key = parts.count > 1 ? parts[1] : ""
         switch parts[0] {
         case "limits": return [.limits]
+        case "history": return [.history]
+        case "history-session": return [.history, .session(key)]
         case "settings": return [.settings]
         case "computer": return [.settings, .computer(DebugFixture.hostId)]
         case "session": return [.session(key)]
@@ -105,7 +107,7 @@ struct DebugFixture {
     var capabilities = HostCapabilities(
         gateEnabled: true, canApprove: true, steeringEnabled: true, canSteer: true, inboxEnabled: true,
         remoteHandoffEnabled: true, remoteIdleReplyEnabled: true, openReplyEnabled: true,
-        remoteOpenReplyEnabled: true, filePreviewMode: "all_touched",
+        remoteOpenReplyEnabled: true, historyEnabled: true, filePreviewMode: "all_touched",
         longTurnNotifySecs: nil, alertHostTag: nil, hostOs: nil
     )
     var digest: CatchUpDigest?
@@ -194,7 +196,7 @@ struct DebugFixture {
     private static func allOff(on hostOs: String?) -> HostCapabilities { HostCapabilities(
         gateEnabled: false, canApprove: false, steeringEnabled: false, canSteer: false,
         inboxEnabled: false, remoteHandoffEnabled: false, remoteIdleReplyEnabled: false,
-        openReplyEnabled: false, remoteOpenReplyEnabled: false,
+        openReplyEnabled: false, remoteOpenReplyEnabled: false, historyEnabled: true,
         filePreviewMode: "off", longTurnNotifySecs: nil, alertHostTag: nil, hostOs: hostOs
     ) }
 

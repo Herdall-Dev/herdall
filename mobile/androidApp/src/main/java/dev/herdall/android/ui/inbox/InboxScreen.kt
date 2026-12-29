@@ -21,13 +21,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
@@ -99,6 +100,7 @@ private const val SEARCH_FROM = 13
 internal class InboxLinks(
     val onOpenSession: (String) -> Unit,
     val onOpenLimits: () -> Unit,
+    val onOpenHistory: () -> Unit,
     val onOpenSettings: () -> Unit,
     val onPair: () -> Unit,
 )
@@ -160,6 +162,11 @@ internal fun InboxScreen(
                     }
                 },
                 actions = {
+                    if (reach != Reach.UNPAIRED && reach != Reach.REVOKED) {
+                        IconButton(onClick = links.onOpenHistory) {
+                            Icon(Icons.Outlined.History, stringResource(R.string.history_title))
+                        }
+                    }
                     IconButton(onClick = links.onOpenSettings) {
                         Icon(Icons.Outlined.Tune, stringResource(R.string.settings_title))
                     }

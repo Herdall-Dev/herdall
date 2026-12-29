@@ -212,6 +212,14 @@
     <string name="handoff_hide_brief">Hide brief</string>
     <string name="handoff_still_working">%1$s is still working. Pause it before another agent edits the same files.</string>
 
+    <!-- Sessions that left the list -->
+    <string name="history_title">History</string>
+    <string name="history_footer">Sessions of the last 30 days that were closed or that you removed from the list. After 7 days only the summary is left.</string>
+    <string name="history_empty">Nothing here yet.</string>
+    <string name="history_older">Show older sessions</string>
+    <string name="history_loading">Loading the history</string>
+    <string name="history_update">Update Herdall on %1$s to see older sessions here.</string>
+
     <!-- Limits and week -->
     <string name="limits_title">Limits</string>
     <string name="limits_until">until %1$s</string>

@@ -27,6 +27,13 @@ struct AgentListView: View {
                 if model.pairedHosts.count > 1 {
                     ToolbarItem(placement: .topBarLeading) { ComputerMenu(path: $path) }
                 }
+                if model.isUsable {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(L10n.historyTitle, systemImage: "clock.arrow.circlepath") {
+                            path = [.history]
+                        }
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(L10n.agentsSettings, systemImage: "slider.horizontal.3") {
                         path = [.settings]

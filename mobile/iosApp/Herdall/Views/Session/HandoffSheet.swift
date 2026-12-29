@@ -9,7 +9,7 @@ struct HandoffSheet: View {
     @Environment(HerdallAppModel.self) private var model
     @State private var target: AgentKind?
 
-    private var session: SessionSnapshot? { model.missionState.sessions[sessionKey] }
+    private var session: SessionSnapshot? { model.session(sessionKey) }
 
     /// An answer for another session is an old one.
     private var response: HandoffResponse? {

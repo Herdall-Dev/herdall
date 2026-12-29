@@ -71,6 +71,8 @@ internal fun MenuEntry(text: String, icon: ImageVector, detail: String? = null, 
 @Composable
 internal fun SessionMenu(
     state: SessionActionsState,
+    /** A session from the history has no place in the list to pin, mute or remove. */
+    isListed: Boolean,
     nextRequest: InboxRow?,
     otherRequests: Int,
     onOpenNext: () -> Unit,
@@ -127,7 +129,7 @@ internal fun SessionMenu(
                     onClick = run { vm.openHandoff(key) },
                 )
             }
-            if (state.capabilities.inboxEnabled) {
+            if (state.capabilities.inboxEnabled && isListed) {
                 MenuEntry(
                     stringResource(R.string.menu_attach_screenshot),
                     Icons.Outlined.AddPhotoAlternate,
@@ -141,18 +143,20 @@ internal fun SessionMenu(
                     onClick = run { vm.watchTurn(key, !session.watched) },
                 )
             }
-            MenuEntry(
-                stringResource(if (session.pinned) R.string.menu_unpin else R.string.menu_pin),
-                Icons.Outlined.PushPin,
-                onClick = run { vm.pinSession(key, !session.pinned) },
-            )
-            MenuEntry(
-                stringResource(if (session.muted) R.string.menu_unmute else R.string.menu_mute),
-                if (session.muted) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff,
-                onClick = run { vm.muteSession(key, !session.muted) },
-            )
+            if (isListed) {
+                MenuEntry(
+                    stringResource(if (session.pinned) R.string.menu_unpin else R.string.menu_pin),
+                    Icons.Outlined.PushPin,
+                    onClick = run { vm.pinSession(key, !session.pinned) },
+                )
+                MenuEntry(
+                    stringResource(if (session.muted) R.string.menu_unmute else R.string.menu_mute),
+                    if (session.muted) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff,
+                    onClick = run { vm.muteSession(key, !session.muted) },
+                )
+            }
             MenuEntry(stringResource(R.string.menu_activity_log), Icons.Outlined.History, onClick = run(onOpenLog))
-            if (session.canDismiss) {
+            if (isListed && session.canDismiss) {
                 MenuEntry(
                     stringResource(R.string.menu_dismiss),
                     Icons.Outlined.Delete,

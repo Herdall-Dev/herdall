@@ -97,6 +97,7 @@ class HerdallAndroidViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("herdall_ui_prefs", Context.MODE_PRIVATE)
 
     val missionState = controller.missionState
+    val historyState = controller.historyState
     val detailState = controller.detailState
     val connectionState = controller.connectionState
     val pairedHost = controller.pairedHost
@@ -251,6 +252,9 @@ class HerdallAndroidViewModel(app: Application) : AndroidViewModel(app) {
         _handoffSheetSession.value = null
         clearHandoff()
     }
+
+    fun loadHistory() = controller.loadHistory()
+    fun loadOlderHistory() = controller.loadOlderHistory()
 
     fun clearHandoff() {
         _handoffTarget.value = null

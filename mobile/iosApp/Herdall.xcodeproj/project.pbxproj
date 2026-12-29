@@ -54,6 +54,7 @@
 		5E9C00020000000000000009 /* Herdall/Views/Session/AboutSessionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9C00010000000000000009 /* Herdall/Views/Session/AboutSessionView.swift */; };
 		5E9C0002000000000000000A /* Herdall/Views/Session/ActivityLogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9C0001000000000000000A /* Herdall/Views/Session/ActivityLogView.swift */; };
 		5E9C0002000000000000000B /* Herdall/Views/LimitsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9C0001000000000000000B /* Herdall/Views/LimitsView.swift */; };
+		5E9C00020000000000000F01 /* Herdall/Views/HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9C00010000000000000F01 /* Herdall/Views/HistoryView.swift */; };
 		5E9C0002000000000000000C /* Herdall/Views/SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9C0001000000000000000C /* Herdall/Views/SettingsView.swift */; };
 		5E9C0002000000000000000D /* Herdall/Views/DebugFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9C0001000000000000000D /* Herdall/Views/DebugFixtures.swift */; };
 		5E9C0002000000000000000E /* Herdall/Views/Preview/SandboxedHtmlWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9C0001000000000000000E /* Herdall/Views/Preview/SandboxedHtmlWebView.swift */; };
@@ -145,6 +146,7 @@
 		5E9C00010000000000000009 /* Herdall/Views/Session/AboutSessionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/Session/AboutSessionView.swift; sourceTree = SOURCE_ROOT; };
 		5E9C0001000000000000000A /* Herdall/Views/Session/ActivityLogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/Session/ActivityLogView.swift; sourceTree = SOURCE_ROOT; };
 		5E9C0001000000000000000B /* Herdall/Views/LimitsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/LimitsView.swift; sourceTree = SOURCE_ROOT; };
+		5E9C00010000000000000F01 /* Herdall/Views/HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/HistoryView.swift; sourceTree = SOURCE_ROOT; };
 		5E9C0001000000000000000C /* Herdall/Views/SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/SettingsView.swift; sourceTree = SOURCE_ROOT; };
 		5E9C0001000000000000000D /* Herdall/Views/DebugFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/DebugFixtures.swift; sourceTree = SOURCE_ROOT; };
 		5E9C0001000000000000000E /* Herdall/Views/Preview/SandboxedHtmlWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/Preview/SandboxedHtmlWebView.swift; sourceTree = SOURCE_ROOT; };
@@ -253,6 +255,7 @@
 				5E9C00010000000000000009 /* Herdall/Views/Session/AboutSessionView.swift */,
 				5E9C0001000000000000000A /* Herdall/Views/Session/ActivityLogView.swift */,
 				5E9C0001000000000000000B /* Herdall/Views/LimitsView.swift */,
+				5E9C00010000000000000F01 /* Herdall/Views/HistoryView.swift */,
 				5E9C0001000000000000000C /* Herdall/Views/SettingsView.swift */,
 				5E9C0001000000000000000D /* Herdall/Views/DebugFixtures.swift */,
 				5E9C0001000000000000000E /* Herdall/Views/Preview/SandboxedHtmlWebView.swift */,
@@ -489,6 +492,7 @@
 				5E9C00020000000000000009 /* Herdall/Views/Session/AboutSessionView.swift in Sources */,
 				5E9C0002000000000000000A /* Herdall/Views/Session/ActivityLogView.swift in Sources */,
 				5E9C0002000000000000000B /* Herdall/Views/LimitsView.swift in Sources */,
+				5E9C00020000000000000F01 /* Herdall/Views/HistoryView.swift in Sources */,
 				5E9C0002000000000000000C /* Herdall/Views/SettingsView.swift in Sources */,
 				5E9C0002000000000000000D /* Herdall/Views/DebugFixtures.swift in Sources */,
 				5E9C0002000000000000000E /* Herdall/Views/Preview/SandboxedHtmlWebView.swift in Sources */,
