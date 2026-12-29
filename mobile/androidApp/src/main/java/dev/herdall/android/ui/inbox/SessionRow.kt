@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.herdall.android.HerdallAndroidViewModel
 import dev.herdall.android.R
+import dev.herdall.android.ui.common.GroupGap
 import dev.herdall.android.ui.common.ScreenMargin
 import dev.herdall.android.ui.common.StateMark
 import dev.herdall.android.ui.common.groupShape
@@ -236,7 +237,7 @@ internal fun HistoryRow(row: InboxRow, index: Int, count: Int, isOnline: Boolean
         color = herdallColors.card,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = ScreenMargin)
+            .padding(start = ScreenMargin, end = ScreenMargin, bottom = if (index < count - 1) GroupGap else 0.dp)
             .semantics(mergeDescendants = true) { contentDescription = label },
     ) {
         Box(Modifier.clearAndSetSemantics {}) { RowText(row, isOnline) }
