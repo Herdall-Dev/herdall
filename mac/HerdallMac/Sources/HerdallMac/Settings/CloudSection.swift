@@ -42,7 +42,7 @@ struct CloudSection: View {
                 .controlSize(.large)
             }
         } header: {
-            SettingsHeader("Cloud sessions", note: "Claude Code on the web runs on other machines. Herdall can list those sessions too: you watch them here and open them in Claude. They come end-to-end encrypted through the relay.")
+            SettingsHeader("Cloud sessions", note: "Agents also run on other machines: Claude Code on the web, or a server or codespace of your own. Herdall can list those sessions too, and you watch them here. They come end-to-end encrypted through the relay.")
                 .sheet(item: $sheet) { sheet in
                     if let cloud = model.cloud {
                         switch sheet {
@@ -71,6 +71,9 @@ struct CloudEnvironmentSheet: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Set up a cloud environment").font(.headline)
                 Text("Open claude.ai/code, edit your environment and paste these three. New sessions there then show up by themselves.")
+                    .foregroundStyle(Theme.quiet)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("On a server or codespace of your own, set the variable for your agents and run the script once.")
                     .foregroundStyle(Theme.quiet)
                     .fixedSize(horizontal: false, vertical: true)
             }

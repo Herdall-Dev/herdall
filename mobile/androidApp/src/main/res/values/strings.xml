@@ -161,7 +161,7 @@
     <string name="session_note_placeholder">Note for %1$s</string>
     <string name="session_note_is_reply">%1$s finished in the meantime. Sending this starts a new turn.</string>
     <string name="session_phone_removed">This phone was removed on your computer.</string>
-    <string name="cloud_open">Open in Claude</string>
+    <string name="cloud_open">Open in %1$s</string>
     <string name="cloud_open_failed">No app on this phone can open the session.</string>
     <string name="session_open_other">Open the other session</string>
     <string name="session_low_limit">%1$s is low on its limit. Another agent can take over.</string>

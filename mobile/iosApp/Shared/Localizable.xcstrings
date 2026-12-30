@@ -1206,13 +1206,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can only watch cloud sessions here. To answer or write, open the session in Claude."
+            "value": "You can only watch cloud sessions here. To answer or write, open the session where it runs."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bulut oturumlarını buradan yalnızca izleyebilirsin. Cevaplamak veya yazmak için oturumu Claude'da aç."
+            "value": "Bulut oturumlarını buradan yalnızca izleyebilirsin. Cevaplamak veya yazmak için oturumu çalıştığı yerde aç."
           }
         }
       }
@@ -2081,18 +2081,18 @@
         }
       }
     },
-    "detail.open_in_claude": {
+    "detail.open_in_agent": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open in Claude"
+            "value": "Open in %@"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Claude'da aç"
+            "value": "%@ ile aç"
           }
         }
       }

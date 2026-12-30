@@ -161,7 +161,7 @@
     <string name="session_note_placeholder">%1$s için not yaz</string>
     <string name="session_note_is_reply">%1$s bu arada işini bitirdi. Bunu gönderirsen yeni bir tur başlar.</string>
     <string name="session_phone_removed">Bu telefon bilgisayarından kaldırıldı.</string>
-    <string name="cloud_open">Claude\'da aç</string>
+    <string name="cloud_open">%1$s ile aç</string>
     <string name="cloud_open_failed">Bu telefonda oturumu açabilecek bir uygulama yok.</string>
     <string name="session_open_other">Diğer oturumu aç</string>
     <string name="session_low_limit">%1$s sınırına yaklaştı. Başka bir ajan devralabilir.</string>

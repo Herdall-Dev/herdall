@@ -247,7 +247,9 @@ enum L10n {
         )
     }
     static var detailOtherSession: String { tr("detail.other_session", defaultValue: "Open the other session") }
-    static var detailOpenInClaude: String { tr("detail.open_in_claude", defaultValue: "Open in Claude") }
+    static func detailOpenInAgent(_ agent: String) -> String {
+        String(format: tr("detail.open_in_agent", defaultValue: "Open in %@"), agent)
+    }
     static var detailCopied: String { tr("detail.copied", defaultValue: "Copied.") }
     static var detailLoading: String { tr("detail.loading", defaultValue: "Loading") }
     static var detailDictate: String { tr("detail.dictate", defaultValue: "Dictate") }
@@ -502,7 +504,7 @@ enum L10n {
     static var cloudWatchOnly: String {
         tr(
             "cloud.watch_only",
-            defaultValue: "You can only watch cloud sessions here. To answer or write, open the session in Claude."
+            defaultValue: "You can only watch cloud sessions here. To answer or write, open the session where it runs."
         )
     }
 

@@ -266,18 +266,18 @@ internal fun SessionActions(state: SessionActionsState, modifier: Modifier = Mod
                     )
                 }
             }
-            state.session.cloudPage?.let { OpenInClaude(it) }
+            state.session.cloudPage?.let { OpenAtItsService(state.session.plainAgentName, it) }
         }
     }
 }
 
-/** A cloud session is answered at its own service: in the Claude app, or in the browser without it. */
+/** A cloud session is answered at its own service: in the app of [agent], or in the browser without it. */
 @Composable
-private fun OpenInClaude(url: String) {
+private fun OpenAtItsService(agent: String, url: String) {
     val context = LocalContext.current
     val failed = stringResource(R.string.cloud_open_failed)
     PrimaryButton(
-        stringResource(R.string.cloud_open),
+        stringResource(R.string.cloud_open, agent),
         onClick = { if (!openExternalUrl(context, url)) Toast.makeText(context, failed, Toast.LENGTH_LONG).show() },
         modifier = Modifier.fillMaxWidth(),
     )

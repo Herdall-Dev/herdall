@@ -219,7 +219,7 @@ struct SessionView: View {
                 }
             } else if let url = s.cloudUrl {
                 Button { openURL(url) } label: {
-                    Text(L10n.detailOpenInClaude).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                    Text(L10n.detailOpenInAgent(s.session.plainAgentName)).multilineTextAlignment(.center).frame(maxWidth: .infinity)
                 }
                 .fontWeight(.semibold)
                 .primaryActionStyle()
