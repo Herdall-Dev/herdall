@@ -1001,6 +1001,12 @@ fn compact_parsed_payload(val: &Value) -> Value {
             out.insert("response".into(), Value::String(detail));
         }
     }
+    // Cursor's `afterAgentResponse`.
+    if obj.contains_key("cursor_version") {
+        if let Some(detail) = obj.get("text").and_then(Value::as_str).and_then(crate::redact::summarize_outcome_detail) {
+            out.insert("text".into(), Value::String(detail));
+        }
+    }
     for key in ["invocationNum", "duration_ms", "durationMs", "duration"] {
         if let Some(n) = obj.get(key).and_then(|v| {
             v.as_u64().or_else(|| {

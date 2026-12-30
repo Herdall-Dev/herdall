@@ -63,6 +63,8 @@ const GROK_DESKTOP_EVENTS: &[&str] = &[
     "postToolUseFailure",
     "subagentStart",
     "subagentStop",
+    // The text of the answer: `stop` has none.
+    "afterAgentResponse",
     "stop",
     "sessionEnd",
 ];

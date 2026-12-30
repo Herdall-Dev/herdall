@@ -12,6 +12,7 @@
 //! Which device shows the sessions is up to the user: a phone that has the link reads the board
 //! itself, also while the computer is off, and a computer that has it lists them like its own.
 
+mod cursor;
 #[cfg(test)]
 mod fake_board;
 pub mod publish;

@@ -1,10 +1,11 @@
 //! The part that runs on a cloud machine: writes every change of a session to the cloud board, and
 //! keeps the list of phones that want alerts from here.
 
-use super::{is_from_relay, session_page, BoardAccess, ItemKind, SessionItem, HEARTBEAT_MS, MAX_SEALED_CHARS};
+use super::{cursor, is_from_relay, session_page, BoardAccess, ItemKind, SessionItem, HEARTBEAT_MS, MAX_SEALED_CHARS};
 use crate::apns::{validate_and_store_push_tokens, RegisterPushTokensPayload};
 use crate::engine::SessionEngine;
-use crate::protocol::{AgentKind, SessionSnapshot, SessionStatus, StreamEvent, WaitReason};
+use crate::adapters::grok::CLOUD_AGENT_NAME_EVENT;
+use crate::protocol::{AgentKind, RawHookEnvelope, SessionSnapshot, SessionStatus, StreamEvent, WaitReason};
 use crate::relay::RelayHandle;
 use crate::store::SqliteStore;
 use anyhow::{Context, Result};
@@ -34,6 +35,8 @@ pub struct Publisher {
     http: reqwest::Client,
     /// How Claude Code on the web names the one session of its machine.
     claude_id: Option<String>,
+    /// Where a Cursor machine tells the name of its agent.
+    cursor_socket: PathBuf,
     /// When each changed session is written next.
     due: HashMap<String, Instant>,
     written: HashMap<String, Written>,
@@ -87,6 +90,7 @@ impl Publisher {
             db_path,
             http: super::http_client()?,
             claude_id: std::env::var("CLAUDE_CODE_REMOTE_SESSION_ID").ok(),
+            cursor_socket: cursor::socket_path(),
             due: HashMap::new(),
             written: HashMap::new(),
             before_end: HashMap::new(),
@@ -231,6 +235,16 @@ impl Publisher {
                 return Ok(());
             }
         }
+        if let Some(s) = session.as_mut() {
+            if let Some(named) = self.name_cursor_agent(s).await {
+                // The engine may be past the state that has to go out, see `without_pause`.
+                if named.status == SessionStatus::Ended && s.status != SessionStatus::Ended {
+                    s.agent_title = named.agent_title;
+                } else {
+                    *s = named;
+                }
+            }
+        }
         let news = match &session {
             Some(s) => News::of(s),
             // Never written, so there is nothing to take back.
@@ -255,6 +269,25 @@ impl Publisher {
         self.request(reqwest::Method::PUT, &format!("/sessions/{slot}"), Some(&body)).await?;
         self.written.insert(key.to_string(), Written { news, state, content, at: Instant::now(), seq });
         Ok(())
+    }
+
+    /// The session with the name that Cursor gave its agent, when that is news. The name can come late
+    /// and change, so it is read again with every turn.
+    async fn name_cursor_agent(&self, session: &SessionSnapshot) -> Option<SessionSnapshot> {
+        let id = cursor_cloud_id(session)?;
+        let is_same_state = self.written.get(&session.session_key).is_some_and(|w| w.news == News::of(session));
+        if session.agent_title.is_some() && is_same_state {
+            return None;
+        }
+        let title = cursor::agent_name(&self.cursor_socket, id).await?;
+        let envelope: RawHookEnvelope = serde_json::from_value(serde_json::json!({
+            "agent": AgentKind::Grok,
+            "event_hint": CLOUD_AGENT_NAME_EVENT,
+            "received_at_ms": Utc::now().timestamp_millis(),
+            "payload": { "conversation_id": id, "title": title },
+        }))
+        .ok()?;
+        self.engine.ingest_and_wait(envelope).await.ok()?
     }
 
     /// The machine of Claude Code on the web pauses minutes after a turn, and that ends the session
@@ -398,13 +431,16 @@ fn page_of(session: &SessionSnapshot, claude_id: Option<&str>) -> Option<String>
             let id = id.strip_prefix("cse_").or_else(|| id.strip_prefix("session_"))?;
             (!id.is_empty()).then(|| session_page(AgentKind::Claude, &format!("session_{id}")))?
         }
-        // The cloud names the session itself like its page. Elsewhere the names look different.
         AgentKind::Grok => {
-            let id = session.session_key.strip_prefix("grok:").filter(|id| id.starts_with("bc-"))?;
-            session_page(AgentKind::Grok, id)
+            session_page(AgentKind::Grok, cursor_cloud_id(session)?)
         }
         _ => None,
     }
+}
+
+/// Cursor's cloud names a session like its agent. Elsewhere the names look different.
+fn cursor_cloud_id(session: &SessionSnapshot) -> Option<&str> {
+    session.session_key.strip_prefix("grok:").filter(|id| id.starts_with("bc-"))
 }
 
 #[derive(Deserialize)]
@@ -604,6 +640,76 @@ mod tests {
         engine.set_session_pref("claude:c1".into(), None, Some(true), false, now + 902_000).await.unwrap();
         settle(&mut publisher, &mut events).await;
         assert_eq!(writes(), before);
+    }
+
+    /// The metadata of a Cursor machine: agent `bc-1` with `name`.
+    fn cursor_metadata(socket: &Path, name: std::sync::Arc<std::sync::Mutex<&'static str>>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::UnixListener::bind(socket).unwrap();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let mut request = [0; 512];
+                let n = stream.read(&mut request).await.unwrap();
+                let request = String::from_utf8_lossy(&request[..n]).to_string();
+                let name = *name.lock().unwrap();
+                let (status, body) = match request.split_whitespace().nth(1) {
+                    Some("/v1/meta-data/agent/id") => ("200 OK", "bc-1"),
+                    Some("/v1/meta-data/agent/name") if !name.is_empty() => ("200 OK", name),
+                    _ => ("404 Not Found", "{}"),
+                };
+                let _ = stream.write_all(format!("HTTP/1.1 {status}\r\n\r\n{body}").as_bytes()).await;
+            }
+        });
+    }
+
+    /// The hooks of a real agent on 2026-12-30: the first turn has no prompt and no answer.
+    #[tokio::test]
+    async fn the_first_turn_of_a_cursor_agent_is_called_by_its_name() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let relay = FakeBoard::start().await;
+        let (engine, mut publisher) = machine(&relay, tmp.path()).await;
+        publisher.cursor_socket = tmp.path().join("api.sock");
+        let name = std::sync::Arc::new(std::sync::Mutex::new(""));
+        cursor_metadata(&publisher.cursor_socket, name.clone());
+        let mut events = engine.subscribe();
+        let now = Utc::now().timestamp_millis();
+        let cursor_hook = |id: &'static str, event: &'static str, at_ms: i64, mut payload: serde_json::Value| {
+            payload["conversation_id"] = id.into();
+            payload["hook_event_name"] = event.into();
+            payload["cursor_version"] = "3.40".into();
+            payload["workspace_roots"] = json!(["/agent/repos/shop"]);
+            let envelope = json!({ "agent": "grok", "event_hint": event, "received_at_ms": at_ms, "payload": payload });
+            engine.ingest_and_wait(serde_json::from_value(envelope).unwrap())
+        };
+        let on_board = |key: &str| relay.get(ItemKind::Session, key).unwrap()["session"].clone();
+
+        // The name can come later than the first hook.
+        let read = json!({ "tool_name": "Read", "tool_use_id": "t1", "tool_input": { "path": "README.md" } });
+        cursor_hook("bc-1", "preToolUse", now, read.clone()).await.unwrap();
+        cursor_hook("task-call-1", "preToolUse", now, read).await.unwrap();
+        settle(&mut publisher, &mut events).await;
+        assert!(on_board("grok:bc-1")["agent_title"].is_null());
+        *name.lock().unwrap() = "Read the README";
+        cursor_hook("bc-1", "stop", now + 1_000, json!({ "status": "completed" })).await.unwrap();
+        settle(&mut publisher, &mut events).await;
+        let first = on_board("grok:bc-1");
+        assert_eq!((&first["agent_title"], &first["status"]), (&json!("Read the README"), &json!("idle")));
+
+        *name.lock().unwrap() = "Read and fix the README";
+        cursor_hook("bc-1", "beforeSubmitPrompt", now + 2_000, json!({ "prompt": "Fix it" })).await.unwrap();
+        settle(&mut publisher, &mut events).await;
+        assert_eq!(on_board("grok:bc-1")["agent_title"], "Read and fix the README");
+        assert!(on_board("grok:task-call-1")["agent_title"].is_null());
+        let written = relay.get(ItemKind::Session, "grok:bc-1").unwrap();
+        assert_eq!(written["url"], "https://cursor.com/agents/bc-1");
+
+        // The end comes before the failure was written.
+        *name.lock().unwrap() = "Fix the README";
+        cursor_hook("bc-1", "stop", now + 3_000, json!({ "status": "error" })).await.unwrap();
+        cursor_hook("bc-1", "sessionEnd", now + 3_100, json!({ "reason": "completed" })).await.unwrap();
+        settle(&mut publisher, &mut events).await;
+        let failed = on_board("grok:bc-1");
+        assert_eq!((&failed["agent_title"], &failed["status"]), (&json!("Fix the README"), &json!("error")));
     }
 
     #[tokio::test]

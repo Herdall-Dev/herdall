@@ -1,14 +1,14 @@
 use crate::adapters::claude::approval_posture_for_permission_mode;
 use crate::adapters::{
     drop_missing_session, drop_non_object, env_project_root_hint, extract_explicit_parent_key,
-    extract_native_subagent_id, str_field, ParseOutcome,
+    extract_native_subagent_id, str_field, ParseOutcome, TelemetrySessionMeta,
 };
 use crate::protocol::{
     make_session_key, AgentKind, AgentSurface, ApprovalPosture, CanonicalEvent, EnvHints,
     EventKind, EventSource, RawHookEnvelope, WaitReason,
 };
 use crate::redact::{
-    extract_plan_steps_update, extract_tool_human_summary, summarize_error, summarize_outcome,
+    extract_plan_steps_update, extract_tool_human_summary, sanitize_agent_title, summarize_error, summarize_outcome,
     summarize_prompt, summarize_tool_target,
 };
 use serde_json::{Map, Value};
@@ -159,6 +159,36 @@ pub fn session_approval_posture(envelope: &RawHookEnvelope) -> Option<ApprovalPo
     }
 }
 
+/// What the hooks of one Cursor turn say about its answer. `stop` has no text, so the engine keeps
+/// the one of `afterAgentResponse` until then.
+#[derive(Debug, PartialEq, Eq)]
+pub enum CursorAnswer<'a> {
+    TurnStarted,
+    Text(&'a str),
+    TurnEnded,
+}
+
+pub fn cursor_answer(envelope: &RawHookEnvelope) -> Option<(String, CursorAnswer<'_>)> {
+    if envelope.agent != AgentKind::Grok {
+        return None;
+    }
+    let obj = envelope.payload.as_object()?;
+    let step = match resolve_event_name(obj, &envelope.event_hint).as_ref() {
+        "beforeSubmitPrompt" => CursorAnswer::TurnStarted,
+        "afterAgentResponse" => CursorAnswer::Text(str_field(obj, &["text"])?),
+        "stop" => CursorAnswer::TurnEnded,
+        _ => return None,
+    };
+    Some((make_session_key(AgentKind::Grok, session_id(obj)?), step))
+}
+
+fn session_id(obj: &Map<String, Value>) -> Option<&str> {
+    str_field(obj, &["sessionId", "session_id", "conversationId", "conversation_id"])
+}
+
+/// Not a hook: the daemon on a Cursor cloud machine reports the name of the agent with it.
+pub const CLOUD_AGENT_NAME_EVENT: &str = "herdallCloudAgentName";
+
 pub fn parse(envelope: &RawHookEnvelope) -> ParseOutcome {
     let Some(obj) = envelope.payload.as_object() else {
         return drop_non_object(envelope);
@@ -166,11 +196,25 @@ pub fn parse(envelope: &RawHookEnvelope) -> ParseOutcome {
 
     let event_name = resolve_event_name(obj, envelope.event_hint.as_str());
     let event_name = event_name.as_ref();
-    let Some(session_id) =
-        str_field(obj, &["sessionId", "session_id", "conversationId", "conversation_id"])
-    else {
+    let Some(session_id) = session_id(obj) else {
         return drop_missing_session(envelope, event_name);
     };
+    if event_name == CLOUD_AGENT_NAME_EVENT {
+        return ParseOutcome::Telemetry {
+            session_key: Some(make_session_key(AgentKind::Grok, session_id)),
+            agent: AgentKind::Grok,
+            model: None,
+            usage: None,
+            quota: None,
+            timestamp_ms: envelope.received_at_ms,
+            waiting_signal: None,
+            subagent_hints: Vec::new(),
+            session_meta: TelemetrySessionMeta {
+                agent_title: str_field(obj, &["title"]).and_then(sanitize_agent_title),
+                ..Default::default()
+            },
+        };
+    }
 
     let raw_cwd = str_field(obj, &["cwd"]).map(str::to_string);
     let project_root = str_field(obj, &["workspaceRoot", "workspace_root"])

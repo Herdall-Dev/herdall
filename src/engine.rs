@@ -334,6 +334,8 @@ struct ActorState {
     /// RAM-only recent Grok TUI `promptId`s per session (oldest first, the current one last), so
     /// a turn-end report that lands after the next prompt cannot settle the newer turn.
     grok_prompt_ids: HashMap<String, VecDeque<String>>,
+    /// RAM-only answers of the Cursor turns that run, see `take_cursor_answer`.
+    cursor_answers: HashMap<String, String>,
     /// RAM-only Codex turns whose latest model request failed (`session_key -> turn_id`), until the
     /// session moves on. A daemon-made `PostModelRequest` ending (`codex_turn_errors`) applies only
     /// to the turn still recorded here, and only once.
@@ -402,6 +404,9 @@ fn merge_quota_windows(existing: Option<&AgentQuota>, incoming: AgentQuota) -> A
         updated_at_ms: incoming.updated_at_ms,
     }
 }
+
+/// Two turns can both end with "Done.", but not with the same long text.
+const CURSOR_REPEATED_ANSWER_MIN_LEN: usize = 80;
 
 /// Telemetry buffered for a session that does not exist yet (see `EngineActor::pending_usage`).
 #[derive(Debug, Clone)]
@@ -967,6 +972,7 @@ impl SessionEngine {
             pending_subagent_roles: HashMap::new(),
             opencode_overflow_at_ms: HashMap::new(),
             grok_prompt_ids: HashMap::new(),
+            cursor_answers: HashMap::new(),
             codex_failed_model_turns: HashMap::new(),
             cycle_mode_seen: HashSet::new(),
             retired_from_stream: HashSet::new(),
@@ -2692,7 +2698,40 @@ impl ActorState {
         })
     }
 
-    fn handle_ingest(&mut self, envelope: RawHookEnvelope) -> Result<Option<SessionSnapshot>> {
+    /// Cursor sends the answer in a hook of its own before `stop`, once per message, so the last one
+    /// counts. After a turn without any text it sends the answer of the turn before again.
+    fn take_cursor_answer(&mut self, envelope: &mut RawHookEnvelope) {
+        use crate::adapters::grok::{cursor_answer, CursorAnswer};
+        let Some((key, step)) = cursor_answer(envelope) else {
+            return;
+        };
+        match step {
+            CursorAnswer::TurnStarted => {
+                self.cursor_answers.remove(&key);
+            }
+            CursorAnswer::Text(text) => {
+                if let Some(answer) = crate::redact::kept_answer_text(text) {
+                    self.cursor_answers.insert(key, answer);
+                }
+            }
+            CursorAnswer::TurnEnded => {
+                let Some(answer) = self.cursor_answers.remove(&key) else {
+                    return;
+                };
+                let is_repeated = answer.len() >= CURSOR_REPEATED_ANSWER_MIN_LEN
+                    && self
+                        .store
+                        .session_texts(&key, SessionTextKind::Answer)
+                        .is_ok_and(|texts| texts.last().is_some_and(|last| last.body == answer));
+                if !is_repeated {
+                    envelope.outcome_detail = Some(answer);
+                }
+            }
+        }
+    }
+
+    fn handle_ingest(&mut self, mut envelope: RawHookEnvelope) -> Result<Option<SessionSnapshot>> {
+        self.take_cursor_answer(&mut envelope);
         if envelope.agent == AgentKind::Codex && !self.codex_model_request_applies(&envelope) {
             self.diagnostics.entry(envelope.agent).or_default().last_raw_at_ms =
                 Some(envelope.received_at_ms);
@@ -5956,6 +5995,8 @@ impl ActorState {
         });
         self.session_agent_proc
             .retain(|sk, _| self.sessions.contains_key(sk) || self.child_to_parent.contains_key(sk));
+        // A linked child has no session of its own.
+        self.cursor_answers.retain(|sk, _| self.sessions.contains_key(sk));
         self.last_delegating_tool_at_ms.retain(|sk, ts| {
             self.sessions.contains_key(sk)
                 && within_window_ms(now_ms, *ts, DELEGATING_TOOL_WINDOW_MS)
@@ -8418,6 +8459,58 @@ mod tests {
         assert!(crate::handoff::is_quota_limit_error(&failed));
 
         engine.shutdown_and_drain().await;
+    }
+
+    /// Cursor's `stop` has no text; `afterAgentResponse` before it has. A turn that wrote nothing
+    /// brings the last answer again (seen in its cloud on 2026-12-30).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn cursor_answers_come_from_the_hook_before_stop() {
+        let tmp = TempDir::new().unwrap();
+        let start = || SessionEngine::start(SqliteStore::open_writer(&tmp.path().join("h.db")).unwrap()).unwrap();
+        let running = std::cell::RefCell::new(start());
+        let t0 = 2_000_000_000_000i64;
+        // Every turn: a prompt, the texts, `stop`.
+        let turn = |n: i64, texts: Vec<String>, status: &'static str| {
+            let engine = running.borrow().clone();
+            async move {
+                let hook = |event: &'static str, at: i64, mut p: serde_json::Value| {
+                    p["conversation_id"] = json!("bc-1");
+                    p["hook_event_name"] = json!(event);
+                    p["cursor_version"] = json!("3.40");
+                    p["workspace_roots"] = json!(["/agent/repos/shop"]);
+                    engine.ingest_and_wait(raw_env(AgentKind::Grok, event, t0 + n * 10_000 + at, p))
+                };
+                hook("beforeSubmitPrompt", 0, json!({ "prompt": "Fix the login page" })).await.unwrap();
+                for text in texts {
+                    assert!(hook("afterAgentResponse", 1_000, json!({ "text": text })).await.unwrap().is_none());
+                }
+                hook("stop", 2_000, json!({ "status": status })).await.unwrap().unwrap()
+            }
+        };
+        let long = "The login page redirects again. ".repeat(4);
+        let done = turn(1, vec!["Looking at the page first.".into(), long.clone()], "completed").await;
+        assert_eq!(done.status, SessionStatus::Idle);
+        assert_eq!(done.last_outcome_preview.as_deref(), Some(long.trim()));
+        assert_eq!(done.last_outcome_detail.as_deref(), Some(long.trim()));
+
+        assert_eq!(turn(2, vec![long.clone()], "completed").await.last_outcome_preview, None);
+        // Also when the daemon was started again in between.
+        let before = running.borrow().clone();
+        before.shutdown_and_drain().await;
+        drop(before);
+        running.replace(start());
+        assert_eq!(turn(2, vec![long.clone()], "completed").await.last_outcome_preview, None);
+        // A short answer can really come twice.
+        for n in 3..5 {
+            assert_eq!(turn(n, vec!["Done.".into()], "completed").await.last_outcome_preview.as_deref(), Some("Done."));
+        }
+        // The answer of an interrupted turn is not taken for the next one.
+        assert_eq!(turn(5, vec!["Half".into()], "aborted").await.last_outcome_preview, None);
+        assert_eq!(turn(6, vec![], "completed").await.last_outcome_preview, None);
+        let secret = turn(7, vec!["Set api_key=sk-ant-REDACTED now".into()], "completed").await;
+        assert!(!secret.last_outcome_preview.unwrap().contains("abcdefghijklmnop"));
+        let last = running.borrow().clone();
+        last.shutdown_and_drain().await;
     }
 
     /// Cursor: an aborted `stop` is a quiet idle; an `error` stop is an error turn end whose
