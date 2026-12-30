@@ -298,6 +298,8 @@ enum Harness {
                 model.cloudMessage = plainSentence(for: HelperError.failed("error: unrecognized subcommand 'cloud'"))
             },
             Scenario(name: "cloud-environment", view: AnyView(CloudEnvironmentSheet(cloud: SampleData.cloud("both")).environment(makeModel()))),
+            Scenario(name: "cloud-environment-cursor", view: AnyView(CloudEnvironmentSheet(cloud: SampleData.cloud("both"), host: .cursor).environment(makeModel()))),
+            Scenario(name: "cloud-environment-own", view: AnyView(CloudEnvironmentSheet(cloud: SampleData.cloud("both"), host: .own).environment(makeModel()))),
             Scenario(name: "cloud-phone", view: AnyView(CloudPhoneSheet(cloud: SampleData.cloud("both")).environment(makeModel()))),
             settings(.alerts),
             settings(.general, height: 860),

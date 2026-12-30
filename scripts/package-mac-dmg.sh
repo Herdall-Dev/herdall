@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Builds dist/Herdall-<version>.dmg, and dist/herdall-<version>-macos-aarch64.tar.gz, which
+# install-linux.sh downloads on macOS machines in a cloud. Each with a .sha256.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -8,6 +10,7 @@ VERSION="${VERSION#v}"
 APP_BUNDLE="${DIST_DIR}/Herdall.app"
 DMG_PATH="${DIST_DIR}/Herdall-${VERSION}.dmg"
 SHA_PATH="${DMG_PATH}.sha256"
+TARBALL="herdall-${VERSION}-macos-aarch64.tar.gz"
 STAGE_DIR="$(mktemp -d)"
 
 cleanup() {
@@ -50,3 +53,9 @@ SHA256="$(shasum -a 256 "${DMG_PATH}" | awk '{print $1}')"
 printf "%s  %s\n" "${SHA256}" "$(basename "${DMG_PATH}")" > "${SHA_PATH}"
 echo "==> DMG ready: ${DMG_PATH}"
 echo "==> SHA-256  : ${SHA256} (written to ${SHA_PATH})"
+
+# The app's own signed command. Apple notarized it with the DMG.
+rm -f "${DIST_DIR}/${TARBALL}" "${DIST_DIR}/${TARBALL}.sha256"
+COPYFILE_DISABLE=1 tar --no-xattrs --uid 0 --gid 0 --uname root --gname root -czf "${DIST_DIR}/${TARBALL}" -C "${APP_BUNDLE}/Contents/Helpers" herdall
+(cd "${DIST_DIR}" && shasum -a 256 "${TARBALL}" > "${TARBALL}.sha256")
+echo "==> Command  : ${DIST_DIR}/${TARBALL}"

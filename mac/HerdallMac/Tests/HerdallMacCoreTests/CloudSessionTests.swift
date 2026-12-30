@@ -84,6 +84,9 @@ final class CloudSessionTests: XCTestCase {
         XCTAssertEqual(on.place, .both)
         XCTAssertEqual(on.phoneLink, "herdall://cloud?v=1&k=SECRET")
         XCTAssertEqual(on.hiddenVariable, "HERDALL_CLOUD_LINK=\u{2026}")
+        XCTAssertEqual(on.secret?.name, "HERDALL_CLOUD_LINK")
+        XCTAssertEqual(on.secret?.value, "hcl1.SECRET")
+        XCTAssertNil(off.secret)
         for text in ["\(on)", String(describing: on), String(reflecting: on)] { XCTAssertFalse(text.contains("SECRET"), text) }
     }
 

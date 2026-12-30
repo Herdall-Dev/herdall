@@ -42,7 +42,7 @@ struct CloudSection: View {
                 .controlSize(.large)
             }
         } header: {
-            SettingsHeader("Cloud sessions", note: "Agents also run on other machines: Claude Code on the web, or a server or codespace of your own. Herdall can list those sessions too, and you watch them here. They come end-to-end encrypted through the relay.")
+            SettingsHeader("Cloud sessions", note: "Agents also run on other machines: Claude Code on the web, Cloud Agents of Cursor and Grok Build, or a server or codespace of your own. Herdall can list those sessions too, and you watch them here. They come end-to-end encrypted through the relay.")
                 .sheet(item: $sheet) { sheet in
                     if let cloud = model.cloud {
                         switch sheet {
@@ -61,43 +61,69 @@ struct CloudSection: View {
     }
 }
 
-/// The three things to paste into the settings of the cloud environment.
+/// What to paste into the settings of the cloud environment.
 struct CloudEnvironmentSheet: View {
     let cloud: CloudStatus
+    @State var host = CloudHost.claude
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 10) {
                 Text("Set up a cloud environment").font(.headline)
-                Text("Open claude.ai/code, edit your environment and paste these three. New sessions there then show up by themselves.")
+                Picker("Where the agents run", selection: $host) {
+                    ForEach(CloudHost.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                Text(host.instructions)
                     .foregroundStyle(Theme.quiet)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("On a server or codespace of your own, set the variable for your agents and run the script once.")
-                    .foregroundStyle(Theme.quiet)
-                    .fixedSize(horizontal: false, vertical: true)
             }
-            if let domain = cloud.allowedDomain {
-                PasteRow(title: "Allowed domain", note: "Set network access to Limited and add this domain.", value: domain)
-            }
-            if let variable = cloud.variable {
-                PasteRow(
-                    title: "Environment variable",
-                    note: "Keep it to yourself. Whoever has it can add sessions to your list, but cannot read them.",
-                    value: variable, shown: cloud.hiddenVariable
-                )
-            }
-            if let script = cloud.setupScript {
-                PasteRow(title: "Setup script", note: "Installs Herdall on each new machine.", value: script)
-            }
+            // Each place starts with fresh Copy buttons.
+            VStack(alignment: .leading, spacing: 16) { rows }.id(host)
             HStack {
-                if let url = URL(string: "https://claude.ai/code") { Link("Open claude.ai/code", destination: url) }
+                if let page = host.page { Link(page.title, destination: page.url) }
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)
         .frame(width: 480)
+    }
+
+    @ViewBuilder private var rows: some View {
+        let isSecret = "Keep it to yourself. Whoever has it can add sessions to your list, but cannot read them."
+        switch host {
+        case .claude:
+            if let domain = cloud.allowedDomain {
+                PasteRow(title: "Allowed domain", note: "Set network access to Limited and add this domain.", value: domain)
+            }
+            if let variable = cloud.variable {
+                PasteRow(title: "Environment variable", note: isSecret, value: variable, shown: cloud.hiddenVariable)
+            }
+            if let script = cloud.setupScript {
+                PasteRow(title: "Setup script", note: "Installs Herdall on each new machine.", value: script)
+            }
+        case .cursor:
+            if let secret = cloud.secret {
+                PasteRow(title: "Name of the secret", note: "On the Secrets page of the dashboard, not in the environment, add a user secret of the type Runtime Secret.", value: secret.name)
+                PasteRow(title: "Value of the secret", note: isSecret, value: secret.value, shown: String(repeating: "\u{2022}", count: 12))
+            }
+            if let script = cloud.setupScript {
+                PasteRow(title: "Install script", note: "Paste it below what is there already. If you can\u{2019}t edit the environment, add it to \u{201C}install\u{201D} in .cursor/environment.json of your repository.", value: script)
+            }
+            if let domain = cloud.allowedDomain {
+                PasteRow(title: "Allowed domain", note: "Only if you limit network access: choose Default + allowlist and add this domain.", value: domain)
+            }
+        case .own:
+            if let variable = cloud.variable {
+                PasteRow(title: "Environment variable", note: isSecret, value: variable, shown: cloud.hiddenVariable)
+            }
+            if let script = cloud.setupScript {
+                PasteRow(title: "Setup script", note: "Installs Herdall there.", value: script)
+            }
+        }
     }
 }
 

@@ -1,5 +1,5 @@
-//! Agent sessions that run on another machine: Claude Code on the web, or a codespace or server of
-//! the user's own.
+//! Agent sessions that run on another machine: Claude Code on the web, Cloud Agents of Cursor and
+//! Grok Build, or a codespace or server of the user's own.
 //!
 //! Such a machine often disappears minutes after its agent stops, so it cannot be a paired computer. It
 //! writes the last state of its sessions to a *cloud board* at the relay instead, sealed end to
@@ -184,6 +184,9 @@ impl MachineLink {
     }
 
     pub fn decode(raw: &str) -> Result<Self> {
+        // Some settings ask for the name and the value apart, and the whole line is what one copies.
+        let raw = raw.trim();
+        let raw = raw.strip_prefix(MACHINE_LINK_ENV).and_then(|rest| rest.strip_prefix('=')).unwrap_or(raw);
         let mut parts = raw.trim().split('.');
         ensure!(
             parts.next() == Some(MACHINE_LINK_PREFIX),
@@ -678,6 +681,9 @@ mod tests {
         assert!(CloudLink::from_phone_uri(&link.phone_uri()).unwrap() == link);
         let machine = link.machine_link().unwrap();
         assert!(MachineLink::decode(&machine.encode()).unwrap() == machine);
+        for pasted in ["HERDALL_CLOUD_LINK=", " HERDALL_CLOUD_LINK= "] {
+            assert!(MachineLink::decode(&format!("{pasted}{}\n", machine.encode())).unwrap() == machine);
+        }
         assert_eq!(machine.relay_url, "https://relay.example.com");
     }
 

@@ -86,6 +86,7 @@ In Cloudflare Dashboard (`herdall.dev` zone):
    ```bash
    spctl --assess --type open --context context:primary-signature --verbose dist/Herdall-<version>.dmg
    ```
+   The script also writes `dist/herdall-<version>-macos-aarch64.tar.gz` and its `.sha256`: the app's signed command, which `scripts/install-linux.sh` downloads on macOS machines in a cloud. Upload both to the same release.
 4. Update `packaging/homebrew/herdall.rb` with the version and SHA-256 from `dist/Herdall-<version>.dmg.sha256` and publish to your Homebrew tap (`homebrew-tap/Casks/herdall.rb`).
 
 ---

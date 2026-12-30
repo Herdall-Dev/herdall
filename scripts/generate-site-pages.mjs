@@ -929,12 +929,12 @@ herdall devices list`,
   // 3b. /docs/cloud-sessions
   {
     route: '/docs/cloud-sessions',
-    title: 'See Claude Code cloud sessions in Herdall | Herdall',
+    title: 'See Claude Code and Cursor cloud sessions | Herdall',
     description:
-      'Show Claude Code sessions from the web in Herdall, on your computer, on your phone while the computer is off, or on both. Setup, limits and what the relay keeps.',
+      'Show cloud sessions of Claude Code, Cursor and Grok Build on your computer, on your phone while the computer is off, or on both. Setup, limits, what the relay keeps.',
     h1: 'See your cloud sessions in Herdall',
     metaNote: 'Updated December 29, 2026 · Herdall 1.4.0',
-    lead: 'Claude Code sessions on the web can appear in the same list as the ones on your computer. You choose where: on your computer, on your phone even while the computer is off, or on both. It’s off until you turn it on.',
+    lead: 'Sessions of Claude Code on the web and of Cursor and Grok Build Cloud Agents can appear in the same list as the ones on your computer. You choose where: on your computer, on your phone even while the computer is off, or on both. It’s off until you turn it on.',
     navActive: 'guides',
     datePublished: '2026-12-29',
     breadcrumbs: [
@@ -950,13 +950,30 @@ herdall devices list`,
         <li>Add <code>--show phone</code> to see them on the phone itself, also while the computer is off.</li>
         <li>Add <code>--show both</code> for both.</li>
       </ul>
-      <p>The command prints three things for your cloud environment. Open <a href="https://claude.ai/code">claude.ai/code</a>, edit the environment and fill them in:</p>
+      <p>The command prints a variable and a script. Put both where your agents run. One link works for all your environments.</p>
+
+      <h2 id="claude-code">Claude Code on the web</h2>
+      <p>Open <a href="https://claude.ai/code">claude.ai/code</a>, edit your environment and fill in:</p>
       <ol>
         <li><strong>Network access:</strong> choose Limited and add <code>relay.herdall.dev</code> to the allowed domains. Leave <strong>Allow package managers</strong> on, because the setup script downloads Herdall from GitHub.</li>
         <li><strong>Environment variables:</strong> paste the line that starts with <code>HERDALL_CLOUD_LINK=</code>.</li>
         <li><strong>Setup script:</strong> paste the two lines that install Herdall there.</li>
       </ol>
-      <p>New sessions in that environment then appear by themselves. One link works for all your environments.</p>
+      <p>New sessions in that environment then appear by themselves.</p>
+
+      <h2 id="cursor">Cursor and Grok Build</h2>
+      <p>Open your <a href="https://grok.com/dashboard/cloud-agents">Cloud Agents dashboard</a>, edit your environment and fill in:</p>
+      <ol>
+        <li><strong>Platform:</strong> Ubuntu or macOS. Herdall doesn’t run on Windows.</li>
+        <li><strong>Install script:</strong> paste the two lines that install Herdall, below what is there already.</li>
+        <li><strong>Network access:</strong> only if you limit it. Choose Default + allowlist and add <code>relay.herdall.dev</code>.</li>
+        <li><strong>Secret:</strong> on the <a href="https://grok.com/dashboard/cloud-agents/secrets">Secrets page</a>, not in the environment, add a user secret of the type <strong>Runtime Secret</strong>. Its name is <code>HERDALL_CLOUD_LINK</code>, its value is what follows the <code>=</code> sign.</li>
+      </ol>
+      <p>If you can’t edit the environment, the file <code>.cursor/environment.json</code> in your repository sets it up. Add the two lines to <code>install</code> there.</p>
+      <p>Saving starts a Build. Agents that you start after it succeeded then appear by themselves. Older ones don’t.</p>
+
+      <h2 id="own-server">Your own server or codespace</h2>
+      <p>Set the variable for your agents and run the script once.</p>
 
       <h2>Add your phone</h2>
       <p>With <code>phone</code> or <code>both</code>, the command also prints a QR code. Scan it with Herdall on your phone. The phone then has an entry named <strong>Cloud</strong> next to your computers.</p>
@@ -972,11 +989,12 @@ herdall devices list`,
 
       <h2>What you can’t do</h2>
       <ul>
-        <li><strong>You can only watch.</strong> To answer or write, open the session in Claude. In Herdall you can pin, mute and remove it.</li>
+        <li><strong>You can only watch.</strong> To answer or write, open the session in its agent. In Herdall you can pin, mute and remove it.</li>
         <li><strong>The cloud machine sleeps a few minutes after a turn.</strong> Herdall then shows the session as finished. It stays in the list for 24 hours, or as long as you pin it.</li>
         <li><strong>Alerts come from one place.</strong> With <code>phone</code> or <code>both</code>, the cloud machine sends them, and only to phones that scanned the code. Otherwise your computer sends them while it’s on.</li>
         <li><strong>There’s no Live Activity</strong> for sessions your phone reads itself.</li>
-        <li><strong>Claude Code only.</strong> Other agents’ cloud sessions don’t appear.</li>
+        <li><strong>Cursor and Grok Build start quietly.</strong> In the first turn they don’t pass on your message and the answer. Both appear from the second turn on. On macOS a session has the name of its project.</li>
+        <li><strong>Other agents’ clouds don’t work yet,</strong> such as Codex Cloud and Devin.</li>
       </ul>
 
       <h2 id="what-the-relay-keeps">What the relay keeps</h2>
@@ -987,16 +1005,17 @@ herdall devices list`,
         <li>When each of these was written, its size and number, and IDs that don’t name you.</li>
       </ul>
       <p>The relay can’t open what’s sealed. The key stays on your devices and in the variable of your cloud environment, and is never sent to the relay.</p>
-      <p>The variable in your environment can add sessions to your list and send alerts to your phones, until you turn cloud sessions off. It can’t read sessions. Everyone who uses that environment can see it, so don’t put it into one you share. iPhone alerts from a cloud machine pass through the relay and Apple as readable text. <strong>Hide details in iPhone alerts</strong> on your computer applies to them too, within a few minutes.</p>
+      <p>The variable in your environment can add sessions to your list and send alerts to your phones, until you turn cloud sessions off. It can’t read sessions. In Claude Code, everyone who uses that environment can see it, so don’t put it into one you share. In Cursor and Grok Build, a user secret goes only to your own agents, but a secret of the team or the environment goes to everyone’s. iPhone alerts from a cloud machine pass through the relay and Apple as readable text. <strong>Hide details in iPhone alerts</strong> on your computer applies to them too, within a few minutes.</p>
 
       <h2>Turn it off</h2>
       ${renderCodeBlock('cloud-off', 'Turn cloud sessions off', 'herdall cloud off')}
-      <p>This ends the link for every device and cloud machine, and deletes everything above from the relay at once. A mark that the link is closed stays for 60 days. If the relay can’t be reached, the command says so and the link still works, so run it again. Then delete the variable and the setup script from your cloud environment.</p>
+      <p>This ends the link for every device and cloud machine, and deletes everything above from the relay at once. A mark that the link is closed stays for 60 days. If the relay can’t be reached, the command says so and the link still works, so run it again. Then delete the variable or secret and the script from your cloud environment.</p>
     `,
     related: [
       { href: '/privacy', label: 'Privacy policy' },
       { href: '/security', label: 'What Herdall can see, and what it can’t' },
       { href: '/agents/claude-code', label: 'Herdall with Claude Code' },
+      { href: '/agents/cursor', label: 'Herdall with Cursor and Grok Build' },
     ],
   },
   // 4. /agents hub (Tier 2)

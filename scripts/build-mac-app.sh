@@ -13,6 +13,9 @@ VERSION="${VERSION#v}"
 SIGN_IDENTITY="${APPLE_DEVELOPER_ID:--}"
 UNIVERSAL="${UNIVERSAL:-0}"
 
+# Without this and `strip` below the programs name the folders, and with them the user, of this Mac.
+export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${HOME}=/build"
+
 echo "==> [1/5] Building Rust herdall release binary (UNIVERSAL=${UNIVERSAL})..."
 if [[ "${UNIVERSAL}" == "1" ]]; then
     (cd "${ROOT_DIR}" && cargo build --release --target aarch64-apple-darwin && cargo build --release --target x86_64-apple-darwin)
@@ -44,6 +47,7 @@ mkdir -p "${MACOS_DIR}" "${HELPERS_DIR}" "${RESOURCES_DIR}"
 
 echo "==> [4/5] Assembling ${APP_BUNDLE}..."
 cp "${SWIFT_BIN}" "${MACOS_DIR}/Herdall"
+strip -S "${MACOS_DIR}/Herdall"
 chmod 755 "${MACOS_DIR}/Herdall"
 
 cp "${RUST_BIN}" "${HELPERS_DIR}/herdall"
@@ -104,4 +108,8 @@ else
 fi
 
 codesign --verify --deep --strict "${APP_BUNDLE}"
+if grep -rqaF "${HOME}/" "${APP_BUNDLE}"; then
+    echo "error: ${APP_BUNDLE} contains the path of your home folder" >&2
+    exit 1
+fi
 echo "==> Done: ${APP_BUNDLE}"

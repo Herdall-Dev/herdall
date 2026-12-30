@@ -8,7 +8,7 @@ By default it only watches. Answering permission prompts, sending notes to an ag
 
 Live sessions, approvals and file previews are end-to-end encrypted between the computer and the phone. iPhone alerts and Live Activities are the exception: the session title, status, computer name and a short summary, such as the current command, pass through the relay and Apple as readable text. Low-limit alerts carry the agent name, how much is left and the reset time the same way. The relay does not store or log them. `herdall relay privacy on` hides the details.
 
-Claude Code sessions on the web can appear too, if you turn cloud sessions on. They can only be watched. The relay then keeps their last state, sealed, for up to 7 days.
+Sessions of Claude Code on the web and of Cursor / Grok Build Cloud Agents can appear too, if you turn cloud sessions on. They can only be watched. The relay then keeps their last state, sealed, for up to 7 days.
 
 ## Agents
 - [What works with each agent](https://herdall.dev/agents): live limits, context use, handoff and answering, for all nine

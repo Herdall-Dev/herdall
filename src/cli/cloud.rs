@@ -236,21 +236,42 @@ fn print_json(cfg: Option<&CloudConfig>) -> Result<()> {
 
 fn print_setup(cfg: &CloudConfig) -> Result<()> {
     println!("[OK]   Cloud sessions appear {}.\n", ShowOn::of(cfg).sentence());
-    println!("Open claude.ai/code, edit your cloud environment and fill in:\n");
-    println!("1. Network access: Limited, with this allowed domain. Leave package managers allowed.\n\n   {}\n", allowed_domain(cfg));
-    println!("2. Environment variables\n");
+    println!("Every cloud machine needs this variable and this script:\n");
     println!("   {}\n", variable(cfg)?);
-    println!("3. Setup script\n");
     for line in setup_script().lines() {
         println!("   {line}");
     }
-    println!("\nNew sessions in that environment then appear by themselves.");
-    println!("On a server or codespace of your own, set the variable for your agents and run the script once.");
+    println!("\n{}", setup_steps(allowed_domain(cfg)));
     println!("Whoever has the variable can add sessions to your list, but cannot read them.");
     if cfg.phone_has_link {
         print_phone_link(cfg)?;
     }
     Ok(())
+}
+
+/// Where the variable and the script go.
+fn setup_steps(domain: &str) -> String {
+    format!(
+        "\
+Claude Code on the web: open claude.ai/code and edit your cloud environment.
+  1. Network access: Limited, allowed domain {domain}. Leave package managers allowed.
+  2. Environment variables: the variable.
+  3. Setup script: the script.
+  New sessions in that environment then appear by themselves.
+
+Cursor and Grok Build: open grok.com/dashboard/cloud-agents and edit your environment.
+  1. Platform: Ubuntu or macOS. Herdall does not run on Windows.
+  2. Install script: the script, below what is there already.
+  3. Network access: only if you limit it, choose Default + allowlist and add {domain}.
+  4. On the Secrets page of the dashboard, not in the environment: a user secret of the type
+     Runtime Secret. Its name is {MACHINE_LINK_ENV}, its value is what follows the = sign.
+  Agents that you start after the next successful Build then appear by themselves.
+  If you cannot edit the environment, .cursor/environment.json in your repository sets it up:
+  add the script to \"install\" there.
+
+A server or codespace of your own: set the variable for your agents and run the script once.
+"
+    )
 }
 
 fn print_phone_link(cfg: &CloudConfig) -> Result<()> {
@@ -323,10 +344,11 @@ fn install(paths: &HerdallPaths, home: &Path, bin: &Path, agents: &[AgentKind]) 
     match std::env::var(MACHINE_LINK_ENV) {
         Ok(raw) => {
             if let Err(e) = MachineLink::decode(&raw) {
-                println!("[WARN] {e:#}. Copy the whole line from `herdall cloud on`.");
+                println!("[WARN] {e:#}. Copy it again from `herdall cloud on`.");
             }
         }
-        Err(_) => println!("       They need {MACHINE_LINK_ENV} in their environment. It is not set here."),
+        // Cursor gives a user's secrets to its agents, but not to the Build that runs this.
+        Err(_) => println!("       They need {MACHINE_LINK_ENV} in their environment. It need not be set here."),
     }
     Ok(())
 }
@@ -375,6 +397,14 @@ mod tests {
             assert_eq!(status, expected);
             assert_eq!(status.to_string().contains(&cfg.link.key), place != ShowOn::Computer);
         }
+    }
+
+    #[test]
+    fn the_steps_name_what_to_fill_in_everywhere() {
+        let steps = setup_steps("relay.example.com");
+        assert_eq!(steps.matches("relay.example.com").count(), 2);
+        assert!(steps.contains("name is HERDALL_CLOUD_LINK"));
+        assert!(steps.lines().all(|line| line.len() <= 100), "{steps}");
     }
 
     #[test]

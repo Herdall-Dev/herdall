@@ -28,6 +28,36 @@ public enum CloudPlace: String, CaseIterable, Decodable, Sendable {
     }
 }
 
+/// Where the machines run that Herdall can be set up on.
+public enum CloudHost: String, CaseIterable, Sendable {
+    case claude, cursor, own
+
+    public var title: String {
+        switch self {
+        case .claude: return "Claude Code"
+        case .cursor: return "Cursor / Grok Build"
+        case .own: return "Your own server"
+        }
+    }
+
+    public var instructions: String {
+        switch self {
+        case .claude: return "Open claude.ai/code, edit your environment and paste these three. New sessions there then show up by themselves."
+        case .cursor: return "Open your Cloud Agents dashboard, edit your environment and paste these. Choose Ubuntu or macOS as the platform, because Herdall doesn\u{2019}t run on Windows. Agents that you start after the next successful Build then show up by themselves."
+        case .own: return "On a server or codespace of your own, set the variable for your agents and run the script once."
+        }
+    }
+
+    /// The page with the settings.
+    public var page: (title: String, url: URL)? {
+        switch self {
+        case .claude: return URL(string: "https://claude.ai/code").map { ("Open claude.ai/code", $0) }
+        case .cursor: return URL(string: "https://grok.com/dashboard/cloud-agents").map { ("Open Cloud Agents", $0) }
+        case .own: return nil
+        }
+    }
+}
+
 /// What `herdall cloud status`, `on` and `show` print with `--json`. `variable` and `phoneLink` are secrets.
 public struct CloudStatus: Decodable, Equatable, Sendable, CustomStringConvertible {
     public let isOn: Bool
@@ -52,6 +82,12 @@ public struct CloudStatus: Decodable, Equatable, Sendable, CustomStringConvertib
     /// `variable` without its value, for the screen.
     public var hiddenVariable: String? {
         variable.map { $0.prefix { $0 != "=" } + "=\u{2026}" }
+    }
+
+    /// `variable` for settings that ask for its name and value apart.
+    public var secret: (name: String, value: String)? {
+        guard let parts = variable?.split(separator: "=", maxSplits: 1), parts.count == 2 else { return nil }
+        return (String(parts[0]), String(parts[1]))
     }
 }
 

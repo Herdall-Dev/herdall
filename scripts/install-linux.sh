@@ -1,28 +1,30 @@
 #!/bin/sh
-# Herdall Linux / Headless VPS Installer (POSIX sh)
-# Downloads the signed-checksum release tarball for x86_64 or aarch64, verifies SHA-256,
+# Herdall installer for Linux, and for macOS machines in a cloud (POSIX sh)
+# Downloads the signed-checksum release tarball for this machine, verifies SHA-256,
 # installs to ~/.herdall/bin/herdall (0700), and prints next steps.
+# Cloud environments have this file's address in their settings, so it keeps its name.
 set -eu
 
 REPO="${HERDALL_RELEASE_REPO:-Herdall-Dev/herdall-releases}"
 VERSION="${HERDALL_VERSION:-latest}"
 INSTALL_DIR="${HOME}/.herdall/bin"
 
-OS="$(uname -s)"
-if [ "$OS" != "Linux" ]; then
-  echo "error: scripts/install-linux.sh is for Linux hosts (detected: $OS)." >&2
-  exit 1
-fi
-
-RAW_ARCH="$(uname -m)"
-case "$RAW_ARCH" in
-  x86_64|amd64) ARCH="x86_64" ;;
-  aarch64|arm64) ARCH="aarch64" ;;
+MACHINE="$(uname -s) $(uname -m)"
+case "$MACHINE" in
+  "Linux x86_64"|"Linux amd64") TARGET="linux-x86_64" ;;
+  "Linux aarch64"|"Linux arm64") TARGET="linux-aarch64" ;;
+  "Darwin arm64") TARGET="macos-aarch64" ;;
   *)
-    echo "error: unsupported Linux architecture: $RAW_ARCH (supported: x86_64, aarch64)" >&2
+    echo "error: Herdall has no build for this machine: $MACHINE" >&2
+    echo "       It runs on Linux (x86_64, aarch64) and on macOS with Apple silicon." >&2
     exit 1
     ;;
 esac
+
+if [ "$TARGET" = "macos-aarch64" ] && [ -d /Applications/Herdall.app ]; then
+  echo "error: this Mac has the Herdall app, which installs and updates the command itself" >&2
+  exit 1
+fi
 
 if ! command -v curl >/dev/null 2>&1; then
   echo "error: curl is required to download Herdall" >&2
@@ -50,7 +52,7 @@ else
 fi
 
 VER="${TAG#v}"
-ASSET="herdall-${VER}-linux-${ARCH}.tar.gz"
+ASSET="herdall-${VER}-${TARGET}.tar.gz"
 BASE_URL="https://github.com/${REPO}/releases/download/${TAG}"
 
 TMP_DIR="$(mktemp -d)"
@@ -102,6 +104,11 @@ echo ""
 echo "Installed Herdall to ${INSTALL_DIR}/herdall"
 "${INSTALL_DIR}/herdall" --version
 echo ""
+if [ "$TARGET" = "macos-aarch64" ]; then
+  echo "This is for a Mac in a cloud. The next step there: ${INSTALL_DIR}/herdall cloud install"
+  echo "On a Mac of your own, use the app: https://herdall.dev"
+  exit 0
+fi
 if [ "$UPGRADE" = 1 ]; then
   echo "Upgraded an existing install. Restart the daemon to use the new version:"
   echo "       systemctl --user restart herdall"
