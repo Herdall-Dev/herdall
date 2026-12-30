@@ -3745,7 +3745,10 @@ async fn start_server(
     let publisher_board = machine.as_ref().map(MachineLink::publisher).transpose()?;
     paths.ensure_dirs()?;
     // 1. Acquire single-instance flock BEFORE touching UDS, TCP, or SQLite.
-    let daemon_lock: DaemonLock = paths.acquire_daemon_lock()?;
+    let daemon_lock: DaemonLock = match machine {
+        Some(_) => crate::cloud::start::acquire_lock(&paths).await?,
+        None => paths.acquire_daemon_lock()?,
+    };
 
     // 2. Prepare auth token, SQLite writer, and actor before exposing sockets.
     let auth_token = paths.load_or_create_token()?;
@@ -3758,6 +3761,9 @@ async fn start_server(
     let socket_path = paths.socket_path();
     let uds_listener = bind_uds_listener(&socket_path)?;
     let mut sock_guard = StartupSocketGuard::new(socket_path.clone());
+    if machine.is_none() {
+        crate::cloud::start::unmark_cloud_machine(&paths);
+    }
     let tcp_listener = TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], port)))
         .await
         .with_context(|| format!("failed to bind HTTP server on 127.0.0.1:{port}"))?;
@@ -3941,8 +3947,16 @@ async fn start_server(
             replies: reply_desk.replies.clone(),
         };
         let mut uds_stop = stop_watch_rx.clone();
+        let (seeded_tx, seeded_rx) = oneshot::channel();
+        let waiting_paths = machine.is_some().then(|| paths.clone());
 
         let uds_task = tokio::spawn(async move {
+            // Hooks reach the socket already, but nobody reads it yet, so what waited goes first. A
+            // state that is there before the alerts begin would alert nobody.
+            if let Some(paths) = waiting_paths {
+                let _ = seeded_rx.await;
+                crate::cloud::start::take_waiting(&paths, &uds_engine).await;
+            }
             loop {
                 tokio::select! {
                     biased;
@@ -4079,7 +4093,7 @@ async fn start_server(
         let apns_engine = engine.clone();
         let apns_stop = stop_watch_rx.clone();
         let apns_task = tokio::spawn(async move {
-            apns_dispatcher.run_loop(apns_engine, apns_stop).await;
+            apns_dispatcher.run_loop(apns_engine, apns_stop, seeded_tx).await;
         });
 
         let relay_ctx = RelayClientContext {

@@ -1704,6 +1704,19 @@ pub fn send_hook_wire_with_hints(
     turn_end_hint: Option<&TurnEndHint>,
     timeout: Duration,
 ) -> Result<()> {
+    let line = hook_line(agent, event_hint, env_hints, payload, usage_hint, outcome_detail, turn_end_hint)?;
+    send_line(socket_path, &line, timeout)
+}
+
+fn hook_line(
+    agent: AgentKind,
+    event_hint: &str,
+    env_hints: &EnvHints,
+    payload: &RawValue,
+    usage_hint: Option<&UsageHint>,
+    outcome_detail: Option<&str>,
+    turn_end_hint: Option<&TurnEndHint>,
+) -> Result<Vec<u8>> {
     let wire = UdsHookWire::new(
         agent,
         event_hint,
@@ -1717,11 +1730,14 @@ pub fn send_hook_wire_with_hints(
     .with_turn_end_hint(turn_end_hint);
     let mut line = serde_json::to_vec(&wire)?;
     line.push(b'\n');
+    Ok(line)
+}
 
+fn send_line(socket_path: &Path, line: &[u8], timeout: Duration) -> Result<()> {
     let mut stream = UnixStream::connect(socket_path)?;
     stream.set_write_timeout(Some(timeout))?;
     stream.set_read_timeout(Some(timeout))?;
-    stream.write_all(&line)?;
+    stream.write_all(line)?;
     stream.flush()?;
     Ok(())
 }
@@ -2169,8 +2185,7 @@ pub fn run_emit(agent: AgentKind, event_hint: String) -> ExitCode {
                     collect_env_hints_for_payload(&raw_bytes, parsed_payload.as_ref());
                 let remaining = total_deadline.saturating_duration_since(Instant::now());
                 if !remaining.is_zero() {
-                    let _ = send_hook_wire_with_hints(
-                        &paths.socket_path(),
+                    let line = hook_line(
                         agent,
                         &event_hint,
                         &env_hints,
@@ -2178,8 +2193,12 @@ pub fn run_emit(agent: AgentKind, event_hint: String) -> ExitCode {
                         transcript_scan.usage_hint.as_ref(),
                         transcript_scan.outcome_detail.as_deref(),
                         transcript_scan.turn_end_hint.as_ref(),
-                        remaining,
                     );
+                    if let Ok(line) = line {
+                        if let Err(e) = send_line(&paths.socket_path(), &line, remaining) {
+                            crate::cloud::start::after_failed_send(&paths, &line, &e);
+                        }
+                    }
                 }
             }
         }

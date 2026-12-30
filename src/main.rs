@@ -217,7 +217,7 @@ enum Commands {
         #[command(subcommand)]
         action: Option<RepliesAction>,
     },
-    /// Sessions on cloud machines, for example Claude Code on the web (off by default)
+    /// Sessions on cloud machines: Claude Code on the web, your own servers (off by default)
     Cloud {
         /// Without one, `status`
         #[command(subcommand)]

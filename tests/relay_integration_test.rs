@@ -994,7 +994,7 @@ async fn relay_push_engine_sends_ios_privacy_and_e2ee_android_fcm_and_handles_40
         "Alex's Mac".into(),
         relay_rx,
     ));
-    let disp_task = tokio::spawn(dispatcher.clone().run_loop(engine.clone(), stop_rx));
+    let disp_task = tokio::spawn(dispatcher.clone().run_loop(engine.clone(), stop_rx, tokio::sync::oneshot::channel().0));
 
     tokio::time::sleep(Duration::from_millis(50)).await;
 
@@ -1170,7 +1170,7 @@ async fn only_a_phone_that_may_answer_is_sent_the_request() {
         ApnsDispatcher::from_paths_with_relay(&paths, db_path.clone(), "Studio".into(), relay_rx)
             .with_gate(gate.clone()),
     );
-    let task = tokio::spawn(dispatcher.run_loop(engine.clone(), stop_rx));
+    let task = tokio::spawn(dispatcher.run_loop(engine.clone(), stop_rx, tokio::sync::oneshot::channel().0));
     tokio::time::sleep(Duration::from_millis(100)).await;
 
     // The gate is registered first, as the hook does, and attached to the waiting session.
@@ -1293,7 +1293,7 @@ async fn pushes_for_quotas(
         "Studio".into(),
         relay_rx,
     ));
-    let task = tokio::spawn(dispatcher.run_loop(engine.clone(), stop_rx));
+    let task = tokio::spawn(dispatcher.run_loop(engine.clone(), stop_rx, tokio::sync::oneshot::channel().0));
     tokio::time::sleep(Duration::from_millis(100)).await;
     for quota in reports {
         engine

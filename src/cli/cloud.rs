@@ -1,11 +1,11 @@
 //! `herdall cloud`: the link for sessions on cloud machines (`crate::cloud`). `on`, `show`, `add`
-//! and `off` are for the user's own computer, `install` and `start` for the cloud machine.
+//! and `off` are for the user's own computer, `install` for the cloud machine.
 
 use super::{api_base, local_http_client, resolve_port};
 use crate::bridge::pairing::{render_qr_terminal, terminal_columns};
 use crate::cloud::{self, CloudConfig, CloudLink, MachineLink, MACHINE_LINK_ENV};
 use crate::emit::{run_emit, send_ping};
-use crate::hooks::{install_cloud_start_hook, install_hooks, resolve_binary_path, HookActionOptions};
+use crate::hooks::{install_hooks, resolve_binary_path, HookActionOptions, ALL_HOOK_AGENTS, CODEX_RETRUST_NOTICE};
 use crate::paths::HerdallPaths;
 use crate::protocol::AgentKind;
 use crate::relay::load_relay_config_raw;
@@ -14,13 +14,11 @@ use clap::{Subcommand, ValueEnum};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::io::{BufRead, IsTerminal};
-use std::os::unix::process::CommandExt;
 use std::path::Path;
-use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// How long the first hook of a session waits for the daemon.
-const START_TIMEOUT: Duration = Duration::from_secs(8);
+/// How long a daemon may take to write its last states and end.
+const STOP_TIMEOUT: Duration = Duration::from_secs(8);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -88,9 +86,15 @@ pub enum CloudAction {
     },
     /// Remove the link everywhere: cloud machines and phones lose access, the sessions are deleted
     Off,
-    /// On a cloud machine: set up Claude Code there (for the environment's setup script)
-    Install,
-    /// On a cloud machine: start Herdall for this session (run by the hook that `install` adds)
+    /// On a cloud machine: set up the coding agents there (for the environment's setup script)
+    Install {
+        /// Only these, for example claude,codex. Better left out: the script may run before the
+        /// agents are installed
+        #[arg(long, value_delimiter = ',')]
+        agents: Option<Vec<AgentKind>>,
+    },
+    /// Machines that 1.4.0 set up run this in a hook of Claude Code
+    #[command(hide = true)]
     Start,
 }
 
@@ -153,21 +157,16 @@ pub fn run(paths: &HerdallPaths, home: &Path, action: CloudAction) -> Result<()>
             store(paths, None)?;
             println!("[OK]   Cloud sessions are off everywhere, and the ones at the relay are deleted.");
         }
-        CloudAction::Install => {
-            let bin = resolve_binary_path(paths, None, false, false, false)?;
-            crate::hooks::claude_version::detect_and_store(home, paths);
-            install_hooks(&HookActionOptions {
-                home_dir: home.to_path_buf(),
-                herdall_paths: paths.clone(),
-                binary_path: bin.clone(),
-                agents: vec![AgentKind::Claude],
-                dry_run: false,
-                may_write_documents: false,
-            })?;
-            install_cloud_start_hook(home, paths, &bin)?;
-            println!("[OK]   Claude Code sessions on this machine start Herdall.");
+        CloudAction::Install { agents } => {
+            let agents = agents.unwrap_or_else(|| ALL_HOOK_AGENTS.to_vec());
+            install(paths, home, &resolve_binary_path(paths, None, false, false, false)?, &agents)?;
         }
-        CloudAction::Start => start(paths),
+        CloudAction::Start => {
+            if cloud::start::has_link() && send_ping(&paths.socket_path()).is_err() {
+                cloud::start::mark_cloud_machine(paths)?;
+            }
+            let _ = run_emit(AgentKind::Claude, "SessionStart".to_string());
+        }
     }
     Ok(())
 }
@@ -246,6 +245,7 @@ fn print_setup(cfg: &CloudConfig) -> Result<()> {
         println!("   {line}");
     }
     println!("\nNew sessions in that environment then appear by themselves.");
+    println!("On a server or codespace of your own, set the variable for your agents and run the script once.");
     println!("Whoever has the variable can add sessions to your list, but cannot read them.");
     if cfg.phone_has_link {
         print_phone_link(cfg)?;
@@ -283,46 +283,69 @@ fn store(paths: &HerdallPaths, cfg: Option<&CloudConfig>) -> Result<()> {
     }
 }
 
-/// Runs inside a hook: silent, because Claude reads what a SessionStart hook prints, and never in
-/// the way of the session.
-fn start(paths: &HerdallPaths) {
-    let Ok(raw) = std::env::var(MACHINE_LINK_ENV) else {
-        return;
-    };
-    if send_ping(&paths.socket_path()).is_err() {
-        if let Err(e) = MachineLink::decode(&raw).and_then(|_| spawn_daemon()) {
-            eprintln!("herdall: {e:#}");
-            return;
-        }
-        let deadline = Instant::now() + START_TIMEOUT;
-        while send_ping(&paths.socket_path()).is_err() {
-            if Instant::now() > deadline {
-                eprintln!("herdall: the daemon did not start in time");
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(50));
+/// Every agent on this machine reports to the cloud board from now on. The daemon starts with the
+/// first hook (`cloud::start`).
+fn install(paths: &HerdallPaths, home: &Path, bin: &Path, agents: &[AgentKind]) -> Result<()> {
+    let is_running = send_ping(&paths.socket_path()).is_ok();
+    // Only the daemon of a paired computer writes the relay settings. One that 1.4.0 started for the
+    // cloud left no mark.
+    if is_running && !cloud::start::is_cloud_machine(paths) && load_relay_config_raw(paths)?.is_some() {
+        bail!("Herdall already runs here as one of your computers; pair your phone with it instead");
+    }
+    crate::hooks::claude_version::detect_and_store(home, paths);
+    let mut failed = 0;
+    for agent in agents {
+        let done = install_hooks(&HookActionOptions {
+            home_dir: home.to_path_buf(),
+            herdall_paths: paths.clone(),
+            binary_path: bin.to_path_buf(),
+            agents: vec![*agent],
+            dry_run: false,
+            may_write_documents: false,
+        });
+        // A damaged file of one agent is no reason to leave out the others.
+        if let Err(e) = done {
+            failed += 1;
+            eprintln!("[WARN] {agent} is not set up: {e:#}");
         }
     }
-    // The regular hook ran next to this one and may have found no daemon yet.
-    let _ = run_emit(AgentKind::Claude, "SessionStart".to_string());
+    if failed == agents.len() {
+        bail!("no agent could be set up");
+    }
+    cloud::start::mark_cloud_machine(paths)?;
+    if is_running {
+        stop_daemon(paths)?;
+    }
+    println!("[OK]   Coding agents on this machine start Herdall.");
+    if agents.contains(&AgentKind::Codex) {
+        println!("       Codex: {CODEX_RETRUST_NOTICE}");
+    }
+    match std::env::var(MACHINE_LINK_ENV) {
+        Ok(raw) => {
+            if let Err(e) = MachineLink::decode(&raw) {
+                println!("[WARN] {e:#}. Copy the whole line from `herdall cloud on`.");
+            }
+        }
+        Err(_) => println!("       They need {MACHINE_LINK_ENV} in their environment. It is not set here."),
+    }
+    Ok(())
 }
 
-fn spawn_daemon() -> Result<()> {
-    let mut command = Command::new(std::env::current_exe()?);
-    command
-        .args(["daemon", "--foreground", "--cloud", "--port", "0"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    // SAFETY: `setsid` is async-signal-safe and touches no memory of this process.
-    unsafe {
-        command.pre_exec(|| {
-            // The daemon must outlive the hook, whose whole process group may be killed.
-            libc::setsid();
-            Ok(())
-        });
+/// The daemon of an earlier setup has the old program and the old link. The next hook starts another.
+fn stop_daemon(paths: &HerdallPaths) -> Result<()> {
+    let old = paths.read_runtime_meta()?;
+    let pid = i32::try_from(old.pid)?;
+    // SAFETY: it only sends a signal. The daemon that wrote this number just answered.
+    unsafe { libc::kill(pid, libc::SIGTERM) };
+    let deadline = Instant::now() + STOP_TIMEOUT;
+    // A hook can start the next daemon before the lock is seen free here.
+    let has_next = || paths.read_runtime_meta().is_ok_and(|now| now.daemon_epoch != old.daemon_epoch);
+    while !has_next() && paths.acquire_daemon_lock().is_err() {
+        if Instant::now() > deadline {
+            bail!("the daemon of the earlier setup does not end (process {pid})");
+        }
+        std::thread::sleep(Duration::from_millis(50));
     }
-    command.spawn().context("the daemon could not be started")?;
     Ok(())
 }
 
@@ -351,6 +374,26 @@ mod tests {
             let status = status_json(Some(&cfg)).unwrap();
             assert_eq!(status, expected);
             assert_eq!(status.to_string().contains(&cfg.link.key), place != ShowOn::Computer);
+        }
+    }
+
+    #[test]
+    fn a_damaged_file_of_one_agent_does_not_leave_out_the_others() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let home = tmp.path();
+        let paths = HerdallPaths::from_root(home.join(".herdall"));
+        let codex = home.join(".codex/hooks.json");
+        std::fs::create_dir_all(codex.parent().unwrap()).unwrap();
+        std::fs::write(&codex, "{ damaged").unwrap();
+        let bin = Path::new("/opt/herdall");
+
+        assert!(install(&paths, home, bin, &[AgentKind::Codex]).is_err());
+        assert!(!cloud::start::is_cloud_machine(&paths));
+        install(&paths, home, bin, ALL_HOOK_AGENTS).unwrap();
+        assert!(cloud::start::is_cloud_machine(&paths));
+        assert_eq!(std::fs::read_to_string(&codex).unwrap(), "{ damaged");
+        for status in crate::hooks::check_hooks(home) {
+            assert!(status.installed || status.agent == AgentKind::Codex, "{:?}", status.agent);
         }
     }
 

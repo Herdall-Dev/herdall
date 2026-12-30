@@ -1,6 +1,7 @@
-//! Agent sessions that run on somebody else's machine, for example Claude Code on the web.
+//! Agent sessions that run on another machine: Claude Code on the web, or a codespace or server of
+//! the user's own.
 //!
-//! Such a machine disappears minutes after its agent stops, so it cannot be a paired computer. It
+//! Such a machine often disappears minutes after its agent stops, so it cannot be a paired computer. It
 //! writes the last state of its sessions to a *cloud board* at the relay instead, sealed end to
 //! end, and phones or computers read the board. One link serves every machine:
 //! - The user's own devices keep the link key (`CloudLink`). Everything else follows from it.
@@ -14,12 +15,13 @@
 #[cfg(test)]
 mod fake_board;
 pub mod publish;
+pub mod start;
 pub mod view;
 pub mod wishes;
 
 use crate::paths::HerdallPaths;
 use crate::phone_error::{self, PhoneError};
-use crate::protocol::{SessionSnapshot, SessionStatus};
+use crate::protocol::{AgentKind, SessionSnapshot, SessionStatus};
 use crate::redact::{
     truncate_utf8, MAX_ERROR_CHARS, MAX_OUTCOME_CHARS, MAX_OUTCOME_DETAIL_CHARS, MAX_PROMPT_CHARS,
     MAX_TARGET_CHARS,
@@ -411,7 +413,7 @@ pub fn adopt_session(
 ) -> Option<SessionSnapshot> {
     let mut s = item.session?;
     s.cloud = Some(crate::protocol::CloudOrigin {
-        url: item.url.filter(|u| is_session_page(u)),
+        url: item.url.filter(|u| is_session_page(s.agent, u)),
         alerts_elsewhere,
         already_told: false,
     });
@@ -471,12 +473,29 @@ fn cut_to_size(s: &mut SessionSnapshot, written_at_ms: i64) {
     }
 }
 
-/// The machine writes the address and the user is asked to open it, so it can only lead to Claude.
-fn is_session_page(url: &str) -> bool {
+/// Where the maker of an agent shows its cloud sessions. `SESSION_PAGES` in the shared mobile code has
+/// to hold the same.
+fn session_pages(agent: AgentKind) -> Option<&'static str> {
+    match agent {
+        AgentKind::Claude => Some("https://claude.ai/code/"),
+        AgentKind::Grok => Some("https://cursor.com/agents/"),
+        _ => None,
+    }
+}
+
+/// The machine writes the address and the user is asked to open it in the session's agent, so it can
+/// only lead there.
+fn is_session_page(agent: AgentKind, url: &str) -> bool {
+    let id = session_pages(agent).and_then(|pages| url.strip_prefix(pages));
     url.len() <= 300
-        && url.strip_prefix("https://claude.ai/code/").is_some_and(|id| {
+        && id.is_some_and(|id| {
             !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
         })
+}
+
+fn session_page(agent: AgentKind, id: &str) -> Option<String> {
+    let url = format!("{}{id}", session_pages(agent)?);
+    is_session_page(agent, &url).then_some(url)
 }
 
 /// A session cannot be at work on a machine that stopped writing. One that waits for the user still
@@ -662,16 +681,27 @@ mod tests {
     }
 
     #[test]
-    fn a_session_can_only_lead_to_claude() {
-        assert!(is_session_page("https://claude.ai/code/session_01AbC"));
+    fn a_session_can_only_lead_to_the_page_of_its_agent() {
+        let claude = "https://claude.ai/code/session_01AbC";
+        let cursor = "https://cursor.com/agents/bc-01ab-CD";
+        assert!(is_session_page(AgentKind::Claude, claude));
+        assert!(is_session_page(AgentKind::Grok, cursor));
+        assert!(!is_session_page(AgentKind::Grok, claude));
+        assert!(!is_session_page(AgentKind::Claude, cursor));
+        assert!(!is_session_page(AgentKind::Codex, claude));
         for bad in [
             "http://claude.ai/code/session_1",
             "https://claude.ai.evil.example/code/x",
             "https://claude.ai/code/../login",
             "https://claude.ai/code/x?next=y",
             "https://evil.example",
+            "https://cursor.com/agents/",
+            "https://cursor.com/agents/bc-1/../../login",
+            "https://cursor.com.evil.example/agents/bc-1",
         ] {
-            assert!(!is_session_page(bad), "{bad}");
+            for agent in [AgentKind::Claude, AgentKind::Grok] {
+                assert!(!is_session_page(agent, bad), "{bad}");
+            }
         }
     }
 

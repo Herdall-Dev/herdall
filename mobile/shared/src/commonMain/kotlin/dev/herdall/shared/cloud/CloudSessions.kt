@@ -24,8 +24,15 @@ internal const val CLOUD_SILENT_MS = 6 * 60_000L
 /** `CLOUD_VISIBLE_MS` in src/engine.rs. */
 internal const val CLOUD_VISIBLE_MS = 24 * 60 * 60_000L
 
-/** The machine writes the address and the user is asked to open it, so it can only lead to Claude. */
-private val SESSION_PAGE = Regex("https://claude\\.ai/code/[A-Za-z0-9_-]+")
+/**
+ * Where the maker of an agent shows its cloud sessions, as `session_pages` in src/cloud/mod.rs has it.
+ * The machine writes the address and the user is asked to open it in the session's agent, so it can
+ * only lead there.
+ */
+private val SESSION_PAGES = mapOf(
+    "claude" to Regex("https://claude\\.ai/code/[A-Za-z0-9_-]+"),
+    "grok" to Regex("https://cursor\\.com/agents/[A-Za-z0-9_-]+"),
+)
 
 /**
  * The sessions of one cloud board as this phone lists them. Does for the phone what the daemon does
@@ -131,7 +138,7 @@ internal class CloudSessions(private val board: CloudBoard) {
         (session["pull_request"] as? JsonObject)?.let { fields["pull_request"] = JsonObject(it - "url") }
         fields["reply_route"] = JsonPrimitive("cloud")
         fields["cloud"] = JsonObject(
-            url?.takeIf { it.length <= 300 && SESSION_PAGE.matches(it) }
+            url?.takeIf { it.length <= 300 && SESSION_PAGES[session.text("agent")]?.matches(it) == true }
                 ?.let { mapOf("url" to JsonPrimitive(it)) }.orEmpty(),
         )
         // The machine pauses a few minutes after a turn, and that ends the session there. The next

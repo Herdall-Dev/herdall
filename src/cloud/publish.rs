@@ -1,10 +1,10 @@
 //! The part that runs on a cloud machine: writes every change of a session to the cloud board, and
 //! keeps the list of phones that want alerts from here.
 
-use super::{is_from_relay, BoardAccess, ItemKind, SessionItem, HEARTBEAT_MS, MAX_SEALED_CHARS};
+use super::{is_from_relay, session_page, BoardAccess, ItemKind, SessionItem, HEARTBEAT_MS, MAX_SEALED_CHARS};
 use crate::apns::{validate_and_store_push_tokens, RegisterPushTokensPayload};
 use crate::engine::SessionEngine;
-use crate::protocol::{SessionSnapshot, SessionStatus, StreamEvent, WaitReason};
+use crate::protocol::{AgentKind, SessionSnapshot, SessionStatus, StreamEvent, WaitReason};
 use crate::relay::RelayHandle;
 use crate::store::SqliteStore;
 use anyhow::{Context, Result};
@@ -32,7 +32,8 @@ pub struct Publisher {
     board: BoardAccess,
     db_path: PathBuf,
     http: reqwest::Client,
-    session_url: Option<String>,
+    /// How Claude Code on the web names the one session of its machine.
+    claude_id: Option<String>,
     /// When each changed session is written next.
     due: HashMap<String, Instant>,
     written: HashMap<String, Written>,
@@ -85,7 +86,7 @@ impl Publisher {
             board,
             db_path,
             http: super::http_client()?,
-            session_url: session_url_from_env(),
+            claude_id: std::env::var("CLAUDE_CODE_REMOTE_SESSION_ID").ok(),
             due: HashMap::new(),
             written: HashMap::new(),
             before_end: HashMap::new(),
@@ -247,7 +248,8 @@ impl Publisher {
         if news.status != SessionStatus::Running && self.written.get(key).is_some_and(|w| w.content == content) {
             return Ok(());
         }
-        let plain = session_plaintext(session, self.session_url.clone()).map_err(temporary)?;
+        let url = session.as_ref().and_then(|s| page_of(s, self.claude_id.as_deref()));
+        let plain = session_plaintext(session, url).map_err(temporary)?;
         let sealed = self.board.seal(ItemKind::Session, &slot, seq, &plain).map_err(temporary)?;
         let body = serde_json::json!({ "seq": seq, "e": sealed });
         self.request(reqwest::Method::PUT, &format!("/sessions/{slot}"), Some(&body)).await?;
@@ -255,19 +257,22 @@ impl Publisher {
         Ok(())
     }
 
-    /// The machine pauses minutes after a turn, and that ends the session here. For the user nothing
-    /// happened: the turn is still finished, the question still open. So the state before the end
+    /// The machine of Claude Code on the web pauses minutes after a turn, and that ends the session
+    /// here. For the user nothing happened: the turn is still finished, the question still open. So the state before the end
     /// stays on the board. Written again it would bring a removed session back and alert twice, so
     /// it only goes out when it did not yet. `None` means that there is nothing to write.
     fn without_pause(&self, ended: SessionSnapshot) -> Option<SessionSnapshot> {
         // Without one it had ended before this daemon started, which was written back then.
         let before = self.before_end.get(&ended.session_key)?;
-        // Only an end in the middle of the work is news. The turn differs when events were lost.
-        let was_working = before.status == SessionStatus::Running || before.turn_seq != ended.turn_seq;
+        // Elsewhere the user closed the session, and nobody can answer its question any more.
+        let took_question = before.status == SessionStatus::WaitingInput && self.claude_id.is_none();
+        // Otherwise only an end in the middle of the work is news. The turn differs when events were lost.
+        let is_news =
+            took_question || before.status == SessionStatus::Running || before.turn_seq != ended.turn_seq;
         let written = self.written.get(&ended.session_key).filter(|w| w.state >= before.seq);
         match written {
-            Some(w) if !was_working || w.news.status == SessionStatus::Ended => None,
-            _ if was_working => Some(ended),
+            Some(w) if !is_news || w.news.status == SessionStatus::Ended => None,
+            _ if is_news => Some(ended),
             _ => Some(before.clone()),
         }
     }
@@ -359,7 +364,6 @@ fn content_for_readers(session: &SessionSnapshot) -> Result<Vec<u8>> {
 /// The session as readers get it, small enough for the board.
 fn session_plaintext(session: Option<SessionSnapshot>, url: Option<String>) -> Result<Vec<u8>> {
     let session = session.map(crate::relay::client::relay_view);
-    let url = url.filter(|_| session.is_some());
     let mut item = SessionItem { v: 1, session, url };
     let shorten: [fn(&mut SessionSnapshot); 3] = [
         |s| s.file_deltas.clear(),
@@ -385,16 +389,22 @@ fn session_plaintext(session: Option<SessionSnapshot>, url: Option<String>) -> R
     Ok(plain)
 }
 
-/// Claude Code on the web names the session in the environment; its page uses another prefix.
-fn session_url_from_env() -> Option<String> {
-    claude_session_url(&std::env::var("CLAUDE_CODE_REMOTE_SESSION_ID").ok()?)
-}
-
-fn claude_session_url(raw: &str) -> Option<String> {
-    let id = raw.trim();
-    let id = id.strip_prefix("cse_").or_else(|| id.strip_prefix("session_"))?;
-    let is_plain = !id.is_empty() && id.len() <= 100 && id.bytes().all(|b| b.is_ascii_alphanumeric());
-    is_plain.then(|| format!("https://claude.ai/code/session_{id}"))
+/// The page of a session at its own service. On a machine of the user's own there is none.
+fn page_of(session: &SessionSnapshot, claude_id: Option<&str>) -> Option<String> {
+    match session.agent {
+        AgentKind::Claude => {
+            let id = claude_id?.trim();
+            // The page uses another prefix than the environment.
+            let id = id.strip_prefix("cse_").or_else(|| id.strip_prefix("session_"))?;
+            (!id.is_empty()).then(|| session_page(AgentKind::Claude, &format!("session_{id}")))?
+        }
+        // The cloud names the session itself like its page. Elsewhere the names look different.
+        AgentKind::Grok => {
+            let id = session.session_key.strip_prefix("grok:").filter(|id| id.starts_with("bc-"))?;
+            session_page(AgentKind::Grok, id)
+        }
+        _ => None,
+    }
 }
 
 #[derive(Deserialize)]
@@ -487,7 +497,7 @@ fn forget_other_phones(db_path: &Path, kept: &[String]) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::fake_board::{hook, FakeBoard};
+    use super::super::fake_board::{hook, session, FakeBoard};
     use super::*;
     use crate::paths::HerdallPaths;
     use crate::relay::RelayConfig;
@@ -508,13 +518,24 @@ mod tests {
     }
 
     #[test]
-    fn the_page_of_a_claude_session_uses_its_own_prefix() {
-        let page = Some("https://claude.ai/code/session_01AbC".to_string());
-        assert_eq!(claude_session_url("cse_01AbC"), page);
-        assert_eq!(claude_session_url("session_01AbC\n"), page);
-        assert_eq!(claude_session_url("cse_../evil"), None);
-        assert_eq!(claude_session_url("cse_"), None);
-        assert_eq!(claude_session_url("else"), None);
+    fn only_a_session_in_the_cloud_of_its_maker_has_a_page() {
+        let page = |key: &str, claude_id: Option<&str>| {
+            let mut s = session(key, SessionStatus::Idle, 1);
+            s.agent = key.split(':').next().unwrap().parse().unwrap();
+            page_of(&s, claude_id)
+        };
+        let claude = Some("https://claude.ai/code/session_01AbC".to_string());
+        assert_eq!(page("claude:a", Some("cse_01AbC")), claude);
+        assert_eq!(page("claude:a", Some("session_01AbC\n")), claude);
+        for bad in [Some("cse_../evil"), Some("cse_"), Some("else"), None] {
+            assert_eq!(page("claude:a", bad), None);
+        }
+        let cursor = Some("https://cursor.com/agents/bc-01ab-CD".to_string());
+        assert_eq!(page("grok:bc-01ab-CD", None), cursor);
+        // Another agent on Claude's machine is not on Claude's page.
+        for key in ["grok:01ab-CD", "grok:bc-1/x", "codex:bc-1"] {
+            assert_eq!(page(key, Some("cse_01AbC")), None, "{key}");
+        }
     }
 
     async fn machine(relay: &FakeBoard, dir: &Path) -> (SessionEngine, Publisher) {
@@ -540,6 +561,7 @@ mod tests {
         let tmp = tempfile::TempDir::new().unwrap();
         let relay = FakeBoard::start().await;
         let (engine, mut publisher) = machine(&relay, tmp.path()).await;
+        publisher.claude_id = Some("cse_01AbC".into());
         let mut events = engine.subscribe();
         let now = Utc::now().timestamp_millis();
         let on_board = || relay.get(ItemKind::Session, "claude:c1").unwrap()["session"].clone();
@@ -582,6 +604,28 @@ mod tests {
         engine.set_session_pref("claude:c1".into(), None, Some(true), false, now + 902_000).await.unwrap();
         settle(&mut publisher, &mut events).await;
         assert_eq!(writes(), before);
+    }
+
+    #[tokio::test]
+    async fn a_question_ends_with_its_session_on_a_machine_that_does_not_pause() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let relay = FakeBoard::start().await;
+        let (engine, mut publisher) = machine(&relay, tmp.path()).await;
+        publisher.claude_id = None;
+        let mut events = engine.subscribe();
+        let now = Utc::now().timestamp_millis();
+        let status = || relay.get(ItemKind::Session, "claude:c1").unwrap()["session"]["status"].clone();
+        hook(&engine, "UserPromptSubmit", now, json!({ "prompt": "Fix it" })).await;
+        hook(&engine, "Elicitation", now + 1_000, json!({ "message": "Which page?" })).await;
+        settle(&mut publisher, &mut events).await;
+        assert_eq!(status(), "waiting_input");
+        hook(&engine, "SessionEnd", now + 2_000, json!({ "reason": "other" })).await;
+        settle(&mut publisher, &mut events).await;
+        assert_eq!(status(), "ended");
+        let before = relay.requests("PUT").len();
+        engine.set_session_pref("claude:c1".into(), None, Some(true), false, now + 3_000).await.unwrap();
+        settle(&mut publisher, &mut events).await;
+        assert_eq!(relay.requests("PUT").len(), before);
     }
 
     #[tokio::test]

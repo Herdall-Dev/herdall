@@ -178,6 +178,28 @@ class CloudBoardTest {
         val shown = assertNotNull(listed(sessions).sessions.getValue("claude:a").pullRequest)
         assertEquals(12, shown.number)
         assertNull(shown.url)
+
+        // The same addresses as `a_session_can_only_lead_to_the_page_of_its_agent` in src/cloud/mod.rs.
+        fun page(agent: String, url: String): String? {
+            val plain = session("$agent:p", "idle")
+                .replace("\"agent\":\"claude\"", "\"agent\":\"$agent\"")
+                .replace("https://claude.ai/code/session_1", url)
+            sessions.write("$agent:p", plain)
+            return listed(sessions).sessions.getValue("$agent:p").cloud?.url
+        }
+        val claude = "https://claude.ai/code/session_01AbC"
+        val cursor = "https://cursor.com/agents/bc-01ab-CD"
+        assertEquals(claude, page("claude", claude))
+        assertEquals(cursor, page("grok", cursor))
+        assertNull(page("grok", claude))
+        assertNull(page("claude", cursor))
+        assertNull(page("codex", claude))
+        val bad = listOf(
+            "http://claude.ai/code/session_1", "https://claude.ai.evil.example/code/x", "https://claude.ai/code/../login",
+            "https://claude.ai/code/x?next=y", "https://evil.example", "https://cursor.com/agents/",
+            "https://cursor.com/agents/bc-1/../../login", "https://cursor.com.evil.example/agents/bc-1",
+        )
+        for (url in bad) for (agent in listOf("claude", "grok")) assertNull(page(agent, url), url)
     }
 
     private class Marks(var access: CloudAccess, var kept: Boolean = true) : CloudAccessStore {

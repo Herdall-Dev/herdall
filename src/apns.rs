@@ -23,7 +23,7 @@ use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tokio::sync::watch;
+use tokio::sync::{oneshot, watch};
 use tracing::{info, warn};
 
 pub const DEFAULT_IOS_BUNDLE_ID: &str = "dev.herdall.ios";
@@ -876,6 +876,7 @@ impl ApnsDispatcher {
         self: Arc<Self>,
         engine: SessionEngine,
         mut stop_rx: watch::Receiver<bool>,
+        seeded: oneshot::Sender<()>,
     ) {
         let mut relay_rx = self.relay_rx.clone();
         let mut gate_rx = self.gate.as_ref().map(|gate| gate.subscribe_config());
@@ -897,6 +898,8 @@ impl ApnsDispatcher {
             &mut last_active_session_key,
         )
         .await;
+        // What happens from here on is alerted.
+        let _ = seeded.send(());
 
         let mut flush_timer = tokio::time::interval(Duration::from_secs(1));
         flush_timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
