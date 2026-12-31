@@ -29,6 +29,9 @@ enum class AgentKind {
     @SerialName("opencode") OPENCODE,
     @SerialName("windsurf") WINDSURF,
     @SerialName("cline") CLINE,
+
+    /** Only its cloud sessions. */
+    @SerialName("devin") DEVIN,
     @SerialName("custom") CUSTOM;
 
     val displayName: String
@@ -41,6 +44,7 @@ enum class AgentKind {
             OPENCODE -> "OpenCode"
             WINDSURF -> "Windsurf"
             CLINE -> "Cline"
+            DEVIN -> "Devin"
             CUSTOM -> "Harness"
         }
 

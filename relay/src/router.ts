@@ -103,6 +103,7 @@ const VALID_ALERT_AGENTS = new Set([
   "opencode",
   "windsurf",
   "cline",
+  "devin",
   "custom",
 ]);
 const VALID_ALERT_SURFACES = new Set(["cli", "desktop", "ide", "unknown"]);

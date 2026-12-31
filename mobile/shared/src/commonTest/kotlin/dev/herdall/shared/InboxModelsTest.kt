@@ -415,6 +415,8 @@ class InboxModelsTest {
             asking(gate()).inboxRow(emptyMap(), now, "This Mac").place,
         )
         assertEquals("api-gateway \u00b7 Claude", asking(gate()).inboxRow(emptyMap(), now, "  ").place)
+        val noProject = asking(gate()).copy(projectName = "", projectRoot = null).inboxRow(emptyMap(), now, "")
+        assertEquals("Claude" to "Claude", noProject.place to noProject.repoName)
         assertEquals("Gemini", session("g", SessionStatus.IDLE, AgentKind.GEMINI).plainAgentName)
         assertEquals("Cursor", session("c", SessionStatus.IDLE, AgentKind.GROK, surface = AgentSurface.IDE).plainAgentName)
         assertEquals("Claude on studio-mac \u00b7 waiting 1m", asking(gate()).detailStatusLine("studio-mac", now))

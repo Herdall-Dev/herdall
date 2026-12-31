@@ -31,13 +31,16 @@ if ! command -v curl >/dev/null 2>&1; then
   exit 1
 fi
 
+# A download that stands still ends, so that whoever started this can try again.
+LIMITS="--connect-timeout 10 --speed-limit 1000 --speed-time 20"
+
 if [ "$VERSION" = "latest" ]; then
   # The releases/latest redirect names the tag without the GitHub API, which is rate limited per
   # IP and refused in some cloud sandboxes. The API stays as a fallback.
-  TAG="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest" \
+  TAG="$(curl -fsSLI $LIMITS -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest" \
     | sed -n 's#.*/releases/tag/##p' || true)"
   if [ -z "$TAG" ]; then
-    TAG="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" \
+    TAG="$(curl -fsSL $LIMITS "https://api.github.com/repos/${REPO}/releases/latest" \
       | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
   fi
   if [ -z "$TAG" ]; then
@@ -62,8 +65,8 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 echo "Downloading ${ASSET} (${TAG})..."
-curl -fsSL "${BASE_URL}/${ASSET}" -o "${TMP_DIR}/${ASSET}"
-curl -fsSL "${BASE_URL}/${ASSET}.sha256" -o "${TMP_DIR}/${ASSET}.sha256"
+curl -fsSL $LIMITS "${BASE_URL}/${ASSET}" -o "${TMP_DIR}/${ASSET}"
+curl -fsSL $LIMITS "${BASE_URL}/${ASSET}.sha256" -o "${TMP_DIR}/${ASSET}.sha256"
 
 EXPECTED_SHA="$(awk '{print $1}' "${TMP_DIR}/${ASSET}.sha256" | head -n 1)"
 if [ -z "$EXPECTED_SHA" ]; then

@@ -59,7 +59,7 @@ pub fn passive_stdout(agent: AgentKind, event_hint: &str) -> &'static str {
         }
         AgentKind::Grok | AgentKind::Codex | AgentKind::Gemini | AgentKind::Opencode | AgentKind::Custom => "{}\n",
         AgentKind::Cline => "{\"cancel\":false}\n",
-        AgentKind::Claude | AgentKind::Windsurf => "",
+        AgentKind::Claude | AgentKind::Windsurf | AgentKind::Devin => "",
     }
 }
 

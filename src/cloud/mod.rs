@@ -483,6 +483,7 @@ fn session_pages(agent: AgentKind) -> Option<&'static str> {
     match agent {
         AgentKind::Claude => Some("https://claude.ai/code/"),
         AgentKind::Grok => Some("https://cursor.com/agents/"),
+        AgentKind::Devin => Some("https://app.devin.ai/sessions/"),
         _ => None,
     }
 }
@@ -693,6 +694,7 @@ mod tests {
         let cursor = "https://cursor.com/agents/bc-01ab-CD";
         assert!(is_session_page(AgentKind::Claude, claude));
         assert!(is_session_page(AgentKind::Grok, cursor));
+        assert!(is_session_page(AgentKind::Devin, "https://app.devin.ai/sessions/01abCD"));
         assert!(!is_session_page(AgentKind::Grok, claude));
         assert!(!is_session_page(AgentKind::Claude, cursor));
         assert!(!is_session_page(AgentKind::Codex, claude));
@@ -705,8 +707,9 @@ mod tests {
             "https://cursor.com/agents/",
             "https://cursor.com/agents/bc-1/../../login",
             "https://cursor.com.evil.example/agents/bc-1",
+            "https://app.devin.ai/settings",
         ] {
-            for agent in [AgentKind::Claude, AgentKind::Grok] {
+            for agent in [AgentKind::Claude, AgentKind::Grok, AgentKind::Devin] {
                 assert!(!is_session_page(agent, bad), "{bad}");
             }
         }

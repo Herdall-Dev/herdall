@@ -32,6 +32,7 @@ internal const val CLOUD_VISIBLE_MS = 24 * 60 * 60_000L
 private val SESSION_PAGES = mapOf(
     "claude" to Regex("https://claude\\.ai/code/[A-Za-z0-9_-]+"),
     "grok" to Regex("https://cursor\\.com/agents/[A-Za-z0-9_-]+"),
+    "devin" to Regex("https://app\\.devin\\.ai/sessions/[A-Za-z0-9_-]+"),
 )
 
 /**

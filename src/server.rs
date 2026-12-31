@@ -4196,13 +4196,13 @@ async fn start_server(
                             }
                             Some(Ok(StreamEvent::SessionRemoved {
                                 session_key,
-                                folded_into_parent,
+                                taken_back,
                                 ..
                             })) => {
                                 sweeper_gate.clear_session_rules(&session_key);
                                 // A ghost folded into its parent is still a live subagent: its
                                 // gate now shows on the parent and must stay decidable.
-                                if !folded_into_parent {
+                                if !taken_back {
                                     sweeper_gate.cancel_for_ended_session(
                                         &session_key,
                                         None,

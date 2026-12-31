@@ -431,7 +431,7 @@ impl MissionControlProjector {
                     daemon_epoch: daemon_epoch.clone(),
                     seq: *seq,
                     session_key: session.session_key.clone(),
-                    folded_into_parent: false,
+                    taken_back: false,
                 })
             }
             StreamEvent::SessionUpdated {
@@ -783,7 +783,7 @@ mod tests {
             daemon_epoch: "epoch-1".into(),
             seq: 4,
             session_key: "claude:s1".into(),
-            folded_into_parent: false,
+            taken_back: false,
         });
         let del_session_msg = rem
             .iter()

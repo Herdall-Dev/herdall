@@ -599,7 +599,9 @@ struct SessionPlace: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(session.repoBranchLine).foregroundStyle(Color.quietText)
+            if !session.repoBranchLine.isEmpty {
+                Text(session.repoBranchLine).foregroundStyle(Color.quietText)
+            }
             Text(statusLine).foregroundStyle(Color.quietText)
         }
         .font(.subheadline)

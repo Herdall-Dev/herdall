@@ -320,7 +320,7 @@ final class InboxModelsTests: XCTestCase {
         let unknown = try session("a", "running", ["project_name": " "])
         let row = try XCTUnwrap(state([unknown]).inboxSections(seenOutcomes: [:], nowMs: now).first?.rows.first)
         XCTAssertEqual(row.place, "Claude")
-        XCTAssertEqual(row.repoName, "")
+        XCTAssertEqual(row.repoName, "Claude")
     }
 
     func testTimeLabelsAreCompact() {

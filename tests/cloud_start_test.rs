@@ -196,3 +196,104 @@ async fn a_hook_starts_nothing_on_a_computer_or_without_a_link() {
     let _ = server.shutdown_tx.send(());
     let _ = server.join_handle.await;
 }
+
+/// Devin's machine has only the plugin: its first hook installs Herdall, and nothing before that is lost.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_devin_plugin_installs_herdall_and_keeps_what_came_before() {
+    let (url, items) = board().await;
+    let link = CloudLink::generate(&url).unwrap();
+    let viewer = link.viewer().unwrap();
+    let mut machine = Machine::new(link.machine_link().unwrap().encode());
+    machine.paths = HerdallPaths::from_root(machine.home.path().join(".herdall"));
+    let home = machine.home.path().to_path_buf();
+
+    std::fs::create_dir_all(home.join("repos/shop/.git")).unwrap();
+
+    // Instead of the download: an installer that waits until the test lets it go on.
+    let tools = home.join("tools");
+    std::fs::create_dir(&tools).unwrap();
+    let installer = format!(
+        "until [ -e \"$HOME/go\" ]; do [ -d \"$HOME\" ] || exit 1; sleep 0.05; done\nmkdir -p \"$HOME/.herdall/bin\"\n\
+         ln -s '{}' \"$HOME/.herdall/bin/herdall\"\necho once >>\"$HOME/installed\"",
+        env!("CARGO_BIN_EXE_herdall")
+    );
+    std::fs::write(home.join("installer"), installer).unwrap();
+    // And no real pauses between its attempts.
+    let (curl, sleep) = (tools.join("curl"), tools.join("sleep"));
+    std::fs::write(&sleep, "#!/bin/sh\nexec /bin/sleep 0.05\n").unwrap();
+    std::fs::write(&curl, "#!/bin/sh\n# The first download fails.\nmkdir \"$HOME/failed\" 2>/dev/null && exit 22\ncat \"$HOME/installer\"\n").unwrap();
+    for tool in [&curl, &sleep] {
+        std::fs::set_permissions(tool, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    }
+
+    let plugin = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("packaging/devin-plugin");
+    let hooks: Value = serde_json::from_slice(&std::fs::read(plugin.join("hooks.json")).unwrap()).unwrap();
+    let hook = |event: &str, code: Option<&str>, mut payload: Value| {
+        payload["session_id"] = "devin-01ab".into();
+        let mut hook = Command::new("sh")
+            .args(["-c", hooks[event][0]["hooks"][0]["command"].as_str().unwrap()])
+            .env_clear()
+            .env("PATH", format!("{}:/usr/bin:/bin", tools.display()))
+            .env("HOME", &home)
+            .env("DEVIN_PLUGIN_ROOT", &plugin)
+            .env("DEVIN_PROJECT_DIR", home.join("repos"))
+            .env("CLAUDE_PROJECT_DIR", home.join("repos"))
+            .envs(code.map(|code| (MACHINE_LINK_ENV, code)))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        // Without a link nobody reads it.
+        let _ = hook.stdin.take().unwrap().write_all(payload.to_string().as_bytes());
+        let out = hook.wait_with_output().unwrap();
+        assert!(out.status.success() && out.stdout.is_empty() && out.stderr.is_empty(), "{out:?}");
+    };
+    let say = |message: &str, more: Value| {
+        let mut input = json!({ "message": message, "block_on_user": true });
+        input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        json!({ "tool_name": "message_user", "tool_input": input })
+    };
+
+    let start = || json!({ "source": "startup" });
+    hook("SessionStart", None, start());
+    assert!(!machine.paths.root.exists());
+    std::fs::create_dir(&machine.paths.root).unwrap();
+    std::fs::write(machine.paths.root.join("relay.json"), "{}").unwrap();
+    hook("SessionStart", Some(&machine.code), start());
+    assert!(!start::is_cloud_machine(&machine.paths), "this is a computer of the user");
+    std::fs::remove_file(machine.paths.root.join("relay.json")).unwrap();
+
+    // The folder is full, and the daemon would take none of these.
+    let waiting = machine.paths.root.join("cloud-waiting");
+    std::fs::create_dir(&waiting).unwrap();
+    for old in 0..60 {
+        std::fs::write(waiting.join(format!("{old:020}-1")), "{}").unwrap();
+    }
+    hook("SessionStart", Some(&machine.code), start());
+    hook("UserPromptSubmit", Some(&machine.code), json!({ "prompt": "It's \"100%\" \\n done" }));
+    hook("PostToolUse", Some(&machine.code), say("Which page?", json!({ "questions": [{ "question": "Which page?" }] })));
+    hook("Stop", Some(&machine.code), json!({ "last_assistant_message": "" }));
+    assert_eq!(std::fs::read_dir(&waiting).unwrap().count(), 60);
+    std::fs::write(home.join("go"), "").unwrap();
+
+    let slot = viewer.slot(ItemKind::Session, "devin:devin-01ab");
+    let shows = |status: &str| {
+        let Some(item) = items.lock().unwrap().get(&slot).cloned() else { return Value::Null };
+        let plain = viewer.open(ItemKind::Session, &slot, item["seq"].as_i64().unwrap(), item["e"].as_str().unwrap());
+        let item: Value = serde_json::from_slice(&plain.unwrap()).unwrap();
+        if item["session"]["status"] == status { item } else { Value::Null }
+    };
+    machine.until("the question did not reach the board", || !shows("waiting_input").is_null()).await;
+    let asks = shows("waiting_input");
+    assert_eq!(asks["session"]["last_prompt_preview"], "It's \"100%\" \\n done");
+    assert_eq!(asks["session"]["project_name"], "shop");
+    assert_eq!(asks["url"], "https://app.devin.ai/sessions/01ab");
+
+    hook("UserPromptSubmit", Some(&machine.code), json!({ "prompt": "The first" }));
+    hook("PostToolUse", Some(&machine.code), say("Done.", json!({})));
+    hook("Stop", Some(&machine.code), json!({ "last_assistant_message": "" }));
+    machine.until("the answer did not reach the board", || !shows("idle").is_null()).await;
+    assert_eq!(shows("idle")["session"]["last_outcome_preview"], "Done.");
+    assert_eq!(std::fs::read_to_string(home.join("installed")).unwrap(), "once\n");
+}

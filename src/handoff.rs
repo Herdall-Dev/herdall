@@ -1098,6 +1098,7 @@ fn agent_display_name(agent: AgentKind) -> &'static str {
         AgentKind::Opencode => "OpenCode",
         AgentKind::Windsurf => "Windsurf",
         AgentKind::Cline => "Cline",
+        AgentKind::Devin => "Devin",
         AgentKind::Custom => "Harness",
     }
 }

@@ -2545,7 +2545,9 @@ pub fn format_agent_defer_stdout(agent: AgentKind, _ctx: &GateOutputCtx<'_>) -> 
         AgentKind::Cline => "{\"cancel\":false}\n",
         // Codex: empty stdout is the only neutral answer on both `PermissionRequest` and
         // `PreToolUse` (Codex then shows its own prompt / applies its own policy).
-        AgentKind::Claude | AgentKind::Codex | AgentKind::Opencode | AgentKind::Windsurf | AgentKind::Custom => "",
+        AgentKind::Claude | AgentKind::Codex | AgentKind::Opencode | AgentKind::Windsurf | AgentKind::Devin | AgentKind::Custom => {
+            ""
+        }
     };
     out.to_string()
 }
@@ -2628,7 +2630,7 @@ pub fn format_agent_gate_stdout(
                 .map(|s| format!("{s}\n"))
                 .unwrap_or_default()
         }
-        AgentKind::Windsurf => String::new(),
+        AgentKind::Windsurf | AgentKind::Devin => String::new(),
     }
 }
 
@@ -2655,7 +2657,7 @@ pub fn is_supported_gate_event(agent: AgentKind, event_hint: &str) -> bool {
                 || event_hint.eq_ignore_ascii_case("preToolUse")
         }
         AgentKind::Custom => event_hint.eq_ignore_ascii_case("session/request_permission"),
-        AgentKind::Windsurf => false,
+        AgentKind::Windsurf | AgentKind::Devin => false,
     }
 }
 

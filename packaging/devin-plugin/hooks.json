@@ -1,0 +1,57 @@
+{
+  "SessionStart": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "sh \"${DEVIN_PLUGIN_ROOT}/hook.sh\" SessionStart >/dev/null 2>&1 || true",
+          "timeout": 5
+        }
+      ]
+    }
+  ],
+  "UserPromptSubmit": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "sh \"${DEVIN_PLUGIN_ROOT}/hook.sh\" UserPromptSubmit >/dev/null 2>&1 || true",
+          "timeout": 5
+        }
+      ]
+    }
+  ],
+  "PreToolUse": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "sh \"${DEVIN_PLUGIN_ROOT}/hook.sh\" PreToolUse >/dev/null 2>&1 || true",
+          "timeout": 5
+        }
+      ]
+    }
+  ],
+  "PostToolUse": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "sh \"${DEVIN_PLUGIN_ROOT}/hook.sh\" PostToolUse >/dev/null 2>&1 || true",
+          "timeout": 5
+        }
+      ]
+    }
+  ],
+  "Stop": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "sh \"${DEVIN_PLUGIN_ROOT}/hook.sh\" Stop >/dev/null 2>&1 || true",
+          "timeout": 5
+        }
+      ]
+    }
+  ]
+}

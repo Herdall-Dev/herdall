@@ -1,0 +1,6 @@
+{
+  "name": "herdall",
+  "description": "Shows your Devin sessions in Herdall on your phone and your Mac, end-to-end encrypted",
+  "homepage": "https://herdall.dev",
+  "platforms": ["cloud"]
+}

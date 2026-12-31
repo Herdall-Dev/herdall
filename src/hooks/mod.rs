@@ -2155,7 +2155,8 @@ pub fn install_hooks(opts: &HookActionOptions) -> Result<Vec<HookActionReport>> 
                 });
             }
             AgentKind::Cline => install_cline_hooks(opts, &mut reports)?,
-            AgentKind::Custom => {}
+            // Devin's hooks come with a plugin.
+            AgentKind::Devin | AgentKind::Custom => {}
         }
     }
 
@@ -2615,7 +2616,8 @@ pub fn uninstall_hooks(opts: &HookActionOptions) -> Result<Vec<HookActionReport>
                     Err(_) => {}
                 }
             }
-            AgentKind::Custom => {}
+            // Devin's hooks come with a plugin.
+            AgentKind::Devin | AgentKind::Custom => {}
         }
     }
 

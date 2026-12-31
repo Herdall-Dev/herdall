@@ -334,8 +334,10 @@ struct ActorState {
     /// RAM-only recent Grok TUI `promptId`s per session (oldest first, the current one last), so
     /// a turn-end report that lands after the next prompt cannot settle the newer turn.
     grok_prompt_ids: HashMap<String, VecDeque<String>>,
-    /// RAM-only answers of the Cursor turns that run, see `take_cursor_answer`.
-    cursor_answers: HashMap<String, String>,
+    /// RAM-only answers of the turns that run, see `take_turn_answer`.
+    turn_answers: HashMap<String, String>,
+    /// RAM-only Devin sessions that are not shown, see `take_back_devin_upkeep`.
+    devin_upkeep: HashSet<String>,
     /// RAM-only Codex turns whose latest model request failed (`session_key -> turn_id`), until the
     /// session moves on. A daemon-made `PostModelRequest` ending (`codex_turn_errors`) applies only
     /// to the turn still recorded here, and only once.
@@ -405,8 +407,36 @@ fn merge_quota_windows(existing: Option<&AgentQuota>, incoming: AgentQuota) -> A
     }
 }
 
-/// Two turns can both end with "Done.", but not with the same long text.
-const CURSOR_REPEATED_ANSWER_MIN_LEN: usize = 80;
+/// The questions of an agent as every client shows them. The gate keeps the exact words, which it needs
+/// for the answer; these are stored and leave the computer, so secrets come out.
+fn shown_questions(tool_input: Option<&serde_json::Value>) -> Vec<crate::protocol::GateQuestionItem> {
+    let mut questions = crate::gate::extract_gate_questions(tool_input);
+    for q in &mut questions {
+        let options = q.options.iter_mut().flat_map(|o| std::iter::once(&mut o.label).chain(&mut o.description));
+        for text in std::iter::once(&mut q.question).chain(&mut q.header).chain(options) {
+            *text = crate::redact::redact_secrets(text);
+        }
+    }
+    questions
+}
+
+/// Devin's turn ends right after a question, its hooks can overtake each other, and a tool beside them may
+/// still finish. A question or a finished turn stays until the next prompt or the start of a tool, which
+/// `message_user` is as well.
+fn says_nothing_new(session: &SessionSnapshot, kind: &EventKind) -> bool {
+    let question = session.waiting.as_ref().filter(|w| {
+        session.status == SessionStatus::WaitingInput && w.reason == WaitReason::Question
+    });
+    match (question, kind) {
+        (Some(_), EventKind::TurnFinished { .. } | EventKind::ToolFinished { .. }) => true,
+        (Some(open), EventKind::WaitingForInput { message_preview, .. }) => open.message_preview == *message_preview,
+        (None, EventKind::ToolFinished { .. }) => session.status == SessionStatus::Idle,
+        _ => false,
+    }
+}
+
+/// Two turns of Cursor can both end with "Done.", but not with the same long text.
+const REPEATED_ANSWER_MIN_LEN: usize = 80;
 
 /// Telemetry buffered for a session that does not exist yet (see `EngineActor::pending_usage`).
 #[derive(Debug, Clone)]
@@ -479,13 +509,14 @@ fn generate_epoch() -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn derive_project_name(project_root: Option<&str>, cwd: Option<&str>) -> String {
+/// Clients put the agent's name where the project's is empty, which is a normal case for Devin.
+fn derive_project_name(agent: AgentKind, project_root: Option<&str>, cwd: Option<&str>) -> String {
     project_root
         .or(cwd)
         .and_then(|p| Path::new(p).file_name())
         .and_then(|n| n.to_str())
         .filter(|s| !s.is_empty())
-        .unwrap_or("unknown")
+        .unwrap_or(if agent == AgentKind::Devin { "" } else { "unknown" })
         .to_string()
 }
 
@@ -808,6 +839,7 @@ fn agent_display_label(agent: AgentKind) -> &'static str {
         AgentKind::Opencode => "OpenCode",
         AgentKind::Windsurf => "Windsurf",
         AgentKind::Cline => "Cline",
+        AgentKind::Devin => "Devin",
         AgentKind::Custom => "Run",
     }
 }
@@ -972,7 +1004,8 @@ impl SessionEngine {
             pending_subagent_roles: HashMap::new(),
             opencode_overflow_at_ms: HashMap::new(),
             grok_prompt_ids: HashMap::new(),
-            cursor_answers: HashMap::new(),
+            turn_answers: HashMap::new(),
+            devin_upkeep: HashSet::new(),
             codex_failed_model_turns: HashMap::new(),
             cycle_mode_seen: HashSet::new(),
             retired_from_stream: HashSet::new(),
@@ -2698,27 +2731,28 @@ impl ActorState {
         })
     }
 
-    /// Cursor sends the answer in a hook of its own before `stop`, once per message, so the last one
-    /// counts. After a turn without any text it sends the answer of the turn before again.
-    fn take_cursor_answer(&mut self, envelope: &mut RawHookEnvelope) {
-        use crate::adapters::grok::{cursor_answer, CursorAnswer};
-        let Some((key, step)) = cursor_answer(envelope) else {
+    /// Cursor and Devin say their answer before the hook that ends the turn, once per message, so the
+    /// last one counts. After a turn without any text Cursor sends the answer of the turn before again.
+    fn take_turn_answer(&mut self, envelope: &mut RawHookEnvelope) {
+        use crate::adapters::{answer_step, AnswerStep};
+        let Some((key, step)) = answer_step(envelope) else {
             return;
         };
         match step {
-            CursorAnswer::TurnStarted => {
-                self.cursor_answers.remove(&key);
+            AnswerStep::TurnStarted => {
+                self.turn_answers.remove(&key);
             }
-            CursorAnswer::Text(text) => {
+            AnswerStep::Text(text) => {
                 if let Some(answer) = crate::redact::kept_answer_text(text) {
-                    self.cursor_answers.insert(key, answer);
+                    self.turn_answers.insert(key, answer);
                 }
             }
-            CursorAnswer::TurnEnded => {
-                let Some(answer) = self.cursor_answers.remove(&key) else {
+            AnswerStep::TurnEnded => {
+                let Some(answer) = self.turn_answers.remove(&key) else {
                     return;
                 };
-                let is_repeated = answer.len() >= CURSOR_REPEATED_ANSWER_MIN_LEN
+                let is_repeated = envelope.agent == AgentKind::Grok
+                    && answer.len() >= REPEATED_ANSWER_MIN_LEN
                     && self
                         .store
                         .session_texts(&key, SessionTextKind::Answer)
@@ -2730,8 +2764,67 @@ impl ActorState {
         }
     }
 
+    /// Devin's `Stop` can overtake the end of `message_user`. When the turn ended without an answer, what
+    /// Devin said is the answer, and it ends the turn once more.
+    fn late_devin_answer(&self, envelope: &RawHookEnvelope) -> Option<serde_json::Value> {
+        let (key, text) = crate::adapters::devin::said(envelope)?;
+        let session = self.sessions.get(&key)?;
+        (session.status == SessionStatus::Idle && session.last_outcome_detail.is_none()).then(|| {
+            serde_json::json!({
+                "hook_event_name": "Stop",
+                "session_id": envelope.payload["session_id"],
+                "last_assistant_message": text,
+            })
+        })
+    }
+
+    /// About once a day Devin opens a session by itself to tidy its memory. Its hooks look like any
+    /// other's, but its first turn ends without a word to the user. Such a session is taken back, and it
+    /// stays away until Devin says something. True when the hook is dealt with.
+    fn take_back_devin_upkeep(&mut self, envelope: &RawHookEnvelope) -> Result<bool> {
+        let Some(id) = envelope.payload.get("session_id").and_then(|id| id.as_str()) else {
+            return Ok(false);
+        };
+        let key = make_session_key(AgentKind::Devin, id);
+        if self.devin_upkeep.contains(&key) {
+            let speaks = matches!(crate::adapters::answer_step(envelope), Some((_, crate::adapters::AnswerStep::Text(_))));
+            if speaks {
+                self.devin_upkeep.remove(&key);
+            }
+            return Ok(!speaks);
+        }
+        let is_upkeep = crate::adapters::devin::stops_silently(envelope)
+            && !self.turn_answers.contains_key(&key)
+            && self.sessions.get(&key).is_some_and(|s| {
+                s.turn_seq == 0 && s.waiting.is_none() && s.last_outcome_detail.is_none()
+            });
+        if is_upkeep {
+            self.store.delete_session(&key)?;
+            self.sessions.remove(&key);
+            self.retired_from_stream.remove(&key);
+            self.prefs.remove(&key);
+            self.seq = self.seq.saturating_add(1);
+            self.emit_stream_event(StreamEvent::SessionRemoved {
+                daemon_epoch: self.daemon_epoch.clone(),
+                seq: self.seq,
+                session_key: key.clone(),
+                taken_back: true,
+            });
+            self.devin_upkeep.insert(key);
+        }
+        Ok(is_upkeep)
+    }
+
     fn handle_ingest(&mut self, mut envelope: RawHookEnvelope) -> Result<Option<SessionSnapshot>> {
-        self.take_cursor_answer(&mut envelope);
+        if envelope.agent == AgentKind::Devin {
+            if self.take_back_devin_upkeep(&envelope)? {
+                return Ok(None);
+            }
+            if let Some(stop) = self.late_devin_answer(&envelope) {
+                envelope.payload = stop;
+            }
+        }
+        self.take_turn_answer(&mut envelope);
         if envelope.agent == AgentKind::Codex && !self.codex_model_request_applies(&envelope) {
             self.diagnostics.entry(envelope.agent).or_default().last_raw_at_ms =
                 Some(envelope.received_at_ms);
@@ -2792,6 +2885,11 @@ impl ActorState {
             }
         };
 
+        if event.agent == AgentKind::Devin
+            && self.sessions.get(&event.session_key).is_some_and(|s| says_nothing_new(s, &event.kind))
+        {
+            return Ok(None);
+        }
         if event.agent == AgentKind::Opencode {
             // With `compaction.auto === false`, OpenCode V1 stops on a context overflow: it
             // publishes `session.error` (ignored by the adapter) and sets the session idle at once.
@@ -2918,6 +3016,7 @@ impl ActorState {
                 agent: event.agent,
                 surface: event.surface,
                 project_name: derive_project_name(
+                    event.agent,
                     event.project_root.as_deref(),
                     event.cwd.as_deref(),
                 ),
@@ -3182,11 +3281,7 @@ impl ActorState {
                         &envelope.event_hint,
                         &envelope.payload,
                     );
-                    let qs =
-                        crate::gate::extract_gate_questions(tool_in.or(Some(&envelope.payload)));
-                    if !qs.is_empty() {
-                        waiting.questions = qs;
-                    }
+                    waiting.questions = shown_questions(tool_in.or(Some(&envelope.payload)));
                 }
             }
         } else {
@@ -3356,11 +3451,7 @@ impl ActorState {
                         &envelope.event_hint,
                         &envelope.payload,
                     );
-                    let qs =
-                        crate::gate::extract_gate_questions(tool_in.or(Some(&envelope.payload)));
-                    if !qs.is_empty() {
-                        waiting.questions = qs;
-                    }
+                    waiting.questions = shown_questions(tool_in.or(Some(&envelope.payload)));
                 }
             }
 
@@ -4089,7 +4180,7 @@ impl ActorState {
                 daemon_epoch: self.daemon_epoch.clone(),
                 seq: ghost_seq,
                 session_key: ghost_key,
-                folded_into_parent: true,
+                taken_back: true,
             });
             self.retired_from_stream.remove(parent_key);
             self.sessions.insert(parent_key.to_string(), parent.clone());
@@ -4240,7 +4331,7 @@ impl ActorState {
             session_key: parent_key,
             agent: parent_agent,
             surface: ev.surface,
-            project_name: derive_project_name(ev.project_root.as_deref(), ev.cwd.as_deref()),
+            project_name: derive_project_name(ev.agent, ev.project_root.as_deref(), ev.cwd.as_deref()),
             project_root: ev.project_root.clone(),
             cwd: ev.cwd.clone(),
             git_branch,
@@ -4342,7 +4433,7 @@ impl ActorState {
                         daemon_epoch: self.daemon_epoch.clone(),
                         seq: ghost_seq,
                         session_key: child_key,
-                        folded_into_parent: false,
+                        taken_back: false,
                     });
                 }
                 if let Some(q) = envelope.usage_hint.and_then(|h| h.quota) {
@@ -4447,7 +4538,7 @@ impl ActorState {
                     daemon_epoch: self.daemon_epoch.clone(),
                     seq: ghost_seq,
                     session_key: child_key,
-                    folded_into_parent: true,
+                    taken_back: true,
                 });
                 self.retired_from_stream.remove(&parent_key);
                 self.sessions.insert(parent_key, parent.clone());
@@ -5042,7 +5133,7 @@ impl ActorState {
                 daemon_epoch: self.daemon_epoch.clone(),
                 seq: gseq,
                 session_key: child_key,
-                folded_into_parent: true,
+                taken_back: true,
             });
         }
         self.retired_from_stream.remove(&parent_key);
@@ -5737,7 +5828,7 @@ impl ActorState {
             daemon_epoch: self.daemon_epoch.clone(),
             seq: self.seq,
             session_key,
-            folded_into_parent: false,
+            taken_back: false,
         });
     }
 
@@ -5996,7 +6087,7 @@ impl ActorState {
         self.session_agent_proc
             .retain(|sk, _| self.sessions.contains_key(sk) || self.child_to_parent.contains_key(sk));
         // A linked child has no session of its own.
-        self.cursor_answers.retain(|sk, _| self.sessions.contains_key(sk));
+        self.turn_answers.retain(|sk, _| self.sessions.contains_key(sk));
         self.last_delegating_tool_at_ms.retain(|sk, ts| {
             self.sessions.contains_key(sk)
                 && within_window_ms(now_ms, *ts, DELEGATING_TOOL_WINDOW_MS)
@@ -6070,7 +6161,7 @@ impl ActorState {
                 daemon_epoch: self.daemon_epoch.clone(),
                 seq: next_seq,
                 session_key: key.clone(),
-                folded_into_parent: false,
+                taken_back: false,
             });
         }
         Ok((deleted_events, evicted_keys))
@@ -6152,7 +6243,7 @@ impl ActorState {
                 daemon_epoch: self.daemon_epoch.clone(),
                 seq: next_seq,
                 session_key,
-                folded_into_parent: false,
+                taken_back: false,
             });
         } else {
             let is_visible = self.is_session_visible(&candidate, now_ms);
@@ -7411,6 +7502,7 @@ fn hook_approval_posture(envelope: &RawHookEnvelope) -> Option<crate::protocol::
         | AgentKind::Opencode
         | AgentKind::Windsurf
         | AgentKind::Cline
+        | AgentKind::Devin
         | AgentKind::Custom => None,
     }
 }
@@ -7510,7 +7602,7 @@ fn apply_event_to_snapshot(
     }
     if path_updated || entry.project_name == "unknown" {
         entry.project_name =
-            derive_project_name(entry.project_root.as_deref(), entry.cwd.as_deref());
+            derive_project_name(event.agent, entry.project_root.as_deref(), entry.cwd.as_deref());
     }
     if event.model.is_some() {
         entry.model = event.model.clone();
@@ -7570,7 +7662,8 @@ fn apply_event_to_snapshot(
             if prompt_preview.is_some() {
                 entry.last_prompt_preview = prompt_preview.clone();
             }
-            if entry.initial_goal.is_none() {
+            // An answer is no goal. Devin's first prompt reaches no hook, so an answer can be the first one.
+            if entry.initial_goal.is_none() && prev_status != SessionStatus::WaitingInput {
                 if let Some(p) = prompt_preview.as_deref() {
                     if !is_meta_or_pause_prompt(p) && !is_machine_prompt(p) {
                         entry.initial_goal = clean_single_line(p, 160);
@@ -7723,6 +7816,10 @@ fn apply_event_to_snapshot(
         } => {
             push_session_rhythm(entry, PulseOutcome::Warn);
             entry.status = SessionStatus::WaitingInput;
+            if event.agent == AgentKind::Devin {
+                // The end of a tool beside the question is not read, see `says_nothing_new`.
+                entry.active_tools.clear();
+            }
             entry.waiting = Some(WaitingState {
                 reason: *reason,
                 message_preview: message_preview.clone(),
@@ -8080,6 +8177,9 @@ fn should_session_go_stale(s: &SessionSnapshot, now_ms: i64) -> bool {
                 elapsed > TOOL_STALE_MS
             }
         }
+        // A look at the page wakes Devin's machine without an answer. Its sessions are only in the cloud, and
+        // the board has limits of its own.
+        SessionStatus::WaitingInput if s.agent == AgentKind::Devin => false,
         SessionStatus::WaitingInput => {
             let wait_since = s
                 .waiting
@@ -8511,6 +8611,166 @@ mod tests {
         assert!(!secret.last_outcome_preview.unwrap().contains("abcdefghijklmnop"));
         let last = running.borrow().clone();
         last.shutdown_and_drain().await;
+    }
+
+    /// The hooks of a real Devin session of 2026-12-30, with other words.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_devin_question_stays_open_after_its_stop_and_the_last_message_is_the_answer() {
+        const SECRET: &str = "hunter2hunter2hunter2";
+        let tmp = TempDir::new().unwrap();
+        let db = tmp.path().join("h.db");
+        let engine = SessionEngine::start(SqliteStore::open_writer(&db).unwrap()).unwrap();
+        let t0 = 2_000_000_000_000i64;
+        let hook = |event: &'static str, at: i64, mut p: serde_json::Value| {
+            p["hook_event_name"] = json!(event);
+            p["session_id"] = json!("devin-01ab");
+            let mut envelope = raw_env(AgentKind::Devin, event, t0 + at, p);
+            envelope.env_hints.project_root_hint = Some("/home/ubuntu/repos/shop".into());
+            engine.ingest_and_wait(envelope)
+        };
+        let tool = |name: &str, input: serde_json::Value| {
+            json!({ "tool_name": name, "tool_input": input, "tool_use_id": input.to_string(), "tool_response": { "success": true, "output": "x", "error": null } })
+        };
+        let say = |message: &str, more: serde_json::Value| {
+            let mut input = json!({ "message": message, "attachments": [], "block_on_user": true });
+            input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            tool("message_user", input)
+        };
+        let question = || {
+            say("Blue or green?", json!({ "questions": [{ "question": "Which color?", "options": ["Blue", "Green", format!("password={SECRET}")] }] }))
+        };
+
+        hook("SessionStart", 0, json!({ "source": "startup" })).await.unwrap();
+        hook("PostToolUse", 1_000, tool("exec", json!({ "command": "sleep 60" }))).await.unwrap();
+        hook("PreToolUse", 1_500, tool("exec", json!({ "command": "npm test" }))).await.unwrap();
+        hook("PostToolUse", 1_800, tool("get_output", json!({ "shell_id": "main" }))).await.unwrap();
+        let asks = hook("PreToolUse", 2_000, question()).await.unwrap().unwrap();
+        assert_eq!(asks.project_name, "shop");
+        assert_eq!(asks.status, SessionStatus::WaitingInput);
+        let waiting = asks.waiting.clone().unwrap();
+        assert_eq!((waiting.reason, waiting.message_preview.as_deref()), (WaitReason::Question, Some("Which color?")));
+        let options: Vec<_> = waiting.questions[0].options.iter().map(|o| o.label.as_str()).collect();
+        assert_eq!(options[..2], ["Blue", "Green"]);
+        assert!(options[2].contains("REDACTED"), "{options:?}");
+        assert!(asks.active_tools.is_empty());
+        // A tool beside the question, the end of the turn and a sleep are no answer.
+        for (event, payload) in [
+            ("PostToolUse", question()),
+            ("PostToolUse", tool("exec", json!({ "command": "npm test" }))),
+            ("Stop", json!({ "stop_hook_active": false, "last_assistant_message": "" })),
+            ("SessionStart", json!({ "source": "resume" })),
+        ] {
+            assert!(hook(event, 2_200, payload).await.unwrap().is_none(), "{event}");
+        }
+
+        // Nobody answers for hours, but somebody looks.
+        assert!(!should_session_go_stale(&asks, t0 + 5 * 60 * 60 * 1000));
+
+        let prompt = "<received_chat_message from=\"Ada\" git_author_email=\"ada@example.com\">Blue &amp; bold</received_chat_message>";
+        let works = hook("UserPromptSubmit", 9_000, json!({ "prompt": prompt, "source": "user" })).await.unwrap().unwrap();
+        assert_eq!((works.status, works.waiting.is_none()), (SessionStatus::Running, true));
+        assert_eq!((works.last_prompt_preview.as_deref(), works.initial_goal.as_deref()), (Some("Blue & bold"), None));
+        let note = say("Painting it now.", json!({ "block_on_user": false }));
+        let noted = hook("PostToolUse", 9_500, note).await.unwrap().unwrap();
+        assert_eq!(noted.last_tool_summary.as_deref(), Some("Painting it now."));
+        // Blocks as well, but asks nothing.
+        hook("PostToolUse", 10_000, say("It is **blue** now.", json!({ "everything_done": true }))).await.unwrap();
+        let done = hook("Stop", 10_100, json!({ "last_assistant_message": "" })).await.unwrap().unwrap();
+        assert_eq!(done.status, SessionStatus::Idle);
+        assert_eq!(done.last_outcome_preview.as_deref(), Some("It is blue now."));
+        assert!(hook("SessionStart", 900_000, json!({ "source": "resume" })).await.unwrap().is_none());
+
+        // Its own text counts more, when it has one. Then a question that is answered with a button.
+        hook("UserPromptSubmit", 910_000, json!({ "prompt": "Again" })).await.unwrap();
+        hook("PostToolUse", 911_000, say("Short", json!({}))).await.unwrap();
+        let done = hook("Stop", 912_000, json!({ "last_assistant_message": "The whole answer" })).await.unwrap().unwrap();
+        assert_eq!(done.last_outcome_preview.as_deref(), Some("The whole answer"));
+        hook("PostToolUse", 920_000, question()).await.unwrap();
+        let works = hook("PreToolUse", 921_000, tool("exec", json!({ "command": "ls" }))).await.unwrap().unwrap();
+        assert_eq!((works.status, works.waiting.is_none()), (SessionStatus::Running, true));
+        let failed = json!({ "tool_name": "edit", "tool_response": { "success": false, "error": "no such file" } });
+        assert_eq!(hook("PostToolUse", 922_000, failed).await.unwrap().unwrap().last_error.as_deref(), Some("no such file"));
+
+
+        // Devin goes on without an answer and only says something: the same words in two turns.
+        let same = "All checks passed: build, lint, unit tests and the end-to-end suite are green. Nothing is left to do.";
+        for at in [930_000, 940_000] {
+            hook("PostToolUse", at, question()).await.unwrap();
+            assert!(hook("Stop", at + 100, json!({ "last_assistant_message": "" })).await.unwrap().is_none());
+            hook("PreToolUse", at + 1_000, say(same, json!({}))).await.unwrap();
+            hook("PostToolUse", at + 1_010, say(same, json!({}))).await.unwrap();
+            let done = hook("Stop", at + 1_100, json!({ "last_assistant_message": "" })).await.unwrap().unwrap();
+            assert_eq!((done.status, done.waiting.is_none()), (SessionStatus::Idle, true));
+            assert_eq!(done.last_outcome_preview.as_deref().map(|t| &t[..18]), Some("All checks passed:"));
+        }
+
+        // `Stop` overtakes the end of what Devin said: with its start, then without it.
+        hook("UserPromptSubmit", 950_000, json!({ "prompt": "Once more" })).await.unwrap();
+        hook("PreToolUse", 951_000, say("Third", json!({}))).await.unwrap();
+        let done = hook("Stop", 951_010, json!({ "last_assistant_message": "" })).await.unwrap().unwrap();
+        assert_eq!((done.status, done.last_outcome_preview.as_deref()), (SessionStatus::Idle, Some("Third")));
+        for late in [say("Third", json!({})), tool("exec", json!({ "command": "ls" }))] {
+            assert!(hook("PostToolUse", 951_020, late).await.unwrap().is_none());
+        }
+        hook("UserPromptSubmit", 960_000, json!({ "prompt": "And again" })).await.unwrap();
+        let done = hook("Stop", 961_000, json!({ "last_assistant_message": "" })).await.unwrap().unwrap();
+        assert_eq!((done.status, done.last_outcome_preview), (SessionStatus::Idle, None));
+        let late = hook("PostToolUse", 961_010, say("Fourth", json!({}))).await.unwrap().unwrap();
+        assert_eq!((late.status, late.last_outcome_preview.as_deref()), (SessionStatus::Idle, Some("Fourth")));
+        assert_eq!((late.status_changed_at_ms, late.last_turn_duration_ms), (done.status_changed_at_ms, done.last_turn_duration_ms));
+        assert_eq!(late.initial_goal.as_deref(), Some("Again"));
+        let asks = hook("PostToolUse", 962_000, question()).await.unwrap().unwrap();
+        assert_eq!(asks.status, SessionStatus::WaitingInput);
+
+        // `stop` in a session of the user, and one that Devin opened to tidy its memory.
+        let kept = hook("PostToolUse", 962_500, tool("stop", json!({ "reason": "x" }))).await.unwrap().unwrap();
+        assert_eq!(kept.status, SessionStatus::WaitingInput);
+        let own = |event: &'static str, at: i64, mut p: serde_json::Value| {
+            p["hook_event_name"] = json!(event);
+            p["session_id"] = json!("devin-02");
+            engine.ingest_and_wait(raw_env(AgentKind::Devin, event, t0 + at, p))
+        };
+        let shown = || engine.get_session("devin:devin-02".into());
+        let mut events = engine.subscribe();
+        own("SessionStart", 963_000, json!({ "source": "startup" })).await.unwrap();
+        own("PostToolUse", 963_100, tool("devin_session_events", json!({ "action": "list" }))).await.unwrap();
+        assert!(shown().await.unwrap().is_some());
+        let mut refused = tool("stop", json!({ "reason": "x" }));
+        refused["tool_response"]["success"] = json!(false);
+        own("PostToolUse", 963_200, refused).await.unwrap();
+        assert!(shown().await.unwrap().is_some());
+        for (event, payload) in [
+            ("PostToolUse", tool("stop", json!({ "reason": "x" }))),
+            ("Stop", json!({ "last_assistant_message": "" })),
+            ("UserPromptSubmit", json!({ "prompt": "Prune my memory." })),
+            ("PreToolUse", tool("exec", json!({ "command": "ls" }))),
+        ] {
+            assert!(own(event, 963_300, payload).await.unwrap().is_none(), "{event}");
+            assert!(shown().await.unwrap().is_none(), "{event}");
+        }
+        let taken_back = std::iter::from_fn(|| events.try_recv().ok())
+            .filter(|e| matches!(e, StreamEvent::SessionRemoved { session_key, taken_back: true, .. } if session_key == "devin:devin-02"));
+        assert_eq!(taken_back.count(), 1);
+        let speaks = own("PreToolUse", 964_000, say("Here it is", json!({}))).await.unwrap().unwrap();
+        assert_eq!(speaks.status, SessionStatus::Running);
+
+        // Without buttons, and with a note in the same step.
+        hook("UserPromptSubmit", 970_000, json!({ "prompt": "Go on" })).await.unwrap();
+        let note = || say("Working", json!({ "block_on_user": false }));
+        hook("PreToolUse", 971_000, note()).await.unwrap();
+        let open = say("Which name?", json!({ "content_type": "user_question", "questions": [] }));
+        let asks = hook("PreToolUse", 971_005, open.clone()).await.unwrap().unwrap();
+        assert_eq!(asks.waiting.unwrap().message_preview.as_deref(), Some("Which name?"));
+        for (event, payload) in [("PostToolUse", note()), ("PostToolUse", open), ("Stop", json!({}))] {
+            assert!(hook(event, 971_010, payload).await.unwrap().is_none(), "{event}");
+        }
+
+        engine.shutdown_and_drain().await;
+        for file in std::fs::read_dir(tmp.path()).unwrap() {
+            let bytes = std::fs::read(file.unwrap().path()).unwrap();
+            let text = String::from_utf8_lossy(&bytes);
+            assert!(!text.contains("ada@example.com") && !text.contains(SECRET));
+        }
     }
 
     /// Cursor: an aborted `stop` is a quiet idle; an `error` stop is an error turn end whose

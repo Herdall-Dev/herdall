@@ -162,7 +162,7 @@ impl Publisher {
                 }
                 (key, delay)
             }
-            StreamEvent::SessionRemoved { session_key, folded_into_parent: true, .. } => {
+            StreamEvent::SessionRemoved { session_key, taken_back: true, .. } => {
                 self.before_end.remove(&session_key);
                 (session_key, NEWS_DELAY)
             }
@@ -434,6 +434,8 @@ fn page_of(session: &SessionSnapshot, claude_id: Option<&str>) -> Option<String>
         AgentKind::Grok => {
             session_page(AgentKind::Grok, cursor_cloud_id(session)?)
         }
+        // Its hooks put `devin-` before the id that the page has.
+        AgentKind::Devin => session_page(AgentKind::Devin, session.session_key.strip_prefix("devin:devin-")?),
         _ => None,
     }
 }
@@ -568,8 +570,9 @@ mod tests {
         }
         let cursor = Some("https://cursor.com/agents/bc-01ab-CD".to_string());
         assert_eq!(page("grok:bc-01ab-CD", None), cursor);
+        assert_eq!(page("devin:devin-01ab", None).as_deref(), Some("https://app.devin.ai/sessions/01ab"));
         // Another agent on Claude's machine is not on Claude's page.
-        for key in ["grok:01ab-CD", "grok:bc-1/x", "codex:bc-1"] {
+        for key in ["grok:01ab-CD", "grok:bc-1/x", "codex:bc-1", "devin:01ab", "devin:devin-"] {
             assert_eq!(page(key, Some("cse_01AbC")), None, "{key}");
         }
     }

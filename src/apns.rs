@@ -2645,6 +2645,7 @@ fn session_harness_badge(s: &SessionSnapshot) -> String {
         AgentKind::Opencode => "OC".to_string(),
         AgentKind::Windsurf => "WS".to_string(),
         AgentKind::Cline => "CN".to_string(),
+        AgentKind::Devin => "DV".to_string(),
         AgentKind::Custom => "RN".to_string(),
     }
 }
@@ -2659,6 +2660,7 @@ fn agent_display_name(agent: AgentKind) -> &'static str {
         AgentKind::Opencode => "OpenCode",
         AgentKind::Windsurf => "Windsurf",
         AgentKind::Cline => "Cline",
+        AgentKind::Devin => "Devin",
         AgentKind::Custom => "Harness",
     }
 }

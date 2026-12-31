@@ -16,6 +16,8 @@ pub enum AgentKind {
     Opencode,
     Windsurf,
     Cline,
+    /// Only its cloud sessions, see `adapters::devin`.
+    Devin,
     Custom,
 }
 
@@ -30,6 +32,7 @@ impl AgentKind {
             AgentKind::Opencode => "opencode",
             AgentKind::Windsurf => "windsurf",
             AgentKind::Cline => "cline",
+            AgentKind::Devin => "devin",
             AgentKind::Custom => "custom",
         }
     }
@@ -54,6 +57,7 @@ impl FromStr for AgentKind {
             "opencode" | "open-code" | "open_code" => Ok(AgentKind::Opencode),
             "windsurf" | "cascade" => Ok(AgentKind::Windsurf),
             "cline" | "roo" | "roo-code" | "roo_code" => Ok(AgentKind::Cline),
+            "devin" => Ok(AgentKind::Devin),
             "custom" | "run" | "harness" | "webhook" | "workflow" => Ok(AgentKind::Custom),
             other => Err(format!("unknown agent kind: {other}")),
         }
@@ -1324,11 +1328,12 @@ pub enum StreamEvent {
         daemon_epoch: String,
         seq: u64,
         session_key: String,
-        /// Daemon-internal, never on the wire: the removed session was a subagent ghost folded
-        /// into its parent, so the agent behind it is still running. Consumers that release
+        /// Daemon-internal, never on the wire: the removed session was never one of its own but a
+        /// subagent ghost folded into its parent, or upkeep that Devin does by itself. So the agent
+        /// behind it is still running, and the cloud board drops it too. Consumers that release
         /// per-session resources on removal (pending gates) must leave it alone.
         #[serde(skip)]
-        folded_into_parent: bool,
+        taken_back: bool,
     },
     EventAppended {
         daemon_epoch: String,

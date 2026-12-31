@@ -297,10 +297,13 @@ private fun String.isInsideCharacter(index: Int): Boolean {
 
 /**
  * Agents whose approvals can only be answered in their own window. `is_passive_only_agent` names
- * Antigravity and Cline; Windsurf's hooks are passive as well (`is_supported_gate_event` is false).
+ * Antigravity and Cline; the hooks of Windsurf and Devin are passive as well (`is_supported_gate_event` is false).
  */
 internal val AgentKind.isPassiveOnly: Boolean
-    get() = this == AgentKind.ANTIGRAVITY || this == AgentKind.CLINE || this == AgentKind.WINDSURF
+    get() = when (this) {
+        AgentKind.ANTIGRAVITY, AgentKind.CLINE, AgentKind.WINDSURF, AgentKind.DEVIN -> true
+        else -> false
+    }
 
 /** The delivery mode that reaches the agent soonest, or null when it takes no notes at all. */
 internal val AgentKind.preferredNoteMode: SteeringMode?
@@ -309,7 +312,7 @@ internal val AgentKind.preferredNoteMode: SteeringMode?
             SteeringMode.WHISPER
         // Codex reads notes only when a turn ends; a whisper note would never be delivered.
         AgentKind.CODEX -> SteeringMode.TURN_END
-        AgentKind.GROK, AgentKind.WINDSURF, AgentKind.CUSTOM -> null
+        AgentKind.GROK, AgentKind.WINDSURF, AgentKind.DEVIN, AgentKind.CUSTOM -> null
     }
 
 // endregion
@@ -400,7 +403,7 @@ internal object InboxPresenter {
             title = title,
             line = line,
             stepText = step,
-            repoName = session.repoGroupTitle.trim(),
+            repoName = session.repoGroupTitle.trim().ifEmpty { session.plainAgentName },
             agentName = session.plainAgentName,
             place = place,
             sinceMs = since,

@@ -424,7 +424,7 @@ struct AgentRow: View {
         let maxLines = typeSize.isAccessibilitySize ? nil : (needsYou ? 2 : 1)
         if needsYou {
             Text(row.line).font(.subheadline).foregroundStyle(mainColor).lineLimit(maxLines)
-            Text("\(row.repoName) · \(row.agentName)")
+            Text(row.repoName == row.agentName ? row.agentName : "\(row.repoName) · \(row.agentName)")
                 .font(.subheadline).foregroundStyle(Color.quietText).lineLimit(maxLines)
         } else {
             Text("\(row.line) · \(row.repoName)")

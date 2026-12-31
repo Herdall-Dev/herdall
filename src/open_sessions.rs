@@ -55,7 +55,7 @@ fn is_open(s: &SessionSnapshot, place: Place, now_ms: i64) -> bool {
             !place.is_behind
                 && match s.agent {
                     // The process is the whole editor or app, not this conversation.
-                    AgentKind::Windsurf | AgentKind::Custom => false,
+                    AgentKind::Windsurf | AgentKind::Devin | AgentKind::Custom => false,
                     AgentKind::Antigravity | AgentKind::Grok | AgentKind::Cline => {
                         !matches!(s.surface, AgentSurface::Desktop | AgentSurface::Ide)
                     }

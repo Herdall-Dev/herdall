@@ -1,7 +1,7 @@
 use crate::adapters::claude::approval_posture_for_permission_mode;
 use crate::adapters::{
     drop_missing_session, drop_non_object, env_project_root_hint, extract_explicit_parent_key,
-    extract_native_subagent_id, str_field, ParseOutcome, TelemetrySessionMeta,
+    extract_native_subagent_id, str_field, AnswerStep, ParseOutcome, TelemetrySessionMeta,
 };
 use crate::protocol::{
     make_session_key, AgentKind, AgentSurface, ApprovalPosture, CanonicalEvent, EnvHints,
@@ -159,24 +159,13 @@ pub fn session_approval_posture(envelope: &RawHookEnvelope) -> Option<ApprovalPo
     }
 }
 
-/// What the hooks of one Cursor turn say about its answer. `stop` has no text, so the engine keeps
-/// the one of `afterAgentResponse` until then.
-#[derive(Debug, PartialEq, Eq)]
-pub enum CursorAnswer<'a> {
-    TurnStarted,
-    Text(&'a str),
-    TurnEnded,
-}
-
-pub fn cursor_answer(envelope: &RawHookEnvelope) -> Option<(String, CursorAnswer<'_>)> {
-    if envelope.agent != AgentKind::Grok {
-        return None;
-    }
+/// Cursor's `stop` has no text, but `afterAgentResponse` before it has.
+pub fn answer_step(envelope: &RawHookEnvelope) -> Option<(String, AnswerStep<'_>)> {
     let obj = envelope.payload.as_object()?;
     let step = match resolve_event_name(obj, &envelope.event_hint).as_ref() {
-        "beforeSubmitPrompt" => CursorAnswer::TurnStarted,
-        "afterAgentResponse" => CursorAnswer::Text(str_field(obj, &["text"])?),
-        "stop" => CursorAnswer::TurnEnded,
+        "beforeSubmitPrompt" => AnswerStep::TurnStarted,
+        "afterAgentResponse" => AnswerStep::Text(str_field(obj, &["text"])?),
+        "stop" => AnswerStep::TurnEnded,
         _ => return None,
     };
     Some((make_session_key(AgentKind::Grok, session_id(obj)?), step))

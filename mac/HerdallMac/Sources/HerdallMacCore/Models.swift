@@ -13,6 +13,8 @@ public enum AgentKind: String, Codable, CaseIterable, Hashable, Sendable {
     case opencode
     case windsurf
     case cline
+    /// Only its cloud sessions, so there is no app to open.
+    case devin
     case custom
 
     public var displayName: String {
@@ -25,6 +27,7 @@ public enum AgentKind: String, Codable, CaseIterable, Hashable, Sendable {
         case .opencode: return "OpenCode"
         case .windsurf: return "Windsurf"
         case .cline: return "Cline"
+        case .devin: return "Devin"
         case .custom: return "Harness"
         }
     }
@@ -39,7 +42,7 @@ public enum AgentKind: String, Codable, CaseIterable, Hashable, Sendable {
         case .opencode: return ["ai.opencode.desktop"]
         case .windsurf: return ["com.exafunction.windsurf"]
         case .cline: return ["com.microsoft.VSCode"]
-        case .custom: return []
+        case .devin, .custom: return []
         }
     }
 
@@ -53,7 +56,7 @@ public enum AgentKind: String, Codable, CaseIterable, Hashable, Sendable {
         case .opencode: return ["OpenCode"]
         case .windsurf: return ["Windsurf"]
         case .cline: return ["Visual Studio Code"]
-        case .custom: return []
+        case .devin, .custom: return []
         }
     }
 }

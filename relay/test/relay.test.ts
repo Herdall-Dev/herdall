@@ -735,6 +735,7 @@ describe("worker router & push relay", () => {
       "opencode",
       "windsurf",
       "cline",
+      "devin",
       "custom",
     ] as const;
     for (const agent of validAgents) {

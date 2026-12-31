@@ -191,6 +191,8 @@ class CloudBoardTest {
         val cursor = "https://cursor.com/agents/bc-01ab-CD"
         assertEquals(claude, page("claude", claude))
         assertEquals(cursor, page("grok", cursor))
+        val devin = "https://app.devin.ai/sessions/01abCD"
+        assertEquals(devin, page("devin", devin))
         assertNull(page("grok", claude))
         assertNull(page("claude", cursor))
         assertNull(page("codex", claude))
@@ -198,8 +200,9 @@ class CloudBoardTest {
             "http://claude.ai/code/session_1", "https://claude.ai.evil.example/code/x", "https://claude.ai/code/../login",
             "https://claude.ai/code/x?next=y", "https://evil.example", "https://cursor.com/agents/",
             "https://cursor.com/agents/bc-1/../../login", "https://cursor.com.evil.example/agents/bc-1",
+            "https://app.devin.ai/settings",
         )
-        for (url in bad) for (agent in listOf("claude", "grok")) assertNull(page(agent, url), url)
+        for (url in bad) for (agent in listOf("claude", "grok", "devin")) assertNull(page(agent, url), url)
     }
 
     private class Marks(var access: CloudAccess, var kept: Boolean = true) : CloudAccessStore {

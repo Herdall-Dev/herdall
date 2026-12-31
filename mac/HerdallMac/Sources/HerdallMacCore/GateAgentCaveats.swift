@@ -23,7 +23,7 @@ public func gateAgentCaveat(_ agent: AgentKind) -> String? {
         return "Allow means not blocked: Grok Build or Cursor may still ask. Deny blocks the tool."
     case .opencode:
         return "You can answer here or in OpenCode."
-    case .claude, .antigravity, .cline, .windsurf, .custom:
+    case .claude, .antigravity, .cline, .windsurf, .devin, .custom:
         return nil
     }
 }

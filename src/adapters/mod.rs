@@ -3,6 +3,7 @@ pub mod antigravity;
 pub mod claude;
 pub mod cline;
 pub mod codex;
+pub mod devin;
 pub mod gemini;
 pub mod grok;
 pub mod opencode;
@@ -108,7 +109,25 @@ pub fn parse_envelope(envelope: &RawHookEnvelope) -> ParseOutcome {
         AgentKind::Opencode => opencode::parse(envelope),
         AgentKind::Windsurf => windsurf::parse(envelope),
         AgentKind::Cline => cline::parse(envelope),
+        AgentKind::Devin => devin::parse(envelope),
         AgentKind::Custom => acp::parse_envelope(envelope),
+    }
+}
+
+/// What a hook says about the answer of its turn, for agents whose turn ends without a text. The engine
+/// keeps the last one until then.
+#[derive(Debug, PartialEq, Eq)]
+pub enum AnswerStep<'a> {
+    TurnStarted,
+    Text(&'a str),
+    TurnEnded,
+}
+
+pub fn answer_step(envelope: &RawHookEnvelope) -> Option<(String, AnswerStep<'_>)> {
+    match envelope.agent {
+        AgentKind::Grok => grok::answer_step(envelope),
+        AgentKind::Devin => devin::answer_step(envelope),
+        _ => None,
     }
 }
 

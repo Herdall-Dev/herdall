@@ -338,9 +338,12 @@ extension AgentKind {
     }
 
     /// Agents whose approvals can only be answered in their own window. `is_passive_only_agent`
-    /// names Antigravity and Cline; Windsurf's hooks are passive as well.
+    /// names Antigravity and Cline; the hooks of Windsurf and Devin are passive as well.
     var takesAnswersOnlyInItsWindow: Bool {
-        self == .antigravity || self == .cline || self == .windsurf
+        switch self {
+        case .antigravity, .cline, .windsurf, .devin: return true
+        default: return false
+        }
     }
 
     /// The delivery mode that reaches the agent soonest, or nil when it takes no notes at all.
@@ -349,7 +352,7 @@ extension AgentKind {
         case .claude, .antigravity, .gemini, .opencode, .cline: return .whisper
         // Codex reads notes only when a turn ends; a whisper note would never be delivered.
         case .codex: return .turnEnd
-        case .grok, .windsurf, .custom: return nil
+        case .grok, .windsurf, .devin, .custom: return nil
         }
     }
 }
@@ -703,7 +706,7 @@ struct InboxPresenter {
             title: title,
             line: text,
             stepText: step,
-            repoName: session.repoName ?? "",
+            repoName: session.repoName ?? agent,
             agentName: agent,
             place: place,
             sinceMs: since,
