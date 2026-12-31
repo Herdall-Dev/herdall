@@ -190,6 +190,7 @@ enum SampleData {
         decode([
             "on": true, "show": place, "allowed_domain": "relay.example.com",
             "variable": "HERDALL_CLOUD_LINK=sample", "setup_script": "curl -fsSL https://example.com/install.sh | sh\n\"$HOME/.herdall/bin/herdall\" cloud install || true",
+            "devin_plugin": "{\n  \"source\": \"git-subdir\",\n  \"url\": \"https://github.com/Herdall-Dev/herdall-releases.git\",\n  \"path\": \"plugins/devin\",\n  \"env\": { \"HERDALL_CLOUD_LINK\": \"secret:personal:HERDALL_CLOUD_LINK\" }\n}",
         ].merging(place == "computer" ? [:] : ["phone_link": "herdall://cloud?v=1&k=sample"]) { $1 })
     }
 

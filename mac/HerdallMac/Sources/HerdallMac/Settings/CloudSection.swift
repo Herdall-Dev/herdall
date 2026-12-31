@@ -42,7 +42,7 @@ struct CloudSection: View {
                 .controlSize(.large)
             }
         } header: {
-            SettingsHeader("Cloud sessions", note: "Agents also run on other machines: Claude Code on the web, Cloud Agents of Cursor and Grok Build, or a server or codespace of your own. Herdall can list those sessions too, and you watch them here. They come end-to-end encrypted through the relay.")
+            SettingsHeader("Cloud sessions", note: "Agents also run on other machines: Claude Code on the web, Cloud Agents of Cursor and Grok Build, Devin, or a server or codespace of your own. Herdall can list those sessions too, and you watch them here. They come end-to-end encrypted through the relay.")
                 .sheet(item: $sheet) { sheet in
                     if let cloud = model.cloud {
                         switch sheet {
@@ -92,8 +92,17 @@ struct CloudEnvironmentSheet: View {
         .frame(width: 480)
     }
 
+    private let isSecret = "Keep it to yourself. Whoever has it can add sessions to your list, but cannot read them."
+
+    /// Name and value apart, for a page that asks for them like that.
+    @ViewBuilder private func secretRows(_ place: String) -> some View {
+        if let secret = cloud.secret {
+            PasteRow(title: "Name of the secret", note: place, value: secret.name)
+            PasteRow(title: "Value of the secret", note: isSecret, value: secret.value, shown: String(repeating: "\u{2022}", count: 12))
+        }
+    }
+
     @ViewBuilder private var rows: some View {
-        let isSecret = "Keep it to yourself. Whoever has it can add sessions to your list, but cannot read them."
         switch host {
         case .claude:
             if let domain = cloud.allowedDomain {
@@ -106,15 +115,21 @@ struct CloudEnvironmentSheet: View {
                 PasteRow(title: "Setup script", note: "Installs Herdall on each new machine.", value: script)
             }
         case .cursor:
-            if let secret = cloud.secret {
-                PasteRow(title: "Name of the secret", note: "On the Secrets page of the dashboard, not in the environment, add a user secret of the type Runtime Secret.", value: secret.name)
-                PasteRow(title: "Value of the secret", note: isSecret, value: secret.value, shown: String(repeating: "\u{2022}", count: 12))
-            }
+            secretRows("On the Secrets page of the dashboard, not in the environment, add a user secret of the type Runtime Secret.")
             if let script = cloud.setupScript {
                 PasteRow(title: "Install script", note: "Paste it below what is there already. If you can\u{2019}t edit the environment, add it to \u{201C}install\u{201D} in .cursor/environment.json of your repository.", value: script)
             }
             if let domain = cloud.allowedDomain {
                 PasteRow(title: "Allowed domain", note: "Only if you limit network access: choose Default + allowlist and add this domain.", value: domain)
+            }
+        case .devin:
+            secretRows("On app.devin.ai/secrets, add a secret: type Key-value, scope Only me. Leave Require approval off.")
+            if let plugin = cloud.devinPlugin {
+                PasteRow(title: "Plugin", note: "On app.devin.ai/customize, under Myself, Plugins, choose the gear, then Edit manifest. Paste this between the brackets of \u{201C}requiredPlugins\u{201D}. If a plugin is there already, put a comma between the two.", value: plugin)
+            }
+            if let domain = cloud.allowedDomain {
+                let hosts = [domain, "github.com", "raw.githubusercontent.com", "release-assets.githubusercontent.com"]
+                PasteRow(title: "Allowed domains", note: "Only if a security profile limits the network. An admin has to allow them there.", value: hosts.joined(separator: "\n"))
             }
         case .own:
             if let variable = cloud.variable {

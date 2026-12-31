@@ -1068,6 +1068,7 @@ pub fn summarize_snapshot(
         } = &ev.kind
         {
             match classify_tool_phase(tool_name, target_summary.as_deref()) {
+                _ if tool_name == crate::adapters::devin::TALK => {}
                 ActivityPhase::Exploring => stats.reads = stats.reads.saturating_add(1),
                 ActivityPhase::Editing => {
                     let is_repo = target_summary

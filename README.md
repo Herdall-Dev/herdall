@@ -9,7 +9,7 @@ Herdall observes your local coding agents passively on macOS and streams glancea
 - **One list, ordered by whose move it is:** Every session sits under Needs you, Failed, Done, Working or Earlier, the same way on macOS, iOS, and Android. Opening one shows only what its state needs: the request with its diff or command, the question, the final message with changed files, or the current steps. Warnings about two sessions on one file, repeated failures, a stalled tool, or a full context appear in the session they concern. A finished session stays while its window is open; closed ones of the last 30 days are in the history.
 - **Opt-In Safe Remote Control (OFF by default):** Per-device authorized **Permission Approval Gate** (unified Diff & Plan previews, Low/Medium/High Risk Classifier, 2-step High-Risk guard, 30-minute session rules, interactive Questions / MCP Elicitation, Deny with a reason, strictly on-device voice dictation, and lock-screen actions that can only hand a request back to the computer or mute it), **live notes** & Safe Brake (`herdall mcp` / `herdall channel`), **replies that continue the session you left open**, and **screenshots with drawing** sent to an agent over E2EE.
 - **Hardened File, Markdown, Diff, Image & Offline HTML Previewer:** Inspect touched files, plans, diffs, images (PNG, JPEG, GIF, WebP), and sandboxed offline HTML prototypes (JS off by default, strict CSP) directly from your phone with `O_NOFOLLOW`/`F_GETPATH` containment, TCC circuit breakers, and secret redaction.
-- **Cloud sessions (OFF by default):** Sessions of Claude Code on the web and of Cursor / Grok Build Cloud Agents appear in the same list, on your computer, on your phone while the computer is off, or on both. They can be watched, not answered. See [Cloud Sessions](#cloud-sessions).
+- **Cloud sessions (OFF by default):** Sessions of Claude Code on the web, of Cursor / Grok Build Cloud Agents and of Devin appear in the same list, on your computer, on your phone while the computer is off, or on both. They can be watched, not answered. See [Cloud Sessions](#cloud-sessions).
 - **Zero-TCC macOS Power Ergonomics:** Native SwiftUI Menu Bar app (`Herdall.app`) with a panel, a full window, and a setup window, **Deep Session Teleport** (`⌘⇧H` global hotkey to `tmux`, Kitty, WezTerm, Ghostty, Warp, VS Code, Cursor, Zed, and opt-in iTerm2/Terminal tabs), an optional **floating panel**, **Smart Awake Guard**, and catch-up digests.
 - **Private by design:** Strictly passive hooks (<50ms fail-open, zero prompt mutation), no user accounts, zero analytics, 1-RTT P-256 ECDH + AES-256-GCM encryption for live sessions over the relay, E2EE Android FCM push, and strictly on-device voice dictation (fail-closed, zero cloud audio). iPhone alerts and Live Activities are not end-to-end encrypted; `herdall relay privacy on` hides their details (see [Security Model](#security-model)). See [PRIVACY.md](PRIVACY.md).
 
@@ -69,7 +69,7 @@ herdall devices revoke <id>  # Revoke a device immediately (local + signed relay
 
 ### Cloud Sessions
 
-Sessions of Claude Code on the web, of Cursor / Grok Build Cloud Agents, and of agents on your own servers and codespaces can appear in Herdall next to your local ones. Off by default.
+Sessions of Claude Code on the web, of Cursor / Grok Build Cloud Agents, of Devin, and of agents on your own servers and codespaces can appear in Herdall next to your local ones. Off by default.
 
 1. Turn it on and choose where the sessions appear:
    ```bash
@@ -80,6 +80,7 @@ Sessions of Claude Code on the web, of Cursor / Grok Build Cloud Agents, and of 
 2. The command prints a variable and a script. Put them where your agents run:
    - **Claude Code on the web** (claude.ai/code, your environment): network access **Limited** with the domain `relay.herdall.dev`, the variable under **Environment variables**, the script under **Setup script**. Leave **Allow package managers** on, because the script downloads Herdall from GitHub. New sessions there then appear by themselves.
    - **Cursor and Grok Build** (grok.com/dashboard/cloud-agents, your environment): platform **Ubuntu** or **macOS**, because Herdall does not run on Windows. Add the script to the **Install script**. If you limit network access, choose **Default + allowlist** and add `relay.herdall.dev`. On the Secrets page (grok.com/dashboard/cloud-agents/secrets), not in the environment, add a user secret of the type **Runtime Secret** named `HERDALL_CLOUD_LINK` with what follows the `=` sign. If you cannot edit the environment, `.cursor/environment.json` in your repository sets it up: add the script to `install` there. Agents that you start after the next successful Build then appear by themselves.
+   - **Devin** (app.devin.ai) needs a plugin instead of the script. On app.devin.ai/secrets, add a secret (type **Key-value**, scope **Only me**, leave **Require approval** off) named `HERDALL_CLOUD_LINK` with what follows the `=` sign. Under **Customize**, **Myself**, **Plugins**, gear, **Edit manifest**, add the entry that the command prints between the brackets of `requiredPlugins`. If a security profile limits the network, an admin has to allow `relay.herdall.dev`, `github.com`, `raw.githubusercontent.com` and `release-assets.githubusercontent.com` in it. New cloud sessions then appear by themselves.
    - **A server or codespace of your own:** set the variable for your agents and run the script once.
 3. With `phone` or `both` it also prints a QR code. Scan it with Herdall on the phone, which then has an entry named **Cloud**. Keep the code to yourself: whoever has it can read your cloud sessions.
 
@@ -93,9 +94,11 @@ herdall cloud off            # End the link everywhere and delete the sessions a
 - **Watch only.** To answer or write, open the session in its agent. You can pin, mute and remove it in Herdall.
 - The cloud machine sleeps minutes after a turn. Its session stays in the list as done, for 24 hours or as long as it is pinned.
 - In the first turn, Cursor and Grok Build do not pass on your message and the answer. Both appear from the second turn on. On macOS a session has the name of its project.
+- Devin does not pass on your first message and its title. A session has the name of its repository, or Devin.
+- If Devin asks something in the first seconds, before its machine is up, Herdall does not learn of it and sends no alert. After a few minutes the session shows that there is no news. Later questions appear.
 - With `phone` or `both`, alerts come from the cloud machine and only to phones that scanned the code. There is no Live Activity for sessions the phone reads itself.
 - `herdall cloud show computer` does not take the link from a phone that has it. Remove the **Cloud** entry there too.
-- After `herdall cloud off`, also delete the variable (or secret) and the script from the cloud environment.
+- After `herdall cloud off`, also delete the variable (or secret) and the script (or plugin) from the cloud environment.
 
 ---
 

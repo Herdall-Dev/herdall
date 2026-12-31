@@ -59,9 +59,9 @@ Off by default. When it's on, a message typed in Herdall goes into the session t
 
 ## Cloud sessions
 
-Off by default. Sessions of Claude Code on the web, of Cursor / Grok Build Cloud Agents (Ubuntu and macOS, not Windows) and of agents on your own servers can appear in the same list. They can only be watched: to answer or write, open the session in its agent.
+Off by default. Sessions of Claude Code on the web, of Cursor / Grok Build Cloud Agents (Ubuntu and macOS, not Windows), of Devin and of agents on your own servers can appear in the same list. They can only be watched: to answer or write, open the session in its agent.
 
-- `herdall cloud on` turns it on and prints what a cloud environment needs, for claude.ai/code and for grok.com/dashboard/cloud-agents: the variable `HERDALL_CLOUD_LINK`, a setup script, and `relay.herdall.dev` as an allowed domain where network access is limited.
+- `herdall cloud on` turns it on and prints what a cloud environment needs, for claude.ai/code, grok.com/dashboard/cloud-agents and app.devin.ai: the variable `HERDALL_CLOUD_LINK`, a setup script, a plugin entry for Devin instead of the script, and `relay.herdall.dev` as an allowed domain where network access is limited (for Devin also `github.com`, `raw.githubusercontent.com` and `release-assets.githubusercontent.com`).
 - `--show computer` (the default) lists them on this computer and the phones paired with it, while it is on. `--show phone` lists them on the phone itself, also while the computer is off, and prints a QR code for it. `--show both` does both. `herdall cloud show <place>` changes it later.
 - The cloud machine sleeps a few minutes after a turn. Its session then shows as finished and stays in the list for 24 hours, or as long as it is pinned.
 - The relay keeps the last state of up to 40 sessions, sealed, for up to 7 days, and the alert handle (never the push token) and mutes of each phone that reads them for up to 60 days. The variable can add sessions but not read them. The phone link can.

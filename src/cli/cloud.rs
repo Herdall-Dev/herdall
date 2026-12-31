@@ -203,6 +203,16 @@ pub fn setup_script() -> &'static str {
      \"$HOME/.herdall/bin/herdall\" cloud install || true"
 }
 
+/// The entry of Herdall's plugin in Devin's plugin manifest. Only there a plugin can get a secret.
+pub fn devin_plugin() -> &'static str {
+    r#"{
+  "source": "git-subdir",
+  "url": "https://github.com/Herdall-Dev/herdall-releases.git",
+  "path": "plugins/devin",
+  "env": { "HERDALL_CLOUD_LINK": "secret:personal:HERDALL_CLOUD_LINK" }
+}"#
+}
+
 fn allowed_domain(cfg: &CloudConfig) -> &str {
     cfg.link.relay_url.trim_start_matches("https://")
 }
@@ -222,6 +232,7 @@ fn status_json(cfg: Option<&CloudConfig>) -> Result<Value> {
         "allowed_domain": allowed_domain(cfg),
         "variable": variable(cfg)?,
         "setup_script": setup_script(),
+        "devin_plugin": devin_plugin(),
     });
     if cfg.phone_has_link {
         status["phone_link"] = cfg.link.phone_uri().into();
@@ -236,7 +247,7 @@ fn print_json(cfg: Option<&CloudConfig>) -> Result<()> {
 
 fn print_setup(cfg: &CloudConfig) -> Result<()> {
     println!("[OK]   Cloud sessions appear {}.\n", ShowOn::of(cfg).sentence());
-    println!("Every cloud machine needs this variable and this script:\n");
+    println!("Cloud machines need this variable and this script. Devin needs a plugin instead of the script.\n");
     println!("   {}\n", variable(cfg)?);
     for line in setup_script().lines() {
         println!("   {line}");
@@ -269,8 +280,21 @@ Cursor and Grok Build: open grok.com/dashboard/cloud-agents and edit your enviro
   If you cannot edit the environment, .cursor/environment.json in your repository sets it up:
   add the script to \"install\" there.
 
+Devin: open app.devin.ai.
+  1. On app.devin.ai/secrets, add a secret: type Key-value, scope Only me. Leave Require approval
+     off. Its name is {MACHINE_LINK_ENV}, its value is what follows the = sign.
+  2. On app.devin.ai/customize: Myself, Plugins, gear, Edit manifest. Add this between the
+     brackets of \"requiredPlugins\". If a plugin is there already, put a comma between the two.
+
+{}
+
+  3. Only if a security profile limits the network, an admin has to allow {domain},
+     github.com, raw.githubusercontent.com and release-assets.githubusercontent.com in it.
+  New cloud sessions then appear by themselves.
+
 A server or codespace of your own: set the variable for your agents and run the script once.
-"
+",
+        devin_plugin().lines().map(|line| format!("     {line}")).collect::<Vec<_>>().join("\n")
     )
 }
 
@@ -389,6 +413,7 @@ mod tests {
                 "allowed_domain": "relay.example.com",
                 "variable": format!("HERDALL_CLOUD_LINK={}", cfg.link.machine_link().unwrap().encode()),
                 "setup_script": setup_script(),
+                "devin_plugin": devin_plugin(),
             });
             if place != ShowOn::Computer {
                 expected["phone_link"] = cfg.link.phone_uri().into();
@@ -402,8 +427,12 @@ mod tests {
     #[test]
     fn the_steps_name_what_to_fill_in_everywhere() {
         let steps = setup_steps("relay.example.com");
-        assert_eq!(steps.matches("relay.example.com").count(), 2);
-        assert!(steps.contains("name is HERDALL_CLOUD_LINK"));
+        assert_eq!(steps.matches("relay.example.com").count(), 3);
+        let words = steps.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert_eq!(words.matches("name is HERDALL_CLOUD_LINK").count(), 2);
+        let entry: Value = serde_json::from_str(devin_plugin()).unwrap();
+        assert_eq!(entry["env"][MACHINE_LINK_ENV], format!("secret:personal:{MACHINE_LINK_ENV}"));
+        assert!(devin_plugin().lines().all(|line| steps.contains(line)));
         assert!(steps.lines().all(|line| line.len() <= 100), "{steps}");
     }
 

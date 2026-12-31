@@ -13,6 +13,10 @@ const ORIGIN = 'https://herdall.dev';
 const LASTMOD = '2026-12-29';
 const VERSION = '1.4.0';
 const RELEASE_DATE = '29 December 2026';
+// The command prints the same entry.
+const DEVIN_PLUGIN = fs
+  .readFileSync(path.resolve(__dirname, '..', 'src/cli/cloud.rs'), 'utf8')
+  .match(/fn devin_plugin\(\)[^]*?r#"([^]*?)"#/)[1];
 const BREW_COMMAND = 'brew install --cask herdall-dev/tap/herdall';
 
 // Browsers keep these files for a day, so the address changes whenever the content does.
@@ -929,12 +933,12 @@ herdall devices list`,
   // 3b. /docs/cloud-sessions
   {
     route: '/docs/cloud-sessions',
-    title: 'See Claude Code and Cursor cloud sessions | Herdall',
+    title: 'See Claude Code, Cursor and Devin cloud sessions | Herdall',
     description:
-      'Show cloud sessions of Claude Code, Cursor and Grok Build on your computer, on your phone while the computer is off, or on both. Setup, limits, what the relay keeps.',
+      'Show cloud sessions of Claude Code, Cursor, Grok Build and Devin on your computer, on your phone while the computer is off, or on both. Setup, limits, what the relay keeps.',
     h1: 'See your cloud sessions in Herdall',
     metaNote: 'Updated December 29, 2026 · Herdall 1.4.0',
-    lead: 'Sessions of Claude Code on the web and of Cursor and Grok Build Cloud Agents can appear in the same list as the ones on your computer. You choose where: on your computer, on your phone even while the computer is off, or on both. It’s off until you turn it on.',
+    lead: 'Sessions of Claude Code on the web, of Cursor and Grok Build Cloud Agents and of Devin can appear in the same list as the ones on your computer. You choose where: on your computer, on your phone even while the computer is off, or on both. It’s off until you turn it on.',
     navActive: 'guides',
     datePublished: '2026-12-29',
     breadcrumbs: [
@@ -950,7 +954,7 @@ herdall devices list`,
         <li>Add <code>--show phone</code> to see them on the phone itself, also while the computer is off.</li>
         <li>Add <code>--show both</code> for both.</li>
       </ul>
-      <p>The command prints a variable and a script. Put both where your agents run. One link works for all your environments.</p>
+      <p>The command prints a variable and a script. Put both where your agents run. Devin needs a plugin instead of the script. One link works for all your environments.</p>
 
       <h2 id="claude-code">Claude Code on the web</h2>
       <p>Open <a href="https://claude.ai/code">claude.ai/code</a>, edit your environment and fill in:</p>
@@ -971,6 +975,16 @@ herdall devices list`,
       </ol>
       <p>If you can’t edit the environment, the file <code>.cursor/environment.json</code> in your repository sets it up. Add the two lines to <code>install</code> there.</p>
       <p>Saving starts a Build. Agents that you start after it succeeded then appear by themselves. Older ones don’t.</p>
+
+      <h2 id="devin">Devin</h2>
+      <p>Open <a href="https://app.devin.ai">app.devin.ai</a>. This is for Devin’s cloud sessions.</p>
+      <ol>
+        <li><strong>Secret:</strong> on the <a href="https://app.devin.ai/secrets">Secrets page</a>, add a secret. Choose the type <strong>Key-value</strong> and the scope <strong>Only me</strong>, and leave <strong>Require approval</strong> off. Its name is <code>HERDALL_CLOUD_LINK</code>, its value is what follows the <code>=</code> sign.</li>
+        <li><strong>Plugin:</strong> on the <a href="https://app.devin.ai/customize">Customize page</a>, open <strong>Myself</strong>, then <strong>Plugins</strong>. Choose the gear, then <strong>Edit manifest</strong>. Add this between the brackets of <code>requiredPlugins</code>. If a plugin is there already, put a comma between the two.</li>
+      </ol>
+      ${renderCodeBlock('devin-plugin', 'Herdall’s plugin for Devin', DEVIN_PLUGIN)}
+      <p>Only if a security profile limits the network, an admin has to allow <code>relay.herdall.dev</code>, <code>github.com</code>, <code>raw.githubusercontent.com</code> and <code>release-assets.githubusercontent.com</code> in it.</p>
+      <p>New cloud sessions then appear by themselves. If one doesn’t, check the name of the secret first: it has to match exactly.</p>
 
       <h2 id="own-server">Your own server or codespace</h2>
       <p>Set the variable for your agents and run the script once.</p>
@@ -994,7 +1008,9 @@ herdall devices list`,
         <li><strong>Alerts come from one place.</strong> With <code>phone</code> or <code>both</code>, the cloud machine sends them, and only to phones that scanned the code. Otherwise your computer sends them while it’s on.</li>
         <li><strong>There’s no Live Activity</strong> for sessions your phone reads itself.</li>
         <li><strong>Cursor and Grok Build start quietly.</strong> In the first turn they don’t pass on your message and the answer. Both appear from the second turn on. On macOS a session has the name of its project.</li>
-        <li><strong>Other agents’ clouds don’t work yet,</strong> such as Codex Cloud and Devin.</li>
+        <li><strong>Devin starts quietly too.</strong> It doesn’t pass on your first message and its title. A session has the name of its repository, or Devin.</li>
+        <li><strong>Herdall misses Devin’s very early questions.</strong> If Devin asks something in the first seconds, before its machine is up, you get no alert. After a few minutes the session shows that there’s no news. Later questions appear.</li>
+        <li><strong>Other agents’ clouds don’t work yet,</strong> such as Codex Cloud.</li>
       </ul>
 
       <h2 id="what-the-relay-keeps">What the relay keeps</h2>
@@ -1005,11 +1021,11 @@ herdall devices list`,
         <li>When each of these was written, its size and number, and IDs that don’t name you.</li>
       </ul>
       <p>The relay can’t open what’s sealed. The key stays on your devices and in the variable of your cloud environment, and is never sent to the relay.</p>
-      <p>The variable in your environment can add sessions to your list and send alerts to your phones, until you turn cloud sessions off. It can’t read sessions. In Claude Code, everyone who uses that environment can see it, so don’t put it into one you share. In Cursor and Grok Build, a user secret goes only to your own agents, but a secret of the team or the environment goes to everyone’s. iPhone alerts from a cloud machine pass through the relay and Apple as readable text. <strong>Hide details in iPhone alerts</strong> on your computer applies to them too, within a few minutes.</p>
+      <p>The variable in your environment can add sessions to your list and send alerts to your phones, until you turn cloud sessions off. It can’t read sessions. In Claude Code, everyone who uses that environment can see it, so don’t put it into one you share. In Cursor and Grok Build, a user secret goes only to your own agents, but a secret of the team or the environment goes to everyone’s. In Devin, a secret with the scope <strong>Only me</strong> goes only to your own sessions. iPhone alerts from a cloud machine pass through the relay and Apple as readable text. <strong>Hide details in iPhone alerts</strong> on your computer applies to them too, within a few minutes.</p>
 
       <h2>Turn it off</h2>
       ${renderCodeBlock('cloud-off', 'Turn cloud sessions off', 'herdall cloud off')}
-      <p>This ends the link for every device and cloud machine, and deletes everything above from the relay at once. A mark that the link is closed stays for 60 days. If the relay can’t be reached, the command says so and the link still works, so run it again. Then delete the variable or secret and the script from your cloud environment.</p>
+      <p>This ends the link for every device and cloud machine, and deletes everything above from the relay at once. A mark that the link is closed stays for 60 days. If the relay can’t be reached, the command says so and the link still works, so run it again. Then delete the variable or secret and the script from your cloud environment. In Devin, delete the secret and the plugin’s entry in the manifest.</p>
     `,
     related: [
       { href: '/privacy', label: 'Privacy policy' },

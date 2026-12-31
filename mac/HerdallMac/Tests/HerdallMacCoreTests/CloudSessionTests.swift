@@ -78,7 +78,7 @@ final class CloudSessionTests: XCTestCase {
         XCTAssertFalse(off.isOn)
         XCTAssertNil(off.place)
         let on = try status(#"""
-        {"allowed_domain":"relay.herdall.dev","on":true,"phone_link":"herdall://cloud?v=1&k=SECRET","setup_script":"a\nb",
+        {"allowed_domain":"relay.herdall.dev","on":true,"phone_link":"herdall://cloud?v=1&k=SECRET","setup_script":"a\nb","devin_plugin":"{\n}",
         "show":"both","variable":"HERDALL_CLOUD_LINK=hcl1.SECRET"}
         """#)
         XCTAssertEqual(on.place, .both)
@@ -87,6 +87,7 @@ final class CloudSessionTests: XCTestCase {
         XCTAssertEqual(on.secret?.name, "HERDALL_CLOUD_LINK")
         XCTAssertEqual(on.secret?.value, "hcl1.SECRET")
         XCTAssertNil(off.secret)
+        XCTAssertEqual(on.devinPlugin, "{\n}")
         for text in ["\(on)", String(describing: on), String(reflecting: on)] { XCTAssertFalse(text.contains("SECRET"), text) }
     }
 

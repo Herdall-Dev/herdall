@@ -53,6 +53,8 @@ const MAX_SINGLE_TURN_ACTIVE_MS: u64 = 4 * 60 * 60 * 1000;
 
 pub const RUNNING_STALE_MS: i64 = 10 * 60 * 1000;
 pub const TOOL_STALE_MS: i64 = 20 * 60 * 1000;
+/// For a Devin session of which only the start is known, see `is_silent_devin_start`.
+const DEVIN_SILENT_START_STALE_MS: i64 = 2 * 60 * 1000;
 pub const WAITING_STALE_MS: i64 = 60 * 60 * 1000;
 pub const ENDED_VISIBLE_MS: i64 = 2 * 60 * 1000;
 pub const IDLE_VISIBLE_MS: i64 = 20 * 60 * 1000;
@@ -7607,6 +7609,7 @@ fn apply_event_to_snapshot(
     if event.model.is_some() {
         entry.model = event.model.clone();
     }
+    let may_answer = entry.status == SessionStatus::WaitingInput || is_silent_devin_start(entry);
     entry.last_event_at_ms = entry.last_event_at_ms.max(event.timestamp_ms);
     entry.seq = next_seq;
 
@@ -7663,7 +7666,7 @@ fn apply_event_to_snapshot(
                 entry.last_prompt_preview = prompt_preview.clone();
             }
             // An answer is no goal. Devin's first prompt reaches no hook, so an answer can be the first one.
-            if entry.initial_goal.is_none() && prev_status != SessionStatus::WaitingInput {
+            if entry.initial_goal.is_none() && !may_answer {
                 if let Some(p) = prompt_preview.as_deref() {
                     if !is_meta_or_pause_prompt(p) && !is_machine_prompt(p) {
                         entry.initial_goal = clean_single_line(p, 160);
@@ -8164,6 +8167,15 @@ pub fn compute_daily_flight_log_with_offset(
     }
 }
 
+/// Nothing but the start of this Devin session is known. What Devin does before its machine is up reaches no
+/// hook, so it may have asked something. Its first tool says nothing before it ends either, so it may also work.
+fn is_silent_devin_start(s: &SessionSnapshot) -> bool {
+    s.agent == AgentKind::Devin
+        && s.turn_seq == 0
+        && s.active_tools.is_empty()
+        && s.last_event_at_ms == s.started_at_ms
+}
+
 fn should_session_go_stale(s: &SessionSnapshot, now_ms: i64) -> bool {
     let elapsed = now_ms - s.last_event_at_ms;
     match s.status {
@@ -8171,6 +8183,8 @@ fn should_session_go_stale(s: &SessionSnapshot, now_ms: i64) -> bool {
             if let Some(ttl_sec) = s.run.as_ref().and_then(|r| r.heartbeat_ttl_sec) {
                 let ttl_ms = (ttl_sec.clamp(30, 86_400) as i64) * 1000;
                 elapsed > ttl_ms
+            } else if is_silent_devin_start(s) {
+                elapsed > DEVIN_SILENT_START_STALE_MS
             } else if s.active_tools.is_empty() && !s.has_running_subagents() {
                 elapsed > RUNNING_STALE_MS
             } else {
@@ -8764,6 +8778,25 @@ mod tests {
         for (event, payload) in [("PostToolUse", note()), ("PostToolUse", open), ("Stop", json!({}))] {
             assert!(hook(event, 971_010, payload).await.unwrap().is_none(), "{event}");
         }
+
+        // Asked before the machine was up: only the start of the session is known, until the answer.
+        let early = |event: &'static str, at: i64, mut p: serde_json::Value| {
+            p["hook_event_name"] = json!(event);
+            p["session_id"] = json!("devin-03");
+            engine.ingest_and_wait(raw_env(AgentKind::Devin, event, t0 + at, p))
+        };
+        let start = early("SessionStart", 980_000, json!({ "source": "startup" })).await.unwrap().unwrap();
+        assert!(!should_session_go_stale(&start, t0 + 980_000 + DEVIN_SILENT_START_STALE_MS));
+        let silent = engine.sweep_stale(t0 + 980_001 + DEVIN_SILENT_START_STALE_MS).await.unwrap();
+        assert!(silent.iter().any(|s| s.session_key == "devin:devin-03" && s.status == SessionStatus::Stale));
+        let works = early("UserPromptSubmit", 1_200_000, json!({ "prompt": "Blue" })).await.unwrap().unwrap();
+        assert_eq!((works.status, works.initial_goal.as_deref()), (SessionStatus::Running, None));
+        assert!(!should_session_go_stale(&works, t0 + 1_200_001 + DEVIN_SILENT_START_STALE_MS));
+        // Talking is no reading.
+        let told = early("PostToolUse", 1_201_000, say("Your choice: Blue", json!({}))).await.unwrap().unwrap();
+        assert_eq!(told.digest.unwrap().stats.reads, 0);
+        let next = early("UserPromptSubmit", 1_300_000, json!({ "prompt": "Paint the door" })).await.unwrap().unwrap();
+        assert_eq!(next.initial_goal.as_deref(), Some("Paint the door"));
 
         engine.shutdown_and_drain().await;
         for file in std::fs::read_dir(tmp.path()).unwrap() {

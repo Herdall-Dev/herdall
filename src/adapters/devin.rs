@@ -3,8 +3,9 @@
 //!
 //! Measured in real sessions on 2026-12-30 and 31: the first prompt and the title reach no hook, Devin
 //! talks through its tool `message_user`, and a `Stop` follows a question like it follows an answer. That
-//! `Stop` can overtake the end of the tool, so what Devin says counts from `PreToolUse` on. Only the first
-//! tool of a session has none.
+//! `Stop` can overtake the end of the tool, so what Devin says counts from `PreToolUse` on. Nothing that
+//! happens before the machine is up reaches a hook: the start of the first tool, or a whole first turn with
+//! its question.
 
 use crate::adapters::{
     drop_missing_session, drop_non_object, env_project_root_hint, str_field, AnswerStep, ParseOutcome,

@@ -30,12 +30,13 @@ public enum CloudPlace: String, CaseIterable, Decodable, Sendable {
 
 /// Where the machines run that Herdall can be set up on.
 public enum CloudHost: String, CaseIterable, Sendable {
-    case claude, cursor, own
+    case claude, cursor, devin, own
 
     public var title: String {
         switch self {
         case .claude: return "Claude Code"
         case .cursor: return "Cursor / Grok Build"
+        case .devin: return "Devin"
         case .own: return "Your own server"
         }
     }
@@ -44,6 +45,7 @@ public enum CloudHost: String, CaseIterable, Sendable {
         switch self {
         case .claude: return "Open claude.ai/code, edit your environment and paste these three. New sessions there then show up by themselves."
         case .cursor: return "Open your Cloud Agents dashboard, edit your environment and paste these. Choose Ubuntu or macOS as the platform, because Herdall doesn\u{2019}t run on Windows. Agents that you start after the next successful Build then show up by themselves."
+        case .devin: return "Add a secret and a plugin to your Devin account. New cloud sessions then show up by themselves."
         case .own: return "On a server or codespace of your own, set the variable for your agents and run the script once."
         }
     }
@@ -53,6 +55,7 @@ public enum CloudHost: String, CaseIterable, Sendable {
         switch self {
         case .claude: return URL(string: "https://claude.ai/code").map { ("Open claude.ai/code", $0) }
         case .cursor: return URL(string: "https://grok.com/dashboard/cloud-agents").map { ("Open Cloud Agents", $0) }
+        case .devin: return URL(string: "https://app.devin.ai/customize").map { ("Open Devin", $0) }
         case .own: return nil
         }
     }
@@ -65,6 +68,8 @@ public struct CloudStatus: Decodable, Equatable, Sendable, CustomStringConvertib
     public let allowedDomain: String?
     public let variable: String?
     public let setupScript: String?
+    /// The entry of Herdall's plugin for Devin's plugin manifest.
+    public let devinPlugin: String?
     /// Only while a phone may have it.
     public let phoneLink: String?
 
@@ -74,6 +79,7 @@ public struct CloudStatus: Decodable, Equatable, Sendable, CustomStringConvertib
         case allowedDomain = "allowed_domain"
         case variable
         case setupScript = "setup_script"
+        case devinPlugin = "devin_plugin"
         case phoneLink = "phone_link"
     }
 
