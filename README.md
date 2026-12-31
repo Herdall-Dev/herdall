@@ -98,6 +98,7 @@ herdall cloud off            # End the link everywhere and delete the sessions a
 - If Devin asks something in the first seconds, before its machine is up, Herdall does not learn of it and sends no alert. After a few minutes the session shows that there is no news. Later questions appear.
 - With `phone` or `both`, alerts come from the cloud machine and only to phones that scanned the code. There is no Live Activity for sessions the phone reads itself.
 - `herdall cloud show computer` does not take the link from a phone that has it. Remove the **Cloud** entry there too.
+- A new version of Herdall reaches Claude Code within about two days, because it keeps a copy of the set-up environment (change the setup script to get it at once), Cursor and Grok Build with the next Build (**Trigger build** in the Builds tab starts one; without new commits there may be none), and Devin in new sessions. On your own server, run the script again.
 - After `herdall cloud off`, also delete the variable (or secret) and the script (or plugin) from the cloud environment.
 
 ---

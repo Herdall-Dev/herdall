@@ -63,7 +63,7 @@
         "description": "Show cloud sessions of Claude Code, Cursor, Grok Build and Devin on your computer, on your phone while the computer is off, or on both. Setup, limits, what the relay keeps.",
         "url": "https://herdall.dev/docs/cloud-sessions",
         "datePublished": "2026-12-29",
-        "dateModified": "2026-12-29",
+        "dateModified": "2026-12-31",
         "author": {
           "@id": "https://herdall.dev/#organization"
         },
@@ -109,11 +109,11 @@
 
       <h1 id="main-content" tabindex="-1">See your cloud sessions in Herdall</h1>
       <p class="page-lead">Sessions of Claude Code on the web, of Cursor and Grok Build Cloud Agents and of Devin can appear in the same list as the ones on your computer. You choose where: on your computer, on your phone even while the computer is off, or on both. It’s off until you turn it on.</p>
-      <p class="meta-note">Updated December 29, 2026 · Herdall 1.4.0</p>
+      <p class="meta-note">Updated December 31, 2026 · Herdall 1.5.0</p>
 
       
       <h2>Turn it on</h2>
-      <p>You need Herdall 1.4.0 or later on your computer, and on your phone to see them there. Run this on your computer:</p>
+      <p>You need Herdall 1.5.0 or later on your computer, and on your phone to see them there. Run this on your computer:</p>
       <figure class="code-figure">
         <div class="code-figure-head">
           <figcaption id="cloud-on-caption">Turn cloud sessions on</figcaption>
@@ -171,6 +171,15 @@
 
       <h2 id="own-server">Your own server or codespace</h2>
       <p>Set the variable for your agents and run the script once.</p>
+
+      <h2 id="update">Get a new version of Herdall there</h2>
+      <p>When a new version is out, it depends on where the agent runs:</p>
+      <ul>
+        <li><strong>Claude Code</strong> keeps a copy of your set-up environment for about two days. New sessions get the new version after that. To get it at once, change the setup script, for example with a comment line, and save.</li>
+        <li><strong>Cursor and Grok Build</strong> get it with the next Build of your environment. Without new commits in your repository there may be none, so choose <strong>Trigger build</strong> in the Builds tab.</li>
+        <li><strong>Devin</strong> gets it in new sessions.</li>
+        <li><strong>Your own server or codespace</strong> doesn’t get it by itself. Run the two lines of the script again.</li>
+      </ul>
 
       <h2>Add your phone</h2>
       <p>With <code>phone</code> or <code>both</code>, the command also prints a QR code. Scan it with Herdall on your phone. The phone then has an entry named <strong>Cloud</strong> next to your computers.</p>
@@ -242,7 +251,7 @@
       <p class="closing-note">Apple Silicon, macOS 14 or later. <a class="tap" href="/docs/linux-vps">Install on Linux</a></p>
     </section>
     <footer class="site-footer wrap">
-      <span>Herdall 1.4.0, 29 December 2026. MIT licensed.</span>
+      <span>Herdall 1.5.0, 31 December 2026. MIT licensed.</span>
       <nav class="footer-nav" aria-label="Footer">
         <a href="/agents">Agents</a>
         <a href="/compare">Compare</a>
