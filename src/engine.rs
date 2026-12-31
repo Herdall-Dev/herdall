@@ -437,6 +437,19 @@ fn says_nothing_new(session: &SessionSnapshot, kind: &EventKind) -> bool {
     }
 }
 
+fn is_claude_question(waiting: &WaitingState) -> bool {
+    waiting.reason == WaitReason::Question && waiting.tool_name.as_deref() == Some(crate::adapters::claude::ASK_TOOL)
+}
+
+/// Claude's question is followed by a notice that it "needs your permission", without a tool. Taken for
+/// news it would replace the question and its options. Another request names its own tool. With a gate the
+/// notice counts as before, so that a subagent's request can still take over the card (`gives_way_to_subagent`).
+fn only_announces_question(session: &SessionSnapshot, kind: &EventKind) -> bool {
+    let is_asking = session.status == SessionStatus::WaitingInput
+        && session.waiting.as_ref().is_some_and(|w| w.gate.is_none() && is_claude_question(w));
+    is_asking && matches!(kind, EventKind::WaitingForInput { reason: WaitReason::Permission, tool_name: None, .. })
+}
+
 /// Two turns of Cursor can both end with "Done.", but not with the same long text.
 const REPEATED_ANSWER_MIN_LEN: usize = 80;
 
@@ -2892,6 +2905,12 @@ impl ActorState {
         {
             return Ok(None);
         }
+        if event.agent == AgentKind::Claude
+            && event.subagent_id.is_none()
+            && self.sessions.get(&event.session_key).is_some_and(|s| only_announces_question(s, &event.kind))
+        {
+            return Ok(None);
+        }
         if event.agent == AgentKind::Opencode {
             // With `compaction.auto === false`, OpenCode V1 stops on a context overflow: it
             // publishes `session.error` (ignored by the adapter) and sets the session idle at once.
@@ -3247,7 +3266,7 @@ impl ActorState {
                         .clone()
                         .unwrap_or_else(|| "Subagent".to_string());
                     if candidate.status != SessionStatus::WaitingInput
-                        || is_telemetry_originated_wait(
+                        || gives_way_to_subagent(
                             candidate.agent,
                             candidate.waiting.as_ref(),
                             self.telemetry_waits.contains_key(&candidate.session_key),
@@ -4068,7 +4087,7 @@ impl ActorState {
             // Escalate WaitingInput from the folded ghost or its waiting grandchildren onto parent.
             if (ghost.status == SessionStatus::WaitingInput || has_waiting_grandchild)
                 && (parent.status != SessionStatus::WaitingInput
-                    || is_telemetry_originated_wait(
+                    || gives_way_to_subagent(
                         parent.agent,
                         parent.waiting.as_ref(),
                         self.telemetry_waits.contains_key(parent_key),
@@ -4811,7 +4830,7 @@ impl ActorState {
                     .clone()
                     .unwrap_or_else(|| "Subagent".to_string());
                 if parent.status != SessionStatus::WaitingInput
-                    || is_telemetry_originated_wait(
+                    || gives_way_to_subagent(
                         parent.agent,
                         parent.waiting.as_ref(),
                         self.telemetry_waits.contains_key(&parent_key),
@@ -7113,7 +7132,8 @@ impl ActorState {
                     if was_telemetry || tool_mismatch || target_mismatch {
                         w.message_preview = None;
                     }
-                    if !info.questions.is_empty() {
+                    // The questions of another request must never stand above this one's buttons.
+                    if tool_mismatch || !info.questions.is_empty() {
                         w.questions = info.questions.clone();
                     }
                     w.gate = Some(info);
@@ -7303,7 +7323,7 @@ impl ActorState {
                 .unwrap_or_else(|| "Subagent".to_string());
 
             if candidate.status != SessionStatus::WaitingInput
-                || is_telemetry_originated_wait(
+                || gives_way_to_subagent(
                     candidate.agent,
                     candidate.waiting.as_ref(),
                     self.telemetry_waits.contains_key(&parent_key),
@@ -7435,6 +7455,13 @@ fn is_telemetry_originated_wait(
                 || w.tool_name.is_none()
                 || (agent == AgentKind::Antigravity && w.reason == WaitReason::Permission))
     })
+}
+
+/// Whether the request of a subagent may take the place of what the session waits for. An open question
+/// of Claude without a gate must not hide it: nobody would hear of the request.
+fn gives_way_to_subagent(agent: AgentKind, waiting: Option<&WaitingState>, tracked_telemetry: bool) -> bool {
+    is_telemetry_originated_wait(agent, waiting, tracked_telemetry)
+        || waiting.is_some_and(|w| w.gate.is_none() && w.escalated_from_subagent_id.is_none() && is_claude_question(w))
 }
 
 /// The texts of a root-session event that a handoff brief needs in full: the user's words and the
@@ -7766,6 +7793,13 @@ fn apply_event_to_snapshot(
                     .rposition(|t| t.name == *tool_name)
                     .map(|idx| entry.active_tools.remove(idx))
             };
+            // Claude can start a tool and ask beside it. The end of that tool is no answer.
+            let is_beside_question = prev_status == SessionStatus::WaitingInput
+                && entry.waiting.as_ref().is_some_and(|w| {
+                    is_claude_question(w)
+                        && tool_name.as_str() != crate::adapters::claude::ASK_TOOL
+                        && removed.as_ref().is_some_and(|t| t.started_at_ms <= w.since_ms)
+                });
             let computed_dur = (*duration_ms).or_else(|| {
                 removed.map(|t| (event.timestamp_ms - t.started_at_ms).max(0) as u64)
             });
@@ -7785,6 +7819,7 @@ fn apply_event_to_snapshot(
                             .any(|t| t.tool_call_id.as_deref() == Some(wid))
                 });
             if !preserve_parallel_telemetry_wait
+                && !is_beside_question
                 && !reconcile_subagent_waiting_escalation(entry, event.timestamp_ms)
             {
                 if prev_status == SessionStatus::WaitingInput || entry.turn_started_at_ms.is_none() {
@@ -8625,6 +8660,81 @@ mod tests {
         assert!(!secret.last_outcome_preview.unwrap().contains("abcdefghijklmnop"));
         let last = running.borrow().clone();
         last.shutdown_and_drain().await;
+    }
+
+    /// On a cloud machine no gate asks, so what the hooks say is all that the card and the alert have.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_question_of_claude_is_no_permission_request() {
+        let tmp = TempDir::new().unwrap();
+        let engine = SessionEngine::start(SqliteStore::open_writer(&tmp.path().join("h.db")).unwrap()).unwrap();
+        let t0 = 2_000_000_000_000i64;
+        let hook = |event: &'static str, at: i64, mut p: serde_json::Value| {
+            p["hook_event_name"] = json!(event);
+            p["session_id"] = json!("s1");
+            p["cwd"] = json!("/tmp/shop");
+            engine.ingest_and_wait(raw_env(AgentKind::Claude, event, t0 + at, p))
+        };
+        let notice = |tool: &str| {
+            json!({ "notification_type": "permission_prompt", "message": format!("Claude needs your permission to use {tool}") })
+        };
+        let option = |label: &str| json!({ "label": label, "description": "" });
+        let input = json!({ "questions": [{ "question": "Blue or green?", "header": "Color", "options": [option("Blue"), option("Green")] }] });
+        let ask = json!({ "tool_name": "AskUserQuestion", "tool_input": input, "tool_use_id": "t1" });
+
+        hook("UserPromptSubmit", 0, json!({ "prompt": "Paint the door" })).await.unwrap();
+        hook("PreToolUse", 1_000, ask.clone()).await.unwrap();
+        hook("PermissionRequest", 1_100, ask.clone()).await.unwrap();
+        hook("Notification", 7_000, notice("AskUserQuestion")).await.unwrap();
+        let asks = engine.get_session("claude:s1".into()).await.unwrap().unwrap();
+        assert_eq!(asks.status, SessionStatus::WaitingInput);
+        assert_eq!(asks.digest.as_ref().unwrap().headline, "Waiting for your answer");
+        let waiting = asks.waiting.unwrap();
+        assert_eq!((waiting.reason, waiting.message_preview.as_deref()), (WaitReason::Question, Some("Blue or green?")));
+        assert_eq!((waiting.since_ms, waiting.questions[0].options.len()), (t0 + 1_100, 2));
+
+        // The answer ends it, and a real request for permission stays one.
+        let works = hook("PostToolUse", 9_000, ask.clone()).await.unwrap().unwrap();
+        assert_eq!((works.status, works.waiting.is_none()), (SessionStatus::Running, true));
+        let push = json!({ "tool_name": "Bash", "tool_input": { "command": "git push" } });
+        let wants = hook("PermissionRequest", 10_000, push).await.unwrap().unwrap();
+        assert_eq!(wants.waiting.unwrap().reason, WaitReason::Permission);
+        let told = hook("Notification", 16_000, notice("Bash")).await.unwrap().unwrap();
+        assert_eq!(told.waiting.unwrap().reason, WaitReason::Permission);
+
+        // A tool that ran beside the question ends.
+        let read = json!({ "tool_name": "Read", "tool_input": { "file_path": "/tmp/shop/a" }, "tool_use_id": "t2" });
+        hook("UserPromptSubmit", 20_000, json!({ "prompt": "Go on" })).await.unwrap();
+        hook("PreToolUse", 21_000, read.clone()).await.unwrap();
+        hook("PreToolUse", 21_001, ask.clone()).await.unwrap();
+        hook("PermissionRequest", 21_100, ask).await.unwrap();
+        hook("PostToolUse", 21_500, read).await.unwrap();
+        hook("Notification", 27_000, notice("AskUserQuestion")).await.unwrap();
+        let asks = engine.get_session("claude:s1".into()).await.unwrap().unwrap();
+        assert_eq!((asks.status, asks.waiting.unwrap().since_ms), (SessionStatus::WaitingInput, t0 + 21_100));
+
+        // What a subagent wants to run is never hidden by the question, and never stands below it.
+        let push = json!({ "tool_name": "Bash", "tool_input": { "command": "git push" }, "agent_id": "a1", "agent_type": "Explore" });
+        let wants = hook("PermissionRequest", 30_000, push).await.unwrap().unwrap().waiting.unwrap();
+        assert_eq!((wants.reason, wants.since_ms, wants.questions.len()), (WaitReason::Permission, t0 + 30_000, 0));
+        let gate = fallback_test_gate("g1", t0 + 90_000);
+        let gated = engine.set_waiting_gate("claude:s1".into(), Some(gate), None, false, t0 + 30_100).await.unwrap().unwrap();
+        let waiting = gated.waiting.unwrap();
+        assert!(waiting.gate.is_some() && waiting.questions.is_empty());
+
+        // The same while the question has a gate: the notice makes room for the subagent.
+        let mut gate = fallback_test_gate("g2", t0 + 100_000);
+        (gate.tool_name, gate.kind) = ("AskUserQuestion".into(), crate::protocol::GatePromptKind::Question);
+        hook("UserPromptSubmit", 40_000, json!({ "prompt": "Go on" })).await.unwrap();
+        hook("PermissionRequest", 41_000, json!({ "tool_name": "AskUserQuestion", "tool_input": input })).await.unwrap();
+        engine.set_waiting_gate("claude:s1".into(), Some(gate), None, false, t0 + 41_100).await.unwrap();
+        hook("Notification", 47_000, notice("AskUserQuestion")).await.unwrap();
+        let push = json!({ "tool_name": "Bash", "tool_input": { "command": "git push" }, "agent_id": "a2", "agent_type": "Explore" });
+        hook("PermissionRequest", 50_000, push).await.unwrap();
+        let gate = fallback_test_gate("g3", t0 + 110_000);
+        let gated = engine.set_waiting_gate("claude:s1".into(), Some(gate), None, false, t0 + 50_100).await.unwrap().unwrap();
+        let waiting = gated.waiting.unwrap();
+        assert_eq!((waiting.gate.unwrap().gate_id.as_str(), waiting.since_ms, waiting.questions.len()), ("g3", t0 + 50_000, 0));
+        engine.shutdown_and_drain().await;
     }
 
     /// The hooks of a real Devin session of 2026-12-30, with other words.

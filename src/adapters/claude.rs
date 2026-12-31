@@ -19,6 +19,9 @@ use crate::usage::{
 };
 use serde_json::{Map, Value};
 
+/// The tool that Claude asks the user with.
+pub const ASK_TOOL: &str = "AskUserQuestion";
+
 fn detect_surface(hints: &EnvHints) -> AgentSurface {
     let entry_low = hints
         .entrypoint
@@ -387,10 +390,16 @@ pub fn parse(envelope: &RawHookEnvelope) -> ParseOutcome {
             let target_summary = tool_name.as_deref().and_then(|tn| {
                 summarize_approval_target(tn, obj.get("tool_input"), project_root.as_deref())
             });
-            let message_preview =
-                str_field(obj, &["message", "reason"]).and_then(summarize_prompt);
+            // Claude's question to the user is a tool that asks for permission like any other.
+            let asks = tool_name.as_deref() == Some(ASK_TOOL);
+            let message_preview = if asks {
+                let questions = crate::gate::extract_gate_questions(obj.get("tool_input"));
+                questions.first().and_then(|first| summarize_prompt(&first.question))
+            } else {
+                str_field(obj, &["message", "reason"]).and_then(summarize_prompt)
+            };
             EventKind::WaitingForInput {
-                reason: WaitReason::Permission,
+                reason: if asks { WaitReason::Question } else { WaitReason::Permission },
                 message_preview,
                 tool_name,
                 target_summary,
