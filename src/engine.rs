@@ -8779,6 +8779,30 @@ mod tests {
             assert!(hook(event, 971_010, payload).await.unwrap().is_none(), "{event}");
         }
 
+        // Measured on 2026-12-31: an open question is a plain text, marked only by what the user has to do.
+        // Finished work can name that too.
+        for (at, more, status) in [
+            (972_000, json!({ "content_type": "text", "user_action_required": "Pick a name", "everything_done": false }), SessionStatus::WaitingInput),
+            (974_000, json!({ "user_action_required": "Send the key" }), SessionStatus::WaitingInput),
+            (976_000, json!({ "user_action_required": "Merge it", "everything_done": true }), SessionStatus::Idle),
+            (978_000, json!({ "content_type": "text", "user_action_required": "None", "everything_done": false }), SessionStatus::Idle),
+        ] {
+            hook("UserPromptSubmit", at, json!({ "prompt": "Go on" })).await.unwrap();
+            let words = say("Here I stop.", more);
+            hook("PreToolUse", at + 500, words.clone()).await.unwrap();
+            hook("Stop", at + 510, json!({ "last_assistant_message": "" })).await.unwrap();
+            hook("PostToolUse", at + 520, words.clone()).await.unwrap();
+            let now = engine.get_session("devin:devin-01ab".into()).await.unwrap().unwrap();
+            assert_eq!(now.status, status, "{words}");
+        }
+        // A long report would be cut off before its question.
+        hook("UserPromptSubmit", 979_000, json!({ "prompt": "Go on" })).await.unwrap();
+        let report = format!("{} Which name?", "I read the schema. ".repeat(20));
+        let action = format!("Pick a name, password={SECRET}");
+        let asks = hook("PreToolUse", 979_500, say(&report, json!({ "user_action_required": action }))).await.unwrap().unwrap();
+        let shown = asks.waiting.unwrap().message_preview.unwrap();
+        assert!(shown.starts_with("Pick a name") && shown.contains("REDACTED"), "{shown}");
+
         // Asked before the machine was up: only the start of the session is known, until the answer.
         let early = |event: &'static str, at: i64, mut p: serde_json::Value| {
             p["hook_event_name"] = json!(event);

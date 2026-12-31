@@ -15,7 +15,7 @@ use crate::protocol::{
 };
 use crate::redact::{
     extract_plan_steps_update, extract_tool_human_summary, sanitize_tool_human_summary, summarize_error,
-    summarize_outcome, summarize_prompt, summarize_tool_target,
+    summarize_outcome, summarize_prompt, summarize_tool_target, MAX_PROMPT_CHARS,
 };
 use serde_json::{Map, Value};
 use regex::Regex;
@@ -37,17 +37,29 @@ fn input(obj: &Map<String, Value>) -> Option<&Map<String, Value>> {
 
 /// `block_on_user` alone says nothing: it is also set on the last message of finished work.
 fn is_question(message: &Map<String, Value>) -> bool {
-    message.get("block_on_user").and_then(Value::as_bool) == Some(true)
+    let flag = |key: &str| message.get(key).and_then(Value::as_bool) == Some(true);
+    flag("block_on_user")
         && (message.get("questions").and_then(Value::as_array).is_some_and(|q| !q.is_empty())
-            || str_field(message, &["content_type"]) == Some("user_question"))
+            || str_field(message, &["content_type"]) == Some("user_question")
+            || (wanted_action(message).is_some() && !flag("everything_done")))
 }
 
-/// The question itself. The message beside it is often only a report of what was done.
+/// `user_action_required` says in Devin's own words what the user has to do, or `None`.
+fn wanted_action(message: &Map<String, Value>) -> Option<&str> {
+    str_field(message, &["user_action_required"])
+        .filter(|action| !["", "none", "null"].contains(&action.trim().to_ascii_lowercase().as_str()))
+}
+
+/// The question itself. The message beside it is often only a report of what was done, and a long one
+/// would be cut off before its question.
 fn question_text(message: &Map<String, Value>) -> Option<&str> {
     let first = message.get("questions").and_then(|q| q.get(0));
+    let said = str_field(message, &["message"]);
     first
         .and_then(|q| q.as_str().or_else(|| str_field(q.as_object()?, &["question"])))
-        .or_else(|| str_field(message, &["message"]))
+        .or_else(|| said.filter(|text| text.chars().count() <= MAX_PROMPT_CHARS))
+        .or_else(|| wanted_action(message))
+        .or(said)
 }
 
 fn human_summary(tool_name: &str, obj: &Map<String, Value>) -> Option<String> {
