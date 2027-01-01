@@ -10,9 +10,9 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_DIR = path.resolve(__dirname, '..', 'site');
 const ORIGIN = 'https://herdall.dev';
-const LASTMOD = '2026-12-31';
-const VERSION = '1.5.0';
-const RELEASE_DATE = '31 December 2026';
+const LASTMOD = '2027-01-01';
+const VERSION = '1.6.0';
+const RELEASE_DATE = '1 January 2027';
 // The command prints the same entry.
 const DEVIN_PLUGIN = fs
   .readFileSync(path.resolve(__dirname, '..', 'src/cli/cloud.rs'), 'utf8')
@@ -584,7 +584,7 @@ const PAGES = [
     description:
       'How Herdall compares with Claude Code Remote Control, Mac notch apps, ntfy or Telegram hooks, and tmux over SSH, and when one of those is the better pick.',
     h1: 'Herdall and the alternatives',
-    metaNote: 'Updated December 31, 2026 · Herdall 1.5.0',
+    metaNote: 'Updated January 1, 2027 · Herdall 1.6.0',
     lead: 'If you only use Claude Code and you’re happy going through Anthropic’s cloud, start with its own <code>/remote-control</code>. Herdall is for when you run several agents, keep some of them on a server, or need to move a task to another agent when a limit hits.',
     navActive: 'compare',
     breadcrumbs: [{ name: 'Compare', route: '/compare' }],
@@ -732,7 +732,7 @@ const PAGES = [
     description:
       'When Claude Code hits its 5-hour or weekly limit mid-task, Herdall writes a brief with your own messages, the plan and the git state, so another agent can pick it up.',
     h1: 'Claude hit its limit. Hand it off.',
-    metaNote: 'Updated December 31, 2026 · Herdall 1.5.0',
+    metaNote: 'Updated January 1, 2027 · Herdall 1.6.0',
     lead: 'Herdall writes a handoff brief from its records: your own messages, the agent’s last answers, the plan, the checks it ran and the state of the repo. The agent that ran out doesn’t have to write anything. You give the brief to Codex, Antigravity or whatever you have left. We call it Baton Pass. In the apps it’s <strong>Hand off</strong>.',
     navActive: 'features',
     breadcrumbs: [
@@ -841,7 +841,7 @@ herdall handoff --to codex --copy`,
     description:
       'Install Herdall on a Linux server or VPS to see Claude Code, Codex and other agents from any SSH session or your phone. You don’t open a port.',
     h1: 'Run Herdall on a Linux server',
-    metaNote: 'Updated December 31, 2026 · Herdall 1.5.0 · x86_64 and arm64',
+    metaNote: 'Updated January 1, 2027 · Herdall 1.6.0 · x86_64 and arm64',
     lead: 'Herdall runs on Linux without a desktop. It only connects out, so you don’t open a port. There’s no app window: you get <code>herdall watch</code> in any SSH session, and your phone if you pair it.',
     navActive: 'guides',
     breadcrumbs: [
@@ -937,7 +937,7 @@ herdall devices list`,
     description:
       'Show cloud sessions of Claude Code, Cursor, Grok Build and Devin on your computer, on your phone while the computer is off, or on both. Setup, limits, what the relay keeps.',
     h1: 'See your cloud sessions in Herdall',
-    metaNote: 'Updated December 31, 2026 · Herdall 1.5.0',
+    metaNote: 'Updated January 1, 2027 · Herdall 1.6.0',
     lead: 'Sessions of Claude Code on the web, of Cursor and Grok Build Cloud Agents and of Devin can appear in the same list as the ones on your computer. You choose where: on your computer, on your phone even while the computer is off, or on both. It’s off until you turn it on.',
     navActive: 'guides',
     datePublished: '2026-12-29',
@@ -1155,13 +1155,24 @@ herdall relay url https://your-relay.example.com`,
     route: '/changelog',
     title: 'Changelog & Release Notes | Herdall',
     description:
-      'What changed in each Herdall release, from 0.2.0 to 1.5.0, for the Mac app, the Linux build, the relay and the phone apps.',
+      'What changed in each Herdall release, from 0.2.0 to 1.6.0, for the Mac app, the Linux build, the relay and the phone apps.',
     h1: 'Changelog',
-    metaNote: 'Latest release: 1.5.0, December 31, 2026',
+    metaNote: 'Latest release: 1.6.0, January 1, 2027',
     lead: 'What changed in each release, for the Mac app, the Linux build, the relay and the phone apps.',
     navActive: 'changelog',
     breadcrumbs: [{ name: 'Changelog', route: '/changelog' }],
     bodyHtml: `
+      <section class="changelog-entry">
+        <div class="changelog-head">
+          <h2>v1.6.0 &mdash; A New Icon</h2>
+          <span class="pill">Jan 1, 2027</span>
+        </div>
+        <ul>
+          <li><strong>Meet the Dog:</strong> Herdall has a new icon, a border collie with its head tilted. It’s on the Mac, iPhone and Android apps, in the menu bar and in Android’s status bar.</li>
+          <li><strong>Fits Your Home Screen:</strong> On iPhone it has its own dark, tinted and clear versions. On Android it follows themed icons.</li>
+          <li><strong>Nothing Else Changed:</strong> Your settings, paired phones and cloud sessions stay as they are. 1.5.0 and 1.6.0 work together, so you can update in any order.</li>
+        </ul>
+      </section>
       <section class="changelog-entry">
         <div class="changelog-head">
           <h2>v1.5.0 &mdash; Cursor, Grok Build and Devin Cloud Sessions</h2>
@@ -1365,7 +1376,7 @@ herdall relay url https://your-relay.example.com`,
     title: agent.title,
     description: agent.description,
     h1: agent.h1,
-    metaNote: `Updated December 31, 2026 for Herdall 1.5.0`,
+    metaNote: `Updated January 1, 2027 for Herdall 1.6.0`,
     lead: agent.lead,
     navActive: 'agents',
     breadcrumbs: [
@@ -1408,7 +1419,7 @@ herdall relay url https://your-relay.example.com`,
     description:
       'Short guides: hand off Claude Code at the 5-hour limit, follow runs on your iPhone, approve tool calls from your phone, and watch agents on a Linux VPS.',
     h1: 'Guides',
-    metaNote: 'Updated December 31, 2026 for Herdall 1.5.0',
+    metaNote: 'Updated January 1, 2027 for Herdall 1.6.0',
     lead: 'How to handle a usage limit, follow a run from your phone, and answer an agent when you’re away from the desk.',
     navActive: 'guides',
     datePublished: '2026-12-22',
