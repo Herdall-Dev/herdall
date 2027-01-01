@@ -120,7 +120,7 @@ final class MacAppModel {
 
     var appVersion: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-        return version.isBlank ? "1.5.0" : version
+        return version.isBlank ? "1.6.0" : version
     }
 
     var hasCompletedOnboarding: Bool {
