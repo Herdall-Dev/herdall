@@ -19,6 +19,11 @@ class_name = "PushAuthCache"
 name = "CLOUD_BOARDS"
 class_name = "CloudBoard"
 
+# Anonymous counters (src/health_counters.ts). Kept for three months by Cloudflare.
+[[analytics_engine_datasets]]
+binding = "HEALTH"
+dataset = "herdall_relay_health"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["RelayRoom", "PushAuthCache"]

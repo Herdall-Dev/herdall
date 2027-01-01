@@ -2,7 +2,13 @@ export interface RateLimiterBinding {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
+export interface HealthCountersBinding {
+  writeDataPoint(point: { blobs: string[]; doubles: number[]; indexes: string[] }): void;
+}
+
 export interface Env {
+  /** Anonymous counters; a self-hosted relay runs without them. */
+  HEALTH?: HealthCountersBinding;
   RELAY_ROOMS: DurableObjectNamespace;
   PUSH_AUTH_CACHE: DurableObjectNamespace;
   CLOUD_BOARDS?: DurableObjectNamespace;

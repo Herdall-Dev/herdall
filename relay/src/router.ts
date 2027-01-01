@@ -18,6 +18,7 @@ import {
   type PushPlatform,
 } from "./crypto.js";
 import { IP_PREFIX_HEADER, isValidSlot, MAX_SEALED_CHARS } from "./cloud_board_core.js";
+import { countPush } from "./health_counters.js";
 import type { CachedAuthToken, Env, RateLimiterBinding } from "./types.js";
 
 export const MAX_PUSH_BODY_BYTES = 6 * 1024; // 6 KiB hard cap
@@ -884,6 +885,24 @@ async function handlePushSend(
     return jsonResponse({ ok: false, error: "invalid_push_request" }, 400);
   }
 
+  const response = await sendPush(env, authCache, fetchFn, nowSec, hmacKey, hostSecret, body, platform, kind, token, grantStr);
+  countPush(env, platform, kind, response.status);
+  return response;
+}
+
+async function sendPush(
+  env: Env,
+  authCache: IsolateAuthCache,
+  fetchFn: typeof fetch,
+  nowSec: number,
+  hmacKey: Uint8Array,
+  hostSecret: string,
+  body: Record<string, unknown>,
+  platform: PushPlatform,
+  kind: string,
+  token: string,
+  grantStr: string,
+): Promise<Response> {
   const callerRoomId = await deriveRoomId(hostSecret);
   const target = grantStr.startsWith(CLOUD_PUSH_HANDLE_PREFIX)
     ? await cloudPushTarget(env, hmacKey, hostSecret, grantStr, platform, kind)

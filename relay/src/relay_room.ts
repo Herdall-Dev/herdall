@@ -6,6 +6,7 @@ import {
   type RoomStore,
   type SocketAttachment,
 } from "./relay_room_core.js";
+import { nextAlarm, noteActivity, type RoomPresence } from "./room_activity.js";
 import type { Env } from "./types.js";
 
 function wrapCloudflareWebSocket(ws: WebSocket): ManagedSocket {
@@ -38,10 +39,9 @@ function wrapCloudflareWebSocket(ws: WebSocket): ManagedSocket {
   };
 }
 
-const IDLE_ROOM_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-
 export class RelayRoom extends DurableObject<Env> {
   private readonly core: RelayRoomCore;
+  private readonly store: RoomStore;
   private schemaReady = false;
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -144,26 +144,42 @@ export class RelayRoom extends DurableObject<Env> {
       },
     };
 
+    this.store = store;
     this.core = new RelayRoomCore(store, socketHost);
   }
 
   override async fetch(request: Request): Promise<Response> {
     const response = await this.core.fetch(request);
-    const url = new URL(request.url);
-    if (url.pathname === "/host" && response.status === 101) {
-      await this.ctx.storage.setAlarm(Date.now() + IDLE_ROOM_TTL_MS);
+    if (response.status === 101) {
+      const present = this.presence();
+      noteActivity(this.store, this.env, present, Date.now());
+      if (new URL(request.url).pathname === "/host") await this.scheduleAlarm(present);
     }
     return response;
   }
 
   override async alarm(): Promise<void> {
-    if (this.ctx.getWebSockets().length > 0) {
-      await this.ctx.storage.setAlarm(Date.now() + IDLE_ROOM_TTL_MS);
-      return;
-    }
+    const present = this.presence();
+    noteActivity(this.store, this.env, present, Date.now());
+    if (await this.scheduleAlarm(present)) return;
     await this.ctx.storage.deleteAll();
     await this.ctx.storage.deleteAlarm();
     this.schemaReady = false;
+  }
+
+  private presence(): RoomPresence {
+    const roles = this.ctx
+      .getWebSockets()
+      .filter((ws) => ws.readyState === 1)
+      .map((ws) => wrapCloudflareWebSocket(ws).getAttachment()?.role);
+    return { computer: roles.includes("host"), phone: roles.includes("client") };
+  }
+
+  /** False if the room is idle for good. */
+  private async scheduleAlarm(present: RoomPresence): Promise<boolean> {
+    const at = nextAlarm(this.store, present, Date.now());
+    if (at !== null) await this.ctx.storage.setAlarm(at);
+    return at !== null;
   }
 
   override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
