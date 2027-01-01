@@ -40,6 +40,7 @@ struct RootView: View {
     }
 
     var body: some View {
+        @Bindable var crashReports = CrashReports.shared
         NavigationStack(path: $path) {
             AgentListView(path: $path)
                 .navigationDestination(for: Route.self, destination: destination)
@@ -70,6 +71,13 @@ struct RootView: View {
             transitionHaptics.update(
                 model.missionState, announcesTurnsAfterSecs: model.hostCapabilities.announcesTurnsAfterSecs
             )
+        }
+        .alert(L10n.crashTitle, isPresented: $crashReports.asks) {
+            Button(L10n.crashSend) { crashReports.answer(.send) }
+            Button(L10n.crashAlways) { crashReports.answer(.alwaysSend) }
+            Button(L10n.crashDelete, role: .cancel) { crashReports.answer(.delete) }
+        } message: {
+            Text(L10n.crashText)
         }
         .sheet(isPresented: pairSheet) { PairHostView() }
         .sheet(isPresented: handoffSheet) { HandoffSheet(sessionKey: model.handoffSessionKey) }

@@ -388,6 +388,14 @@
     <string name="settings_when_stuck">When an agent stops</string>
     <string name="settings_suggest_agent">Suggest another agent</string>
     <string name="settings_suggest_agent_footer">When a limit runs low or an agent stops, Herdall offers a brief for another one.</string>
+    <string name="settings_crash_title">If Herdall crashes</string>
+    <string name="settings_crash_send">Send crash reports</string>
+    <string name="settings_crash_footer">A report goes to Google Firebase. It says where in the app it crashed, the error, your phone model and its Android version. Nothing from your sessions is added.</string>
+    <string name="crash_title">Herdall crashed last time</string>
+    <string name="crash_text">Send the report? It goes to Google Firebase and says where in the app it crashed, the error, your phone model and its Android version. Nothing from your sessions is added.</string>
+    <string name="crash_send">Send</string>
+    <string name="crash_always">Always send</string>
+    <string name="crash_delete">Delete report</string>
     <string name="settings_about">About</string>
     <string name="settings_website">Website</string>
     <string name="settings_privacy">Privacy policy</string>

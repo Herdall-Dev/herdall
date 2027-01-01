@@ -122,6 +122,7 @@ class HerdallAndroidViewModel(app: Application) : AndroidViewModel(app) {
     val isDemoMode = controller.isDemoMode
     val liveMonitorEnabled = runtime.liveMonitorEnabled
     val alertSettings = runtime.alertSettings.state
+    val crashReports = runtime.crashReports
 
     /** Whether a session offers another agent when a limit runs low or the agent goes in circles. */
     private val _suggestHandoff = MutableStateFlow(prefs.getBoolean("show_handoff_prompts", true))

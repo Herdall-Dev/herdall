@@ -63,6 +63,8 @@
 		5E9D00020000000000000003 /* Shared/StateColors.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5E9D00010000000000000002 /* Shared/StateColors.xcassets */; };
 		5E9D00020000000000000004 /* Shared/StateColors.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5E9D00010000000000000002 /* Shared/StateColors.xcassets */; };
 		5E9D00020000000000000005 /* HerdallWidgetExtension/GlanceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9D00010000000000000003 /* HerdallWidgetExtension/GlanceViews.swift */; };
+		5EC700020000000000000001 /* Herdall/Services/CrashReports.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC700010000000000000001 /* Herdall/Services/CrashReports.swift */; };
+		5EC700020000000000000002 /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = 5EC700030000000000000002 /* FirebaseCrashlytics */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -125,6 +127,7 @@
 		BF8E77E8E9DD0F14269E071D /* Herdall/Services/IosNotifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Services/IosNotifier.swift; sourceTree = SOURCE_ROOT; };
 		CD89969CF8618D882F3FD785 /* Herdall/ViewModels/HerdallAppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/ViewModels/HerdallAppModel.swift; sourceTree = SOURCE_ROOT; };
 		D9EF0D1E32766334BE1A5929 /* Herdall/Services/LiveActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Services/LiveActivityManager.swift; sourceTree = SOURCE_ROOT; };
+		5EC700010000000000000001 /* Herdall/Services/CrashReports.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Services/CrashReports.swift; sourceTree = SOURCE_ROOT; };
 		5E9A00010000000000000004 /* Herdall/Services/VoiceDictation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Services/VoiceDictation.swift; sourceTree = SOURCE_ROOT; };
 		5E9A00010000000000000005 /* Herdall/Theme/Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Theme/Haptics.swift; sourceTree = SOURCE_ROOT; };
 		5E9A00010000000000000008 /* Herdall/Views/Session/NoteSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Herdall/Views/Session/NoteSheet.swift; sourceTree = SOURCE_ROOT; };
@@ -160,6 +163,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5EC700020000000000000002 /* FirebaseCrashlytics in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -239,6 +243,7 @@
 				BF8E77E8E9DD0F14269E071D /* Herdall/Services/IosNotifier.swift */,
 				CD89969CF8618D882F3FD785 /* Herdall/ViewModels/HerdallAppModel.swift */,
 				5E9A00010000000000000004 /* Herdall/Services/VoiceDictation.swift */,
+				5EC700010000000000000001 /* Herdall/Services/CrashReports.swift */,
 				5E9A00010000000000000005 /* Herdall/Theme/Haptics.swift */,
 				5E9A00010000000000000008 /* Herdall/Views/Session/NoteSheet.swift */,
 				5E9A00010000000000000009 /* Herdall/Views/Session/HandoffSheet.swift */,
@@ -326,6 +331,7 @@
 				3FADAED9312E6653A83172FC /* Frameworks */,
 				A5A89CB2D89B9798FDC596DA /* Resources */,
 				C73E63368B4CCB1A51A77A7E /* Embed Foundation Extensions */,
+				5EC700040000000000000001 /* Crash Reports */,
 			);
 			buildRules = (
 			);
@@ -334,6 +340,9 @@
 				5E7B000B0000000000000001 /* PBXTargetDependency */,
 			);
 			name = Herdall;
+			packageProductDependencies = (
+				5EC700030000000000000002 /* FirebaseCrashlytics */,
+			);
 			productName = Herdall;
 			productReference = 94508D8DE8C3D7C86ABAD45F /* Herdall.app */;
 			productType = "com.apple.product-type.application";
@@ -369,6 +378,9 @@
 				Base,
 			);
 			mainGroup = 60E1BEEFA6D530D4D147FAF3;
+			packageReferences = (
+				5EC700030000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+			);
 			productRefGroup = D6A5489DE255D0F1D318DD60 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -431,6 +443,23 @@
 			shellPath = /bin/sh;
 			shellScript = "if [ \"$HERDALL_SKIP_GRADLE_SYNC\" = \"1\" ]; then\n  echo \"Skipping Gradle framework sync (HERDALL_SKIP_GRADLE_SYNC=1)\"\n  exit 0\nfi\nif [ -z \"$JAVA_HOME\" ] && [ -d \"/opt/homebrew/opt/openjdk@17\" ]; then\n  export JAVA_HOME=\"/opt/homebrew/opt/openjdk@17\"\nfi\ncd \"$SRCROOT/..\"\n./gradlew :shared:embedAndSignAppleFrameworkForXcode\n";
 		};
+		5EC700040000000000000001 /* Crash Reports */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Resources/DWARF/${TARGET_NAME}",
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+			);
+			name = "Crash Reports";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Crash reports need GoogleService-Info.plist, which is not in the repo. Without it the app builds and never offers them.\nPLIST=\"$SRCROOT/Herdall/GoogleService-Info.plist\"\nRESOURCES=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\nif [ ! -f \"$PLIST\" ]; then\n  rm -f \"$RESOURCES/GoogleService-Info.plist\"\n  echo \"No GoogleService-Info.plist: building without crash reports\"\n  exit 0\nfi\ncp \"$PLIST\" \"$RESOURCES/\"\nif [ \"$CONFIGURATION\" = \"Release\" ] && [ \"$PLATFORM_NAME\" = \"iphoneos\" ]; then\n  # Firebase's own run script uploads unseen in the background, where it can hang for good. An iPhone crash without its dSYM never shows up.\n  UPLOAD=\"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols\"\n  if perl -e 'alarm 120; exec @ARGV or exit 1' \"$UPLOAD\" -gsp \"$PLIST\" -p ios \"$DWARF_DSYM_FOLDER_PATH/$DWARF_DSYM_FILE_NAME\"; then\n    echo \"Crash report symbols uploaded\"\n  else\n    echo \"warning: crash report symbols were not uploaded, upload the dSYM by hand\"\n  fi\nfi\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -475,6 +504,7 @@
 				8C7AE6C1E3952347BDD365BF /* Herdall/Services/IosNotifier.swift in Sources */,
 				09DB02291E65E87D012D55B0 /* Herdall/ViewModels/HerdallAppModel.swift in Sources */,
 				5E9A00020000000000000004 /* Herdall/Services/VoiceDictation.swift in Sources */,
+				5EC700020000000000000001 /* Herdall/Services/CrashReports.swift in Sources */,
 				5E9A00020000000000000005 /* Herdall/Theme/Haptics.swift in Sources */,
 				5E9A00020000000000000008 /* Herdall/Views/Session/NoteSheet.swift in Sources */,
 				5E9A00020000000000000009 /* Herdall/Views/Session/HandoffSheet.swift in Sources */,
@@ -789,6 +819,25 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		5EC700030000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.3.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		5EC700030000000000000002 /* FirebaseCrashlytics */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5EC700030000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCrashlytics;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 782B8B9910A71105546242E4 /* Project object */;
 }

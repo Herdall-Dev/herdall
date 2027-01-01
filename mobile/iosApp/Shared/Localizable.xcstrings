@@ -1793,6 +1793,86 @@
         }
       }
     },
+    "crash.always": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always send"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her zaman gönder"
+          }
+        }
+      }
+    },
+    "crash.delete": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete report"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raporu sil"
+          }
+        }
+      }
+    },
+    "crash.send": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gönder"
+          }
+        }
+      }
+    },
+    "crash.text": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send the report? It goes to Google Firebase and says where in the app it crashed, the error, your iPhone model and its iOS version. Nothing from your sessions is added."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rapor gönderilsin mi? Google Firebase’e gider ve uygulamanın neresinde çöktüğünü, hatayı, iPhone modelini ve iOS sürümünü içerir. Oturumlarından hiçbir şey eklenmez."
+          }
+        }
+      }
+    },
+    "crash.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herdall crashed last time"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herdall geçen sefer çöktü"
+          }
+        }
+      }
+    },
     "detail.all_files": {
       "localizations": {
         "en": {
@@ -4861,6 +4941,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bu telefon %@ üzerindekileri yalnızca izleyebilir. Bunu her bilgisayarda ayrı ayarlarsın."
+          }
+        }
+      }
+    },
+    "settings.crash_footer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A report goes to Google Firebase. It says where in the app it crashed, the error, your iPhone model and its iOS version. Nothing from your sessions is added."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rapor Google Firebase’e gider. Uygulamanın neresinde çöktüğünü, hatayı, iPhone modelini ve iOS sürümünü içerir. Oturumlarından hiçbir şey eklenmez."
+          }
+        }
+      }
+    },
+    "settings.crash_send": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send crash reports"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çökme raporlarını gönder"
+          }
+        }
+      }
+    },
+    "settings.crash_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If Herdall crashes"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herdall çökerse"
           }
         }
       }

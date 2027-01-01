@@ -33,6 +33,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Herdall">
 
+        <!-- Reports stay on the phone until the user says yes (service/CrashReports.kt). -->
+        <meta-data
+            android:name="firebase_crashlytics_collection_enabled"
+            android:value="false" />
+
         <receiver
             android:name=".service.HerdallLiveActionReceiver"
             android:exported="false" />

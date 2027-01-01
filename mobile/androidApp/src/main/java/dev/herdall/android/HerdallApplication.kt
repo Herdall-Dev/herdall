@@ -12,6 +12,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import dev.herdall.android.service.AgentsGlance
 import dev.herdall.android.service.AlertSettingsStore
+import dev.herdall.android.service.CrashReports
 import dev.herdall.android.service.HerdallLiveUpdateBuilder
 import dev.herdall.android.service.HerdallNotifier
 import dev.herdall.android.service.ringingSessions
@@ -61,6 +62,7 @@ class HerdallRuntime(private val appContext: Context) {
         storage = AndroidSecureHostStore(appContext),
         crypto = AndroidPlatformCrypto(),
     )
+    val crashReports = CrashReports.create(appContext)
     val alertSettings = AlertSettingsStore(appContext)
     val notifier = HerdallNotifier(appContext) { alertSettings.state.value }
     private val liveBuilder = HerdallLiveUpdateBuilder(appContext)

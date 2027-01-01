@@ -96,10 +96,13 @@ dependencies {
     implementation(libs.androidx.camera.view)
     implementation(libs.mlkit.barcode.scanning)
     implementation(libs.firebase.messaging)
+    implementation(libs.firebase.crashlytics)
 
     testImplementation(kotlin("test-junit"))
 }
 
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
+    // Names the build, and uploads the R8 mapping of release builds so crash reports are readable.
+    apply(plugin = "com.google.firebase.crashlytics")
 }

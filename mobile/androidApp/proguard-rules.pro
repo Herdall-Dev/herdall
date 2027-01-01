@@ -19,6 +19,10 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
+# Line numbers for crash reports; the mapping file turns them back into the real ones.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+
 # Optional OkHttp / Ktor / Coroutines platform-specific references not bundled on Android
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**

@@ -74,6 +74,7 @@ internal fun SettingsScreen(
     val mission by vm.missionState.collectAsStateWithLifecycle()
     val liveUpdates by vm.liveMonitorEnabled.collectAsStateWithLifecycle()
     val suggestHandoff by vm.suggestHandoff.collectAsStateWithLifecycle()
+    val sendsCrashReports by vm.crashReports.enabled.collectAsStateWithLifecycle()
 
     // Both are changed outside the app, so look again whenever it comes back.
     var alertsAllowed by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
@@ -180,6 +181,21 @@ internal fun SettingsScreen(
                 )
             }
             GroupFooter(stringResource(R.string.settings_suggest_agent_footer))
+        }
+        if (vm.crashReports.isAvailable) {
+            item {
+                SectionHeader(stringResource(R.string.settings_crash_title))
+                Group {
+                    SwitchSegment(
+                        0,
+                        1,
+                        stringResource(R.string.settings_crash_send),
+                        sendsCrashReports,
+                        vm.crashReports::setEnabled,
+                    )
+                }
+                GroupFooter(stringResource(R.string.settings_crash_footer))
+            }
         }
         item {
             SectionHeader(stringResource(R.string.settings_about))

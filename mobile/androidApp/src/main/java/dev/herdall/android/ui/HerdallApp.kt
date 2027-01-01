@@ -10,6 +10,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -51,7 +53,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dev.herdall.android.HerdallAndroidViewModel
 import dev.herdall.android.R
+import dev.herdall.android.service.CrashReportAnswer
 import dev.herdall.android.ui.activity.ActivityLogScreen
+import dev.herdall.android.ui.common.QuietButton
 import dev.herdall.android.ui.handoff.HandoffSheet
 import dev.herdall.android.ui.inbox.InboxLinks
 import dev.herdall.android.ui.inbox.InboxScreen
@@ -264,6 +268,29 @@ internal fun HerdallApp(vm: HerdallAndroidViewModel, onAskForNotifications: () -
     }
     val draft by vm.pendingInboxDraft.collectAsStateWithLifecycle()
     draft?.let { ScreenshotScreen(vm, it) }
+
+    val asksAboutCrash by vm.crashReports.asks.collectAsStateWithLifecycle()
+    if (asksAboutCrash) CrashReportDialog(vm.crashReports::answer)
+}
+
+/** After a crash. Leaving it without an answer keeps the report on the phone, and the next start asks again. */
+@Composable
+private fun CrashReportDialog(onAnswer: (CrashReportAnswer) -> Unit) {
+    var isOpen by rememberSaveable { mutableStateOf(true) }
+    if (!isOpen) return
+    AlertDialog(
+        onDismissRequest = { isOpen = false },
+        title = { Text(stringResource(R.string.crash_title)) },
+        text = { Text(stringResource(R.string.crash_text)) },
+        // Three answers do not fit side by side on a phone, so they are stacked, in the iPhone's order.
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                QuietButton(stringResource(R.string.crash_send), onClick = { onAnswer(CrashReportAnswer.SEND) })
+                QuietButton(stringResource(R.string.crash_always), onClick = { onAnswer(CrashReportAnswer.ALWAYS_SEND) })
+                QuietButton(stringResource(R.string.crash_delete), onClick = { onAnswer(CrashReportAnswer.DELETE) })
+            }
+        },
+    )
 }
 
 @Composable

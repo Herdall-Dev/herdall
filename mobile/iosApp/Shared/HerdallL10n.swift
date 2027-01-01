@@ -412,6 +412,30 @@ enum L10n {
     }
     static var settingsLanguage: String { tr("settings.language", defaultValue: "Language") }
     static var settingsLanguageValue: String { tr("settings.language_value", defaultValue: "English") }
+    static var settingsCrashTitle: String {
+        tr("settings.crash_title", defaultValue: "If Herdall crashes")
+    }
+    static var settingsCrashSend: String {
+        tr("settings.crash_send", defaultValue: "Send crash reports")
+    }
+    static var settingsCrashFooter: String {
+        tr("settings.crash_footer", defaultValue: "A report goes to Google Firebase. It says where in the app it crashed, the error, your iPhone model and its iOS version. Nothing from your sessions is added.")
+    }
+    static var crashTitle: String {
+        tr("crash.title", defaultValue: "Herdall crashed last time")
+    }
+    static var crashText: String {
+        tr("crash.text", defaultValue: "Send the report? It goes to Google Firebase and says where in the app it crashed, the error, your iPhone model and its iOS version. Nothing from your sessions is added.")
+    }
+    static var crashSend: String {
+        tr("crash.send", defaultValue: "Send")
+    }
+    static var crashAlways: String {
+        tr("crash.always", defaultValue: "Always send")
+    }
+    static var crashDelete: String {
+        tr("crash.delete", defaultValue: "Delete report")
+    }
     static var settingsAbout: String { tr("settings.about", defaultValue: "About") }
     static var settingsVersion: String { tr("settings.version", defaultValue: "Version") }
     static var settingsWebsite: String { tr("settings.website", defaultValue: "Website") }

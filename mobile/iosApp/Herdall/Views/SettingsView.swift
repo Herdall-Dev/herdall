@@ -12,6 +12,7 @@ struct SettingsView: View {
 
     var body: some View {
         @Bindable var model = model
+        @Bindable var crashReports = CrashReports.shared
         Form {
             Section {
                 Button(action: openNotificationSettings) {
@@ -40,6 +41,15 @@ struct SettingsView: View {
                     SettingsLinkRow(
                         title: L10n.settingsLanguage, value: L10n.settingsLanguageValue, symbol: "arrow.up.forward"
                     )
+                }
+            }
+            if crashReports.isAvailable {
+                Section {
+                    Toggle(L10n.settingsCrashSend, isOn: $crashReports.isEnabled)
+                } header: {
+                    ListTitle(L10n.settingsCrashTitle)
+                } footer: {
+                    Text(L10n.settingsCrashFooter).foregroundStyle(Color.quietText)
                 }
             }
             Section {

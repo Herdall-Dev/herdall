@@ -388,6 +388,14 @@
     <string name="settings_when_stuck">Bir ajan durduğunda</string>
     <string name="settings_suggest_agent">Başka bir ajan öner</string>
     <string name="settings_suggest_agent_footer">Sınır azaldığında veya bir ajan durduğunda Herdall başka bir ajan için özet önerir.</string>
+    <string name="settings_crash_title">Herdall çökerse</string>
+    <string name="settings_crash_send">Çökme raporlarını gönder</string>
+    <string name="settings_crash_footer">Rapor Google Firebase’e gider. Uygulamanın neresinde çöktüğünü, hatayı, telefonunun modelini ve Android sürümünü içerir. Oturumlarından hiçbir şey eklenmez.</string>
+    <string name="crash_title">Herdall geçen sefer çöktü</string>
+    <string name="crash_text">Rapor gönderilsin mi? Google Firebase’e gider ve uygulamanın neresinde çöktüğünü, hatayı, telefonunun modelini ve Android sürümünü içerir. Oturumlarından hiçbir şey eklenmez.</string>
+    <string name="crash_send">Gönder</string>
+    <string name="crash_always">Her zaman gönder</string>
+    <string name="crash_delete">Raporu sil</string>
     <string name="settings_about">Hakkında</string>
     <string name="settings_website">Web sitesi</string>
     <string name="settings_privacy">Gizlilik politikası</string>

@@ -18,6 +18,7 @@ final class HerdallAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificat
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        CrashReports.shared.start()
         UNUserNotificationCenter.current().delegate = self
         return true
     }
