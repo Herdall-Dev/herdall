@@ -99,22 +99,23 @@ In Cloudflare Dashboard (`herdall.dev` zone):
    - Live Activities (`NSSupportsLiveActivities = YES`, `HerdallWidgetExtension`)
    - Local Network (`NSLocalNetworkUsageDescription`, Bonjour `_herdall._tcp`)
    - App Group `group.dev.herdall.ios` also for `dev.herdall.ios.notification-service` (it remembers limit alerts there)
-3. Build Release archive & upload to App Store Connect:
+3. Place the Firebase iOS config at `mobile/iosApp/Herdall/GoogleService-Info.plist` (gitignored). Without it the app is built without crash reports and shows no switch for them. Download it again at any time from the Firebase console (app `dev.herdall.ios`). The archive step uploads the app's dSYM to Firebase, because an iPhone crash without it does not show up: look for `Crash report symbols uploaded` in the build output.
+4. Build Release archive & upload to App Store Connect:
    ```bash
    ./scripts/build-ios-archive.sh
    ```
    Open `dist/Herdall.xcarchive` in Xcode Organizer → **Distribute App → App Store Connect**.
-4. **App Store Connect Metadata:**
+5. **App Store Connect Metadata:**
    - **Privacy Policy URL:** `https://herdall.dev/privacy`
    - **Support URL:** `https://herdall.dev/support`
    - **App Review Demo Notes:** Tell Apple reviewers they can tap **Try it with sample data** on the first screen to explore all features (answering requests, results, handoff, limits) offline without pairing a computer.
-   - **App Privacy Nutrition Label:** Data Not Linked to You → Device ID (anonymous random push token) for App Functionality only; Zero Tracking. A phone that shows cloud sessions itself also leaves this token, sealed, at the relay for up to 60 days. Check the label against `PRIVACY.md` before the first release with cloud sessions.
+   - **App Privacy Nutrition Label:** Data Not Linked to You → Device ID (anonymous random push token) for App Functionality only; Zero Tracking. From the first release with crash reports also Crash Data and Other Diagnostic Data, not linked, App Functionality (compare Firebase's current list for Crashlytics). A phone that shows cloud sessions itself also leaves this token, sealed, at the relay for up to 60 days. Check the label against `PRIVACY.md` before the first release with cloud sessions.
 
 ---
 
 ## 5. Android Google Play Store (`dev.herdall.android`)
 
-1. Place your Firebase Android config at `mobile/androidApp/google-services.json` (gitignored; automatically picked up by `mobile/androidApp/build.gradle.kts` to activate E2EE FCM).
+1. Place your Firebase Android config at `mobile/androidApp/google-services.json` (gitignored; automatically picked up by `mobile/androidApp/build.gradle.kts` to activate E2EE FCM and crash reports). A release build with this file uploads its R8 mapping to Firebase, so build a release with the real one only.
 2. Generate or reference your upload keystore and build signed R8-minified APK + Play Store AAB:
    ```bash
    export HERDALL_VERSION=<version>
@@ -138,5 +139,5 @@ In Cloudflare Dashboard (`herdall.dev` zone):
 5. **Google Play Console Metadata:**
    - Upload `mobile/androidApp/build/outputs/bundle/release/androidApp-release.aab`
    - **Privacy Policy URL:** `https://herdall.dev/privacy`
-   - **Data Safety Form:** Device or other IDs (FCM push token, App Functionality, encrypted in transit, not shared, user can delete via Unpair/Revoke). For cloud sessions the relay keeps the token sealed for up to 60 days; check the form against `PRIVACY.md` before the first release that has them.
+   - **Data Safety Form:** Device or other IDs (FCM push token, App Functionality, encrypted in transit, not shared, user can delete via Unpair/Revoke). From the first release with crash reports also Crash logs and Diagnostics, optional, collected by Firebase Crashlytics. For cloud sessions the relay keeps the token sealed for up to 60 days; check the form against `PRIVACY.md` before the first release that has them.
    - **Background Alerts:** Delivered strictly via E2EE Firebase Cloud Messaging (`HerdallMessagingService`); zero foreground service permissions required.

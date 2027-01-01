@@ -78,7 +78,7 @@
       </nav>
 
       <h1 id="main-content" tabindex="-1">Herdall Privacy Policy</h1>
-      <p class="meta-note">Last updated: December 29, 2026 &middot; Applies to Herdall for macOS, Linux, iOS, Android, and relay.herdall.dev</p>
+      <p class="meta-note">Last updated: January 1, 2027 &middot; Applies to Herdall for macOS, Linux, iOS, Android, and relay.herdall.dev</p>
 
       <div class="callout">
         <p>
@@ -88,15 +88,16 @@
           sent only to your paired phone, with recognizable secrets redacted. Images are sent as they are. All live remote streams are end-to-end
           encrypted with AES-256-GCM keys that never leave your host machine (Mac or Linux VPS) and
           paired phone. If you turn on cloud sessions (off by default), the relay keeps their last
-          state, sealed, for up to 7 days.
+          state, sealed, for up to 7 days. If a phone app crashes, it sends a report only if you say yes.
         </p>
       </div>
 
       <h2>1. Zero Accounts, Zero Tracking, Zero Ads</h2>
       <ul>
         <li>Herdall does not require sign-up, login, email address, or profile creation.</li>
-        <li>Herdall does not integrate advertising SDKs, analytics SDKs, session recorders, or crash-reporting trackers.</li>
-        <li>Herdall never sells, rents, or shares user data with data brokers or third parties.</li>
+        <li>Herdall does not integrate advertising SDKs, analytics SDKs, or session recorders.</li>
+        <li>If a phone app crashed, it asks at the next start whether it may send the report. See <a href="#crash-reports">section 5</a>.</li>
+        <li>Herdall never sells or rents user data, and never shares it with data brokers.</li>
         <li>On macOS, Herdall never checks for updates automatically in the background; update checks occur only when you explicitly click <strong>Check for updates</strong> in Settings.</li>
       </ul>
 
@@ -126,11 +127,12 @@
       </p>
       <ul>
         <li><strong>Live Session Streams (End-to-End Encrypted):</strong> Your host and paired phone perform a 1-RTT ephemeral P-256 ECDH handshake authenticated by a per-device 256-bit key minted during pairing. All A2UI status updates, actions, opt-in permission approval decisions (disabled by default and individually authorized per device on your host), and push-token sync frames are encrypted with <strong>AES-256-GCM</strong>. The relay forwards opaque ciphertext in memory only and cannot decrypt, inspect, or log your session contents.</li>
-        <li><strong>Minimal Routing Metadata Stored:</strong> Each host derives an unlinkable cryptographic <code>room_id</code> hash. A room's Durable Object stores only its derived room verification gate key, monotonic connection counters, and cryptographic revocation proofs for devices you have revoked so revoked phones are blocked even while your Mac is asleep. Idle rooms are automatically purged after 30 days. No user names, emails, session titles, or plaintext telemetry are stored or logged there.</li>
+        <li><strong>Minimal Routing Metadata Stored:</strong> Each host derives an unlinkable cryptographic <code>room_id</code> hash. A room's Durable Object stores only its derived room verification gate key, monotonic connection counters, when it was last used and last counted, and cryptographic revocation proofs for devices you have revoked so revoked phones are blocked even while your Mac is asleep. Idle rooms are automatically purged after 30 days. No user names, emails, session titles, or plaintext telemetry are stored or logged there.</li>
         <li><strong>Cloud Sessions (Off by Default):</strong> If you turn this on, Herdall also runs on the cloud machines you set up for it, such as those of Claude Code on the web, of Cursor and Grok Build Cloud Agents or of Devin, and the relay keeps the last state of these sessions, because such a machine sleeps minutes after a turn. That state is what your apps show for a session, such as status, project and branch name, shortened copies of your first and last message and of the last answer, plan steps and file names, with recognizable secrets redacted, and the address of the session's page.</li>
         <li><strong>What the Relay Keeps for Cloud Sessions:</strong> Each session is sealed with <strong>AES-256-GCM</strong> on the cloud machine before it is sent, and is deleted 7 days after its last change. At most 40 sessions are kept. A phone that reads the sessions itself also leaves up to two sealed entries there: where its alerts go, with the key for its Android alerts, and the list of sessions you muted. The first holds no push token, only a handle that the relay encrypted. It works only for this link, and only while the link is on and the phone’s entry is there. A computer that has the link leaves one, with the sessions muted there and whether alerts hide their details. These entries are deleted 60 days after they were last renewed. Next to each item the relay sees when it was written, its size and number, and pseudonymous IDs. It cannot open the items: their key stays on your devices and in the variable of your cloud environment, and is never sent to the relay.</li>
         <li><strong>Who Can Read Cloud Sessions:</strong> Your computer and every phone or person that has the phone link. The variable you put into the cloud environment is not enough: with it one can add sessions to your list and send alerts to your phones, but the relay refuses to hand out sessions for it. Everyone who uses that cloud environment can read the variable, unless you store it as a secret that only your own agents get.</li>
         <li><strong>Turning Cloud Sessions Off:</strong> Turn them off on a computer (<code>herdall cloud off</code>), and the relay deletes all of this at once, for every device and machine. It keeps only a mark that the link is closed, and when, for 60 days. If you never turn cloud sessions on, none of this is created.</li>
+        <li><strong>Anonymous Counters:</strong> To see whether the relay works, it counts requests and alerts: the kind of request, the platform (iOS or Android), the kind of alert and the answer code. Once a day it also adds one for each computer that was connected, and one if a phone was connected to it. The counters hold no address, no room or device ID and no text, and are kept for three months.</li>
         <li><strong>Rate Limiting:</strong> Temporary coarse network prefixes (IPv4 /24, IPv6 /48) and opaque token hashes are used strictly in-memory for abuse rate limiting and are not written to persistent analytics logs.</li>
       </ul>
 
@@ -146,7 +148,19 @@
         <li><strong>Direct Self-Hosted APNs:</strong> Power users can also configure their own Apple Developer <code>.p8</code> key locally so the host communicates directly with Apple APNs without using the Push Relay.</li>
       </ul>
 
-      <h2>5. App Store &amp; Google Play Data Safety Summary</h2>
+      <h2 id="crash-reports">5. Crash Reports (iOS &amp; Android, Off by Default)</h2>
+      <p>
+        If the app on your phone crashes, the report stays on the phone. At the next start the app asks what to do with it: send it,
+        always send reports, or delete it. Nothing is sent before you answer. <strong>Settings &rarr; Send crash reports</strong> turns
+        automatic sending on and off. The Mac app, the daemon and the <code>herdall</code> command have no crash reporting.
+      </p>
+      <ul>
+        <li><strong>Where It Goes:</strong> To Firebase Crashlytics, a service of Google. We use it without Google Analytics.</li>
+        <li><strong>What It Contains:</strong> The place in the code where the app stopped and what led there, the error with its message, the app version, the phone model, the system version, its language, the state of the phone such as free memory, storage and battery, and a random ID that Crashlytics makes for this installation. An error message comes from the system or a library and can contain the value that caused it. Herdall adds nothing of its own: no session, project or computer name, no pairing key, no push token, no log.</li>
+        <li><strong>How Long It Is Kept:</strong> Google keeps crash reports for 90 days and then starts to remove them.</li>
+      </ul>
+
+      <h2>6. App Store &amp; Google Play Data Safety Summary</h2>
       <div class="table-wrap">
         <table>
           <caption>Summary of data processed by Herdall mobile apps</caption>
@@ -178,6 +192,12 @@
               <td>No &mdash; kept up to 7 days, only if you turn cloud sessions on</td>
             </tr>
             <tr>
+              <td>Crash Reports with Crashlytics Installation ID (Optional)</td>
+              <td>Find and fix crashes (App Functionality)</td>
+              <td>Yes (TLS)</td>
+              <td>No &mdash; sent to Google Firebase only if you say yes, kept 90 days</td>
+            </tr>
+            <tr>
               <td>Camera Frames (QR Scan)</td>
               <td>Read single-use pairing QR code on-device</td>
               <td>N/A &mdash; never leaves device</td>
@@ -199,7 +219,7 @@
         </table>
       </div>
 
-      <h2>6. Device Permissions</h2>
+      <h2>7. Device Permissions</h2>
       <ul>
         <li><strong>Camera (iOS &amp; Android):</strong> Used solely on-device to scan the pairing QR code displayed on your host. Camera frames are never saved or uploaded.</li>
         <li><strong>Microphone &amp; On-Device Speech Recognition (iOS &amp; Android, optional):</strong> Requested only if you tap the microphone button to dictate a reason for denying, a note, a reply, or a screenshot caption. Recognition runs only on the device. If offline speech recognition is unavailable, dictation does not work, and audio is never recorded, stored, or sent to a cloud server.</li>
@@ -208,14 +228,14 @@
         <li><strong>Host Agent Config Files:</strong> Modified only when you explicitly enable an agent integration; automatic backups are written to <code>~/.herdall/backups</code>. If you turn on replies to open sessions, Herdall also adds a small plugin to Claude Code and Cline, and a part to its own OpenCode plugin. Claude Code installs its plugin with its own command, without a Herdall backup. All of that is removed when you turn replies off.</li>
       </ul>
 
-      <h2>7. Sample Data</h2>
+      <h2>8. Sample Data</h2>
       <p>
         The iOS and Android apps offer <strong>Try it with sample data</strong>, backed entirely by
         static sample sessions bundled inside the app. Using it makes zero network requests and
         collects no data.
       </p>
 
-      <h2>8. Deleting Your Data &amp; Revoking Access</h2>
+      <h2>9. Deleting Your Data &amp; Revoking Access</h2>
       <ul>
         <li><strong>Unpair Mobile App:</strong> Tap <strong>Unpair this computer</strong> (<strong>Unpair</strong> in older versions) in the settings of the iOS or Android app (or uninstall the app) to erase stored pairing tokens and E2EE keys from Apple Keychain / Android Keystore immediately.</li>
         <li><strong>Revoke a Device from Host:</strong> Open <strong>Settings &rarr; Phones &rarr; Remove this phone</strong> (or run <code>herdall devices revoke &lt;id&gt;</code>) to invalidate the device token, clear push tokens, and permanently block that device at the relay.</li>
@@ -224,7 +244,7 @@
         <li><strong>Full Host Removal:</strong> Disable hooks via <strong>Settings &rarr; Agents</strong> (or <code>herdall uninstall-hooks</code>) and delete <code>~/.herdall</code> to remove all local state.</li>
       </ul>
 
-      <h2>9. Contact</h2>
+      <h2>10. Contact</h2>
       <p>
         For privacy questions, data-deletion inquiries, or security reports, visit
         <a href="/support">herdall.dev/support</a>, email

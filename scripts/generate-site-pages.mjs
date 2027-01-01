@@ -1075,7 +1075,7 @@ herdall devices list`,
         <li><strong>To your phone anywhere else.</strong> If the app can’t reach your computer directly within 2.5 seconds, it uses <code>relay.herdall.dev</code>. Each connection starts with a fresh P-256 key exchange, authenticated with a key your phone got when you paired it. Everything after that is AES-256-GCM, and replayed messages are rejected. Pull request links are removed before anything goes to the relay.</li>
       </ul>
       <p>The admin API, which changes settings and pairs phones, only listens on <code>127.0.0.1</code>.</p>
-      <p>The relay stores a key to recognize your computer, connection counters and a record of phones you’ve revoked. It deletes them after 30 days without use.</p>
+      <p>The relay stores a key to recognize your computer, connection counters, when it was last used and a record of phones you’ve revoked. It deletes them after 30 days without use.</p>
 
       <h2 id="cloud-sessions">Cloud sessions</h2>
       <p>Off by default. If you turn on <a href="/docs/cloud-sessions">cloud sessions</a>, the relay also keeps the last state of up to 40 of them for up to 7 days, because the cloud machine sleeps soon after a turn.</p>
