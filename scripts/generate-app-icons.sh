@@ -26,7 +26,9 @@ else
     ICONSET_DIR=""
 fi
 
+# The drawing is scripts/app-icon/icon.svg; this script only sizes and masks it.
 swift - "${MODE}" "${ROOT_DIR}" "${ICONSET_DIR}" <<'SWIFT'
+import AppKit
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -35,82 +37,30 @@ import UniformTypeIdentifiers
 let mode = CommandLine.arguments[1]
 let rootDir = CommandLine.arguments[2]
 let iconsetDir = CommandLine.arguments[3]
-let cs = CGColorSpaceCreateDeviceRGB()
+let cs = CGColorSpace(name: CGColorSpace.sRGB)!
+let amber = CGColor(colorSpace: cs, components: [251.0 / 255, 191.0 / 255, 36.0 / 255, 1])!
 
 enum IconShape {
-    case macSquircle           // macOS .icns (inset rounded squircle + specular rim)
+    case macSquircle           // macOS .icns (inset rounded square with a soft shadow)
     case androidRounded        // Android legacy square launcher icon
     case androidCircle         // Android legacy round launcher icon
 }
 
-func color(_ hex: UInt32, alpha: CGFloat = 1.0) -> CGColor {
-    let r = CGFloat((hex >> 16) & 0xFF) / 255.0
-    let g = CGFloat((hex >> 8) & 0xFF) / 255.0
-    let b = CGFloat(hex & 0xFF) / 255.0
-    return CGColor(colorSpace: cs, components: [r, g, b, alpha])!
-}
-
-func roundedPolygon(_ pts: [CGPoint], radius: CGFloat) -> CGPath {
-    let path = CGMutablePath()
-    guard pts.count >= 3 else { return path }
-    let n = pts.count
-    for i in 0..<n {
-        let prev = pts[(i - 1 + n) % n]
-        let curr = pts[i]
-        let next = pts[(i + 1) % n]
-        let v1 = CGPoint(x: prev.x - curr.x, y: prev.y - curr.y)
-        let v2 = CGPoint(x: next.x - curr.x, y: next.y - curr.y)
-        let l1 = hypot(v1.x, v1.y)
-        let l2 = hypot(v2.x, v2.y)
-        let r = min(radius, min(l1, l2) * 0.34)
-        let pStart = CGPoint(x: curr.x + v1.x / l1 * r, y: curr.y + v1.y / l1 * r)
-        let pEnd = CGPoint(x: curr.x + v2.x / l2 * r, y: curr.y + v2.y / l2 * r)
-        if i == 0 {
-            path.move(to: pStart)
-        } else {
-            path.addLine(to: pStart)
-        }
-        path.addQuadCurve(to: pEnd, control: curr)
+func loadArt(viewBox: String) -> NSImage {
+    let path = "\(rootDir)/scripts/app-icon/icon.svg"
+    let fullSize = "viewBox=\"0 0 1024 1024\""
+    guard let svg = try? String(contentsOfFile: path, encoding: .utf8), svg.contains(fullSize),
+          let image = NSImage(data: Data(svg.replacingOccurrences(of: fullSize, with: "viewBox=\"\(viewBox)\"").utf8))
+    else {
+        fputs("ERROR: could not read \(path)\n", stderr)
+        exit(1)
     }
-    path.closeSubpath()
-    return path
+    return image
 }
 
-func rawPolygon(_ pts: [CGPoint]) -> CGPath {
-    let path = CGMutablePath()
-    guard let first = pts.first else { return path }
-    path.move(to: first)
-    for p in pts.dropFirst() { path.addLine(to: p) }
-    path.closeSubpath()
-    return path
-}
-
-func fillLinear(_ ctx: CGContext, path: CGPath, c1: UInt32, c2: UInt32, p1: CGPoint, p2: CGPoint) {
-    ctx.saveGState()
-    ctx.addPath(path)
-    ctx.clip()
-    let grad = CGGradient(colorsSpace: cs, colors: [color(c1), color(c2)] as CFArray, locations: [0, 1])!
-    ctx.drawLinearGradient(grad, start: p1, end: p2, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-    ctx.restoreGState()
-}
-
-func drawSplitFacet(
-    _ ctx: CGContext,
-    silhouette: CGPath,
-    halfA: CGPath,
-    halfB: CGPath,
-    aColors: (UInt32, UInt32),
-    bColors: (UInt32, UInt32),
-    aGradPts: (CGPoint, CGPoint),
-    bGradPts: (CGPoint, CGPoint)
-) {
-    ctx.saveGState()
-    ctx.addPath(silhouette)
-    ctx.clip()
-    fillLinear(ctx, path: halfA, c1: aColors.0, c2: aColors.1, p1: aGradPts.0, p2: aGradPts.1)
-    fillLinear(ctx, path: halfB, c1: bColors.0, c2: bColors.1, p1: bGradPts.0, p2: bGradPts.1)
-    ctx.restoreGState()
-}
+let fullArt = loadArt(viewBox: "0 0 1024 1024")
+// A wider view for the circle, so it keeps both ears.
+let circleArt = loadArt(viewBox: "-75 -95 1191 1191")
 
 func renderIcon(px: Int, shape: IconShape) -> Data? {
     let size = CGFloat(px)
@@ -126,159 +76,42 @@ func renderIcon(px: Int, shape: IconShape) -> Data? {
     ctx.setAllowsAntialiasing(true)
     ctx.setShouldAntialias(true)
 
+    let inset = size * (shape == .macSquircle ? 0.085 : 0.04)
+    let contentRect = CGRect(x: inset, y: inset, width: size - inset * 2, height: size - inset * 2)
     let clipPath: CGPath
-    let contentRect: CGRect
     switch shape {
     case .macSquircle:
-        let inset = size * 0.085
-        contentRect = CGRect(x: inset, y: inset, width: size - inset * 2, height: size - inset * 2)
         let radius = contentRect.width * 0.225
         clipPath = CGPath(roundedRect: contentRect, cornerWidth: radius, cornerHeight: radius, transform: nil)
     case .androidRounded:
-        let inset = size * 0.04
-        contentRect = CGRect(x: inset, y: inset, width: size - inset * 2, height: size - inset * 2)
         let radius = contentRect.width * 0.22
         clipPath = CGPath(roundedRect: contentRect, cornerWidth: radius, cornerHeight: radius, transform: nil)
     case .androidCircle:
-        let inset = size * 0.04
-        contentRect = CGRect(x: inset, y: inset, width: size - inset * 2, height: size - inset * 2)
         clipPath = CGPath(ellipseIn: contentRect, transform: nil)
     }
 
-    // Subtle macOS icon drop shadow outside the squircle
+    // Subtle macOS icon drop shadow outside the rounded square
     if shape == .macSquircle && px >= 64 {
         ctx.saveGState()
         ctx.setShadow(
             offset: CGSize(width: 0, height: -size * 0.018),
             blur: size * 0.036,
-            color: color(0x000000, alpha: 0.42)
+            color: CGColor(colorSpace: cs, components: [0, 0, 0, 0.3])!
         )
-        ctx.setFillColor(color(0x07090D))
+        ctx.setFillColor(amber)
         ctx.addPath(clipPath)
         ctx.fillPath()
         ctx.restoreGState()
     }
 
-    // Map normalized 0..1000 top-down coordinates cleanly into contentRect
-    let glyphScale: CGFloat
-    switch shape {
-    case .androidCircle:
-        glyphScale = 0.90
-    case .macSquircle, .androidRounded:
-        glyphScale = 1.0
-    }
-    func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-        let nx = 500.0 + (x - 500.0) * glyphScale
-        let ny = 500.0 + (y - 500.0) * glyphScale
-        return CGPoint(
-            x: contentRect.minX + (nx / 1000.0) * contentRect.width,
-            y: contentRect.minY + (1.0 - ny / 1000.0) * contentRect.height
-        )
-    }
-    func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { pt(x - 10, y + 10) }
-
     ctx.saveGState()
     ctx.addPath(clipPath)
     ctx.clip()
-
-    // 1. Deep Obsidian-Carbon matte gradient (#0E1218 -> #07090D)
-    let bgGrad = CGGradient(
-        colorsSpace: cs,
-        colors: [color(0x0E1218), color(0x07090D)] as CFArray,
-        locations: [0.0, 1.0]
-    )!
-    ctx.drawLinearGradient(bgGrad, start: pt(150, 0), end: pt(850, 1000), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-
-    // 2. Restrained emerald telemetry ambient glow behind formation
-    let glow = CGGradient(
-        colorsSpace: cs,
-        colors: [color(0x10B981, alpha: 0.14), color(0x10B981, alpha: 0.0)] as CFArray,
-        locations: [0.0, 1.0]
-    )!
-    ctx.drawRadialGradient(
-        glow,
-        startCenter: pt(520, 485),
-        startRadius: 0,
-        endCenter: pt(520, 485),
-        endRadius: contentRect.width * 0.46,
-        options: []
-    )
-
-    // 3. Herdall B1 "Faceted Flat Prism" Vanguard Fleet geometry
-    let r = contentRect.width * 0.020 * glyphScale
-
-    // Upper-left escort wing
-    let ulOuter = p(165, 312)
-    let ulTip = p(598, 138)
-    let ulMid = p(438, 304)
-    let ulInner = p(336, 392)
-    let ulSil = roundedPolygon([ulOuter, ulTip, ulMid, ulInner], radius: r)
-
-    // Lower-right escort wing
-    let lrOuter = p(688, 835)
-    let lrTip = p(862, 402)
-    let lrMid = p(696, 562)
-    let lrInner = p(608, 664)
-    let lrSil = roundedPolygon([lrOuter, lrTip, lrMid, lrInner], radius: r)
-
-    // Lead emerald vanguard delta
-    let tip = p(796, 204)
-    let leftWing = p(214, 490)
-    let notch = p(476, 524)
-    let botWing = p(510, 786)
-    let leadSil = roundedPolygon([leftWing, tip, botWing, notch], radius: r)
-
-    // Standard obsidian palette with lifted lower-right wing contrast for crisp 29-40pt legibility
-    let ulA: (UInt32, UInt32) = (0x94A3B8, 0x64748B)
-    let ulB: (UInt32, UInt32) = (0x475569, 0x334155)
-    let lrA: (UInt32, UInt32) = (0x64748B, 0x475569)
-    let lrB: (UInt32, UInt32) = (0x475569, 0x334155)
-    let leadA: (UInt32, UInt32) = (0x6EE7B7, 0x34D399)
-    let leadB: (UInt32, UInt32) = (0x10B981, 0x059669)
-
-    drawSplitFacet(
-        ctx,
-        silhouette: ulSil,
-        halfA: rawPolygon([p(100, 340), p(650, 100), ulMid, p(100, 340)]),
-        halfB: rawPolygon([p(100, 340), ulMid, p(400, 440), p(100, 440)]),
-        aColors: ulA,
-        bColors: ulB,
-        aGradPts: (ulTip, ulOuter),
-        bGradPts: (ulMid, ulOuter)
-    )
-    drawSplitFacet(
-        ctx,
-        silhouette: lrSil,
-        halfA: rawPolygon([p(660, 900), p(900, 350), lrMid, p(560, 680)]),
-        halfB: rawPolygon([p(660, 900), lrMid, p(900, 350), p(900, 900)]),
-        aColors: lrA,
-        bColors: lrB,
-        aGradPts: (lrTip, lrOuter),
-        bGradPts: (lrTip, lrOuter)
-    )
-
-    let axisTopRight = p(950, 50)
-    let axisBotLeft = p(200, 800)
-    let leadUpperClip = rawPolygon([p(0, 0), axisTopRight, axisBotLeft, p(0, 800)])
-    let leadLowerClip = rawPolygon([axisTopRight, p(1000, 0), p(1000, 1000), axisBotLeft])
-    drawSplitFacet(
-        ctx,
-        silhouette: leadSil,
-        halfA: leadUpperClip,
-        halfB: leadLowerClip,
-        aColors: leadA,
-        bColors: leadB,
-        aGradPts: (tip, leftWing),
-        bGradPts: (tip, botWing)
-    )
-
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+    (shape == .androidCircle ? circleArt : fullArt).draw(in: contentRect)
+    NSGraphicsContext.restoreGraphicsState()
     ctx.restoreGState()
-
-    // 4. Crisp specular rim on the inset shapes
-    ctx.addPath(clipPath)
-    ctx.setStrokeColor(color(0xFFFFFF, alpha: 0.14))
-    ctx.setLineWidth(max(1.0, size * 0.012))
-    ctx.strokePath()
 
     guard let cgImage = ctx.makeImage() else { return nil }
     let data = NSMutableData()

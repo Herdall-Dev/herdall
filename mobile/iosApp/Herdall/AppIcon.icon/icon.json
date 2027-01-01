@@ -1,21 +1,44 @@
 {
-  "fill": {
-    "linear-gradient": [
-      "srgb:0.05490,0.07059,0.09412,1.00000",
-      "srgb:0.02745,0.03529,0.05098,1.00000"
-    ]
-  },
+  "fill-specializations": [
+    {
+      "value": {
+        "solid": "srgb:0.98431,0.74902,0.14118,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "solid": "srgb:0.03922,0.04314,0.05490,1.00000"
+      }
+    }
+  ],
   "groups": [
     {
       "layers": [
         {
-          "image-name": "lead.svg",
-          "name": "lead"
+          "image-name": "eyes.svg",
+          "name": "eyes",
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.03922,0.04314,0.05490,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "nose.svg",
+          "name": "nose"
+        },
+        {
+          "image-name": "blaze.svg",
+          "name": "blaze"
         }
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.5
+        "opacity": 0.3
       },
       "translucency": {
         "enabled": false,
@@ -25,12 +48,16 @@
     {
       "layers": [
         {
-          "image-name": "escort-left.svg",
-          "name": "escort-left"
-        },
-        {
-          "image-name": "escort-right.svg",
-          "name": "escort-right"
+          "image-name": "ear.svg",
+          "name": "ear",
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.85098,0.60392,0.04314,1.00000"
+              }
+            }
+          ]
         }
       ],
       "shadow": {
@@ -38,8 +65,32 @@
         "opacity": 0.3
       },
       "translucency": {
-        "enabled": true,
-        "value": 0.3
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "layers": [
+        {
+          "image-name": "coat.svg",
+          "name": "coat",
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.98431,0.74902,0.14118,1.00000"
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
       }
     }
   ],
