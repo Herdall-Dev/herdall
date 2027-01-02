@@ -7,19 +7,19 @@
   <meta name="theme-color" content="#e4eae7">
   <meta name="apple-itunes-app" content="app-id=6845359298">
   <title>Changelog &amp; Release Notes | Herdall</title>
-  <meta name="description" content="What changed in each Herdall release, from 0.2.0 to 1.6.0, for the Mac app, the Linux build, the relay and the phone apps.">
+  <meta name="description" content="What changed in each Herdall release, from 0.2.0 to 1.7.0, for the Mac app, the Linux build, the relay and the phone apps.">
   <link rel="canonical" href="https://herdall.dev/changelog">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Herdall">
   <meta property="og:title" content="Changelog &amp; Release Notes | Herdall">
-  <meta property="og:description" content="What changed in each Herdall release, from 0.2.0 to 1.6.0, for the Mac app, the Linux build, the relay and the phone apps.">
+  <meta property="og:description" content="What changed in each Herdall release, from 0.2.0 to 1.7.0, for the Mac app, the Linux build, the relay and the phone apps.">
   <meta property="og:url" content="https://herdall.dev/changelog">
   <meta property="og:image" content="https://herdall.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Changelog &amp; Release Notes | Herdall">
-  <meta name="twitter:description" content="What changed in each Herdall release, from 0.2.0 to 1.6.0, for the Mac app, the Linux build, the relay and the phone apps.">
+  <meta name="twitter:description" content="What changed in each Herdall release, from 0.2.0 to 1.7.0, for the Mac app, the Linux build, the relay and the phone apps.">
   <meta name="twitter:image" content="https://herdall.dev/og-image.png">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
@@ -54,10 +54,10 @@
         "@id": "https://herdall.dev/changelog#article",
         "headline": "Changelog",
         "name": "Changelog & Release Notes | Herdall",
-        "description": "What changed in each Herdall release, from 0.2.0 to 1.6.0, for the Mac app, the Linux build, the relay and the phone apps.",
+        "description": "What changed in each Herdall release, from 0.2.0 to 1.7.0, for the Mac app, the Linux build, the relay and the phone apps.",
         "url": "https://herdall.dev/changelog",
         "datePublished": "2026-12-18",
-        "dateModified": "2027-01-01",
+        "dateModified": "2027-01-02",
         "author": {
           "@id": "https://herdall.dev/#organization"
         },
@@ -102,9 +102,22 @@
 
       <h1 id="main-content" tabindex="-1">Changelog</h1>
       <p class="page-lead">What changed in each release, for the Mac app, the Linux build, the relay and the phone apps.</p>
-      <p class="meta-note">Latest release: 1.6.0, January 1, 2027</p>
+      <p class="meta-note">Latest release: 1.7.0, January 2, 2027</p>
 
       
+      <section class="changelog-entry">
+        <div class="changelog-head">
+          <h2>v1.7.0 &mdash; Crash Reports, If You Say Yes</h2>
+          <span class="pill">Jan 2, 2027</span>
+        </div>
+        <ul>
+          <li><strong>The Phone App Asks First:</strong> If the iPhone or Android app crashed, it asks at the next start whether it may send a report. You can send it, always send reports or delete it. Nothing leaves your phone before you answer.</li>
+          <li><strong>What’s in a Report:</strong> Where in the app it crashed, the error, your phone model and its system version. Nothing from your sessions is added. It goes to Google Firebase, without Google Analytics. <a href="/privacy#crash-reports">More on the privacy page</a>.</li>
+          <li><strong>Change Your Mind:</strong> Turn <strong>Send crash reports</strong> on or off in the phone app’s settings.</li>
+          <li><strong>The Relay Counts, Without Names:</strong> It counts requests, alerts and how many computers connect in a day. It keeps no ID, address or text with the numbers.</li>
+          <li><strong>Mac and Linux:</strong> Nothing new there, and no crash reports. 1.6.0 and 1.7.0 work together, so you can update in any order.</li>
+        </ul>
+      </section>
       <section class="changelog-entry">
         <div class="changelog-head">
           <h2>v1.6.0 &mdash; A New Icon</h2>
@@ -331,7 +344,7 @@
       <p class="closing-note">Apple Silicon, macOS 14 or later. <a class="tap" href="/docs/linux-vps">Install on Linux</a></p>
     </section>
     <footer class="site-footer wrap">
-      <span>Herdall 1.6.0, 1 January 2027. MIT licensed.</span>
+      <span>Herdall 1.7.0, 2 January 2027. MIT licensed.</span>
       <nav class="footer-nav" aria-label="Footer">
         <a href="/agents">Agents</a>
         <a href="/compare">Compare</a>

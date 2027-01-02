@@ -1,7 +1,7 @@
 # Homebrew Cask for Herdall (published to Herdall-Dev/homebrew-tap/Casks/herdall.rb).
 cask "herdall" do
-  version "1.6.0"
-  sha256 "559b2b0779b990a7b441f2309ff46452b1b64968dc06ecfae59928ffd014d1e5"
+  version "1.7.0"
+  sha256 "b8860f61a8642efb92983a5f2821e0cec5e54d4663519e2026057daed4b74b51"
 
   url "https://github.com/Herdall-Dev/herdall-releases/releases/download/v#{version}/Herdall-#{version}.dmg"
   name "Herdall"

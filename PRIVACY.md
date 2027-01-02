@@ -1,9 +1,9 @@
 # Herdall Privacy Policy
 
-**Last updated:** 2027-01-01
+**Last updated:** 2027-01-02
 **Published URL:** `https://herdall.dev/privacy`
 
-Herdall is a **local-first, zero-account** mission control without analytics and companion app for coding agents running on your Mac.
+Herdall is a **local-first, zero-account** mission control and companion app for coding agents running on your Mac. Its apps contain no analytics.
 
 ## 1. Zero Accounts, Zero Tracking, Zero Ads
 

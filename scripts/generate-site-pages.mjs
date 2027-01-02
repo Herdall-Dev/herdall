@@ -10,9 +10,9 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_DIR = path.resolve(__dirname, '..', 'site');
 const ORIGIN = 'https://herdall.dev';
-const LASTMOD = '2027-01-01';
-const VERSION = '1.6.0';
-const RELEASE_DATE = '1 January 2027';
+const LASTMOD = '2027-01-02';
+const VERSION = '1.7.0';
+const RELEASE_DATE = '2 January 2027';
 // The command prints the same entry.
 const DEVIN_PLUGIN = fs
   .readFileSync(path.resolve(__dirname, '..', 'src/cli/cloud.rs'), 'utf8')
@@ -584,7 +584,7 @@ const PAGES = [
     description:
       'How Herdall compares with Claude Code Remote Control, Mac notch apps, ntfy or Telegram hooks, and tmux over SSH, and when one of those is the better pick.',
     h1: 'Herdall and the alternatives',
-    metaNote: 'Updated January 1, 2027 · Herdall 1.6.0',
+    metaNote: 'Updated January 2, 2027 · Herdall 1.7.0',
     lead: 'If you only use Claude Code and you’re happy going through Anthropic’s cloud, start with its own <code>/remote-control</code>. Herdall is for when you run several agents, keep some of them on a server, or need to move a task to another agent when a limit hits.',
     navActive: 'compare',
     breadcrumbs: [{ name: 'Compare', route: '/compare' }],
@@ -732,7 +732,7 @@ const PAGES = [
     description:
       'When Claude Code hits its 5-hour or weekly limit mid-task, Herdall writes a brief with your own messages, the plan and the git state, so another agent can pick it up.',
     h1: 'Claude hit its limit. Hand it off.',
-    metaNote: 'Updated January 1, 2027 · Herdall 1.6.0',
+    metaNote: 'Updated January 2, 2027 · Herdall 1.7.0',
     lead: 'Herdall writes a handoff brief from its records: your own messages, the agent’s last answers, the plan, the checks it ran and the state of the repo. The agent that ran out doesn’t have to write anything. You give the brief to Codex, Antigravity or whatever you have left. We call it Baton Pass. In the apps it’s <strong>Hand off</strong>.',
     navActive: 'features',
     breadcrumbs: [
@@ -841,7 +841,7 @@ herdall handoff --to codex --copy`,
     description:
       'Install Herdall on a Linux server or VPS to see Claude Code, Codex and other agents from any SSH session or your phone. You don’t open a port.',
     h1: 'Run Herdall on a Linux server',
-    metaNote: 'Updated January 1, 2027 · Herdall 1.6.0 · x86_64 and arm64',
+    metaNote: 'Updated January 2, 2027 · Herdall 1.7.0 · x86_64 and arm64',
     lead: 'Herdall runs on Linux without a desktop. It only connects out, so you don’t open a port. There’s no app window: you get <code>herdall watch</code> in any SSH session, and your phone if you pair it.',
     navActive: 'guides',
     breadcrumbs: [
@@ -937,7 +937,7 @@ herdall devices list`,
     description:
       'Show cloud sessions of Claude Code, Cursor, Grok Build and Devin on your computer, on your phone while the computer is off, or on both. Setup, limits, what the relay keeps.',
     h1: 'See your cloud sessions in Herdall',
-    metaNote: 'Updated January 1, 2027 · Herdall 1.6.0',
+    metaNote: 'Updated January 2, 2027 · Herdall 1.7.0',
     lead: 'Sessions of Claude Code on the web, of Cursor and Grok Build Cloud Agents and of Devin can appear in the same list as the ones on your computer. You choose where: on your computer, on your phone even while the computer is off, or on both. It’s off until you turn it on.',
     navActive: 'guides',
     datePublished: '2026-12-29',
@@ -1063,7 +1063,7 @@ herdall devices list`,
     description:
       'What Herdall encrypts, what it can’t, and what leaves your machine. Covers the relay, pairing, lost phones, file previews and running your own relay.',
     h1: 'What Herdall can see, and what it can’t',
-    metaNote: 'Updated December 29, 2026. The <a href="https://github.com/Herdall-Dev/herdall">source is on GitHub</a>, MIT licensed.',
+    metaNote: 'Updated January 2, 2027. The <a href="https://github.com/Herdall-Dev/herdall">source is on GitHub</a>, MIT licensed.',
     lead: 'Herdall runs on your computer. Your phone talks to it directly on your own network, and through our relay everywhere else. Live sessions, approvals and file previews are end-to-end encrypted, so the relay can’t read them. iPhone alerts and Live Activities aren’t, but you can <a href="#push-privacy">hide the details</a>.',
     navActive: 'security',
     breadcrumbs: [{ name: 'Security', route: '/security' }],
@@ -1155,13 +1155,26 @@ herdall relay url https://your-relay.example.com`,
     route: '/changelog',
     title: 'Changelog & Release Notes | Herdall',
     description:
-      'What changed in each Herdall release, from 0.2.0 to 1.6.0, for the Mac app, the Linux build, the relay and the phone apps.',
+      'What changed in each Herdall release, from 0.2.0 to 1.7.0, for the Mac app, the Linux build, the relay and the phone apps.',
     h1: 'Changelog',
-    metaNote: 'Latest release: 1.6.0, January 1, 2027',
+    metaNote: 'Latest release: 1.7.0, January 2, 2027',
     lead: 'What changed in each release, for the Mac app, the Linux build, the relay and the phone apps.',
     navActive: 'changelog',
     breadcrumbs: [{ name: 'Changelog', route: '/changelog' }],
     bodyHtml: `
+      <section class="changelog-entry">
+        <div class="changelog-head">
+          <h2>v1.7.0 &mdash; Crash Reports, If You Say Yes</h2>
+          <span class="pill">Jan 2, 2027</span>
+        </div>
+        <ul>
+          <li><strong>The Phone App Asks First:</strong> If the iPhone or Android app crashed, it asks at the next start whether it may send a report. You can send it, always send reports or delete it. Nothing leaves your phone before you answer.</li>
+          <li><strong>What’s in a Report:</strong> Where in the app it crashed, the error, your phone model and its system version. Nothing from your sessions is added. It goes to Google Firebase, without Google Analytics. <a href="/privacy#crash-reports">More on the privacy page</a>.</li>
+          <li><strong>Change Your Mind:</strong> Turn <strong>Send crash reports</strong> on or off in the phone app’s settings.</li>
+          <li><strong>The Relay Counts, Without Names:</strong> It counts requests, alerts and how many computers connect in a day. It keeps no ID, address or text with the numbers.</li>
+          <li><strong>Mac and Linux:</strong> Nothing new there, and no crash reports. 1.6.0 and 1.7.0 work together, so you can update in any order.</li>
+        </ul>
+      </section>
       <section class="changelog-entry">
         <div class="changelog-head">
           <h2>v1.6.0 &mdash; A New Icon</h2>
@@ -1376,7 +1389,7 @@ herdall relay url https://your-relay.example.com`,
     title: agent.title,
     description: agent.description,
     h1: agent.h1,
-    metaNote: `Updated January 1, 2027 for Herdall 1.6.0`,
+    metaNote: `Updated January 2, 2027 for Herdall 1.7.0`,
     lead: agent.lead,
     navActive: 'agents',
     breadcrumbs: [
@@ -1419,7 +1432,7 @@ herdall relay url https://your-relay.example.com`,
     description:
       'Short guides: hand off Claude Code at the 5-hour limit, follow runs on your iPhone, approve tool calls from your phone, and watch agents on a Linux VPS.',
     h1: 'Guides',
-    metaNote: 'Updated January 1, 2027 for Herdall 1.6.0',
+    metaNote: 'Updated January 2, 2027 for Herdall 1.7.0',
     lead: 'How to handle a usage limit, follow a run from your phone, and answer an agent when you’re away from the desk.',
     navActive: 'guides',
     datePublished: '2026-12-22',
